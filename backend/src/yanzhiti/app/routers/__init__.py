@@ -46,7 +46,7 @@ from .cognitive_state import router as cognitive_state_router
 from .skill_recorder import router as skill_recorder_router
 from .anc import router as anc_router
 from .workspace_checkpoint import router as workspace_checkpoint_router
-from .healthz import router as healthz_router
+from .healthz import router as healthz_router, health_alias_router
 from .vision import router as vision_router
 from .tts import router as tts_router
 from .embodiment import router as embodiment_router
@@ -107,6 +107,7 @@ router.include_router(skill_recorder_router)
 router.include_router(anc_router)
 router.include_router(workspace_checkpoint_router)
 router.include_router(healthz_router)
+router.include_router(health_alias_router)
 router.include_router(vision_router)
 router.include_router(tts_router)
 router.include_router(embodiment_router)

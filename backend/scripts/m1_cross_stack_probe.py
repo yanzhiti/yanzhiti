@@ -66,8 +66,12 @@ def get_json(url: str, headers: dict[str, str] | None = None, timeout: float = 5
         return resp.status, json.loads(raw)
 
 
-def main() -> int:
-    report_path = BACKEND.parent / "reports" / "m1-e2e-probe.json"
+def main(report_override: str | None = None) -> int:
+    report_path = (
+        Path(report_override)
+        if report_override
+        else BACKEND.parent / "reports" / "m1-e2e-probe.json"
+    )
     python = os.environ.get("M1_PYTHON") or DEFAULT_PYTHON
     result: dict[str, object] = {
         "python": python,
@@ -187,6 +191,8 @@ def main() -> int:
                 proc.wait(timeout=5)
         if proc is not None:
             result["exit_code"] = proc.returncode
+            result["child_pid"] = proc.pid
+        result["child_reaped"] = proc is not None and proc.poll() is not None
         time.sleep(0.3)
         result["port_released"] = not port_open(port)
         after = snapshot(BACKEND)
@@ -210,4 +216,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(description="M1/M7 read-only cross-stack e2e probe")
+    parser.add_argument("--report", default=None, help="override JSON report output path")
+    args = parser.parse_args()
+    sys.exit(main(args.report))

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { rmTree } from "./test-support/rm-tree";
@@ -251,6 +251,45 @@ describe("yanzhiti07-sidecar 状态机", () => {
     expect(status.state).toBe("unavailable");
     expect(status.reason).toBe("python_missing");
     expect(fake.calls.length).toBe(0);
+  });
+
+  test("Python 解析优先级：backend/.venv → MERGED/runtime/python → 系统探测", async () => {
+    const root = makeTempDir();
+    const repo = makeRepo(root);
+    const detectCalls: string[] = [];
+    const systemPython = makeFakePython(root);
+    const sidecar = new Yanzhiti07Sidecar({
+      resolveConfig: () => ({ ...baseConfig(root, repo, ""), python: "" }),
+      deps: makeDeps(root, makeFakeSpawn(), {
+        detectPythonFn: (async () => {
+          detectCalls.push("detect");
+          return { path: systemPython, version: "3.13.0", minor: 13 };
+        }) as never,
+      }),
+    });
+
+    const repoVenv = join(repo, ".venv", "Scripts", "python.exe");
+    mkdirSync(join(repo, ".venv", "Scripts"), { recursive: true });
+    writeFileSync(repoVenv, "stub", "utf8");
+    let resolved = await sidecar.resolve07Launch();
+    expect(resolved.available).toBe(true);
+    if (resolved.available) expect(resolved.python).toBe(repoVenv);
+    expect(detectCalls.length).toBe(0);
+
+    unlinkSync(repoVenv);
+    const runtimePython = join(root, "runtime", "python", "Scripts", "python.exe");
+    mkdirSync(join(root, "runtime", "python", "Scripts"), { recursive: true });
+    writeFileSync(runtimePython, "stub", "utf8");
+    resolved = await sidecar.resolve07Launch();
+    expect(resolved.available).toBe(true);
+    if (resolved.available) expect(resolved.python).toBe(runtimePython);
+    expect(detectCalls.length).toBe(0);
+
+    unlinkSync(runtimePython);
+    resolved = await sidecar.resolve07Launch();
+    expect(resolved.available).toBe(true);
+    if (resolved.available) expect(resolved.python).toBe(systemPython);
+    expect(detectCalls.length).toBe(1);
   });
 
   test("仓库缺失/.env 未隔离：unavailable/failed 且不 spawn", async () => {

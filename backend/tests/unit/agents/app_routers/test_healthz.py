@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from yanzhiti.app.routers.healthz import router
+from yanzhiti.app.routers.healthz import router, health_alias_router
 
 
 def _build_app(**state_overrides):
@@ -87,3 +87,17 @@ def test_healthz_tracks_uptime(client):
     body = client.get("/healthz").json()
     assert body["uptime_seconds"] >= 0
     assert body["python"].split(".")[0].isdigit()
+
+
+def test_health_alias_matches_healthz_semantics():
+    """M7: /api/health 别名与 /api/healthz 返回同一语义（同状态/组件/服务）。"""
+    app = _build_app()
+    app.include_router(health_alias_router)
+    client = TestClient(app)
+    hz = client.get("/healthz")
+    ha = client.get("/health")
+    assert hz.status_code == 200 and ha.status_code == 200
+    bz, ba = hz.json(), ha.json()
+    for key in ("status", "service", "components", "version", "platform", "python"):
+        assert ba[key] == bz[key]
+    assert "uptime_seconds" in ba

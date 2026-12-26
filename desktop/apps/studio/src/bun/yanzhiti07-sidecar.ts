@@ -320,6 +320,32 @@ export class Yanzhiti07Sidecar {
     };
   }
 
+  private bundledPythonCandidates(repoDir: string, dataDir: string): string[] {
+    const rel =
+      this.deps.platform === "win32"
+        ? [
+            ["Scripts", "python.exe"],
+            ["python.exe"],
+          ]
+        : [
+            ["bin", "python"],
+            ["python"],
+          ];
+    const roots = [
+      join(repoDir, ".venv"),
+      join(repoDir, "runtime", "python"),
+      join(repoDir, "..", "runtime", "python"),
+      join(dataDir, "engines", "yanzhiti07", ".venv"),
+    ];
+    const out: string[] = [];
+    for (const root of roots) {
+      for (const parts of rel) {
+        out.push(join(root, ...parts));
+      }
+    }
+    return out;
+  }
+
   private currentReason(): string | null {
     return this.reasonValue;
   }
@@ -438,13 +464,12 @@ export class Yanzhiti07Sidecar {
       if (!existsSync(config.python)) return { available: false, reason: "python_not_found" };
       python = config.python;
     } else {
-      const venvPython =
-        this.deps.platform === "win32"
-          ? join(config.dataDir, "engines", "yanzhiti07", ".venv", "Scripts", "python.exe")
-          : join(config.dataDir, "engines", "yanzhiti07", ".venv", "bin", "python");
-      if (existsSync(venvPython)) {
-        python = venvPython;
-      } else {
+      // 优先使用随合并检出/隔离环境自带的 Python（MERGED/backend/.venv、
+      // MERGED/runtime/python、backend/runtime/python、数据根 .venv），
+      // 都没有时才回退系统探测的 Python 3.11–3.13。
+      const bundled = this.bundledPythonCandidates(repoDir, config.dataDir);
+      python = bundled.find((candidate) => existsSync(candidate)) ?? "";
+      if (!python) {
         const detected = await this.deps.detectPythonFn({ minMinor: 11, maxMinor: 13 });
         if (!detected) return { available: false, reason: "python_missing" };
         python = detected.path;

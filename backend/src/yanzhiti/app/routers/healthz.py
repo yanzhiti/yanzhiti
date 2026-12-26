@@ -149,3 +149,18 @@ async def healthz(request: Request) -> dict[str, Any]:
         "platform": platform.platform(),
         "components": components,
     }
+
+
+# ---------------------------------------------------------------------------
+# /api/health compatibility alias (M7)
+#
+# 登记在 router 之外的独立 APIRouter，由 app routers/__init__.py 挂载（/api 前缀），
+# 返回与 /api/healthz 完全一致的聚合语义；保持 /api/healthz 为主探活端点。
+# ---------------------------------------------------------------------------
+health_alias_router = APIRouter(tags=["health"])
+
+
+@health_alias_router.get("/health")
+async def health_alias(request: Request) -> dict[str, Any]:
+    """兼容别名：与 ``GET /api/healthz`` 返回同一聚合健康文档。"""
+    return await healthz(request)
