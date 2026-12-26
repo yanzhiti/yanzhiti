@@ -2167,6 +2167,68 @@ async function handleListModels(): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// M8：只读模型可见性（供 YANZHITI07 状态卡做差异摘要，不改网关转发逻辑）
+// ---------------------------------------------------------------------------
+
+/**
+ * 只读收集当前 DESK10 网关可在本机/静态可见的模型 id（不调用外部云端网络）：
+ * - 本机推理服务运行中时拉取其 /v1/models（回环）
+ * - 静态能力别名与文生图模型目录
+ * - 本地 TTS / ASR 运行态可见模型
+ * 结果仅用于 UI 差异摘要展示，不参与网关路由或鉴权。
+ */
+export async function listGatewayModelIdsForView(): Promise<{
+  ok: boolean;
+  ids: string[];
+  localOnly: boolean;
+  gatewayRunning: boolean;
+  error?: string;
+}> {
+  const ids = new Set<string>();
+  const add = (id: string) => {
+    if (id) ids.add(id);
+  };
+  let error: string | undefined;
+  const localRunning = ServerManager.getStatus() === "running";
+  if (localRunning) {
+    try {
+      const localModels = await fetchModelsFromBase(getUpstreamBase(), authHeaders());
+      for (const m of localModels) {
+        if (typeof m?.id === "string") add(m.id);
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+  }
+  try {
+    const ttsStatus = await TTSLocal.getTtsLocalStatus().catch(() => null);
+    if (ttsStatus?.active) {
+      for (const m of TTSLocal.listTtsLocalModels()) {
+        if (m.downloaded) add(m.id);
+      }
+    }
+  } catch {
+    // 可选能力探测失败不影响其他来源
+  }
+  try {
+    const asrStatus = await Asr.getAsrStatus().catch(() => null);
+    if (asrStatus?.serverRunning && asrStatus.activeModel) add(asrStatus.activeModel);
+  } catch {
+    // ignore
+  }
+  add("yanzhiti-desk-tts");
+  add("yanzhiti-desk-image");
+  for (const m of Img.IMAGE_MODELS) add(m.id);
+  return {
+    ok: true,
+    ids: Array.from(ids).sort(),
+    localOnly: true,
+    gatewayRunning: localRunning,
+    error,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // OpenAPI 文档
 // ---------------------------------------------------------------------------
 

@@ -149,6 +149,11 @@ test("运行中视图：展示健康探针与 /api/rsi/status 摘要（阶段/�
       elapsedMs: 30,
       data: { phase: "idle", current_round: 7 },
     },
+    models: {
+      from07: { ok: true, endpoint: "/api/local-models/models", models: ["07-model-a", "shared-model"] },
+      fromDesk: { ok: true, localOnly: true, gatewayRunning: false, models: ["desk-model-x", "shared-model"] },
+      diff: { onlyIn07: ["07-model-a"], onlyInDesk: ["desk-model-x"], common: ["shared-model"] },
+    },
   });
   expect(el.querySelector('[data-testid="yanzhiti07-sidecar-card"]')?.getAttribute("data-sidecar-state")).toBe("running");
   expect(el.textContent).toContain("运行中");
@@ -158,6 +163,33 @@ test("运行中视图：展示健康探针与 /api/rsi/status 摘要（阶段/�
   expect(el.textContent).toContain("idle");
   expect(el.textContent).toContain("7");
   expect(el.querySelector('[data-testid="yanzhiti07-sidecar-degraded"]')).toBeNull();
+  expect(el.querySelector('[data-testid="yanzhiti07-sidecar-models"]')).toBeTruthy();
+  expect(el.textContent).toContain("07-model-a");
+  expect(el.textContent).toContain("shared-model");
+  const diff = el.querySelector('[data-testid="yanzhiti07-sidecar-models-diff"]');
+  expect(diff?.textContent).toContain("仅 07 有 1");
+  expect(diff?.textContent).toContain("仅 DESK10 有 1");
+  expect(diff?.textContent).toContain("共有 1");
+});
+
+test("运行中但 07 模型端点失败：展示模型清单降级提示，不阻塞状态卡", async () => {
+  const el = await renderCard({
+    status: { state: "running", reason: null, port: 8655, pid: 4321 },
+    config: { mode: "enabled", port: "8655", repoDir: "", pythonConfigured: true },
+    health: { ok: true, status: 200 },
+    rsi: { ok: true, status: 200, data: { phase: "idle", current_round: 1 } },
+    models: {
+      from07: { ok: false, endpoint: "/api/local-models/models", models: [], error: "http_404" },
+      fromDesk: { ok: true, localOnly: true, gatewayRunning: false, models: ["desk-model-x"] },
+      diff: { onlyIn07: [], onlyInDesk: ["desk-model-x"], common: [] },
+      error: "http_404",
+    },
+  });
+  expect(el.querySelector('[data-testid="yanzhiti07-sidecar-card"]')?.getAttribute("data-sidecar-state")).toBe("running");
+  expect(el.querySelector('[data-testid="yanzhiti07-sidecar-models"]')).toBeTruthy();
+  expect(el.textContent).toContain("模型清单暂不可用");
+  expect(el.textContent).toContain("http_404");
+  expect(el.textContent).not.toMatch(/settings\.yanzhiti07\.[a-zA-Z]/);
 });
 
 test("失败降级视图：展示降级信息与失败原因，不渲染裸 key/undefined", async () => {

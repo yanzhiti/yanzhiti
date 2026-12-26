@@ -387,6 +387,21 @@ const WALK_BUDGET_FILES = 300_000;
  * 递归收集文件。软链接一律跳过：技能目录里大量「部署到各 CLI」的链接都指向
  * 中央库，跟着走会把同一份内容重复打包、还可能成环。
  */
+/**
+ * Windows 上目录刚写入/被杀软扫描时 readdir/stat 可能瞬时 EBUSY/EPERM；
+ * 短暂重试避免 estimateBackup 静默漏算文件（M8 备份估算 flake）。
+ */
+async function retryTransientFs<T>(fn: () => Promise<T>): Promise<T | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await fn();
+    } catch {
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 15));
+    }
+  }
+  return null;
+}
+
 async function walkRoot(
   dir: string,
   opts?: { excludes?: string[]; signal?: AbortSignal; budget?: { files: number; bytes: number } },
@@ -397,12 +412,8 @@ async function walkRoot(
   async function visit(current: string, relBase: string): Promise<void> {
     if (opts?.signal?.aborted) throw new Error("已取消");
     if (overBudget()) return;
-    let entries;
-    try {
-      entries = await readdir(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
+    const entries = await retryTransientFs(() => readdir(current, { withFileTypes: true }));
+    if (!entries) return;
     for (const entry of entries) {
       if (opts?.signal?.aborted) throw new Error("已取消");
       if (overBudget()) return;
@@ -417,12 +428,8 @@ async function walkRoot(
         continue;
       }
       if (!entry.isFile()) continue;
-      let st;
-      try {
-        st = await stat(full);
-      } catch {
-        continue;
-      }
+      const st = await retryTransientFs(() => stat(full));
+      if (!st) continue;
       if (st.size > 0) {
         const key = `${st.dev}:${st.ino}`;
         if (seen.has(key)) continue; // 硬链接去重

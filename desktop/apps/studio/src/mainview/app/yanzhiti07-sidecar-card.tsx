@@ -43,6 +43,16 @@ type SafeView = {
   repoDir: string;
   health: { ok: boolean; status: number | null } | null;
   rsi: { ok: boolean; status: number | null; phase: string; round: string } | null;
+  models: {
+    ok07: boolean;
+    endpoint07: string;
+    models07: string[];
+    deskModels: string[];
+    onlyIn07: string[];
+    onlyInDesk: string[];
+    common: string[];
+    error: string;
+  } | null;
   error: string;
 };
 
@@ -83,6 +93,15 @@ function parseView(raw: unknown): SafeView {
   const rsiData = asRecord(rsiRaw.data);
   const hasHealth = root.health !== null && typeof root.health === "object";
   const hasRsi = root.rsi !== null && typeof root.rsi === "object";
+  const modelsRaw = asRecord(root.models);
+  const hasModels = root.models !== null && typeof root.models === "object";
+  const from07Raw = asRecord(modelsRaw.from07);
+  const fromDeskRaw = asRecord(modelsRaw.fromDesk);
+  const diffRaw = asRecord(modelsRaw.diff);
+  const stringList = (raw: unknown): string[] =>
+    Array.isArray(raw)
+      ? raw.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 64)
+      : [];
   return {
     state: normalizeState(status.state),
     reason: asText(status.reason),
@@ -100,6 +119,18 @@ function parseView(raw: unknown): SafeView {
           status: asNumber(rsiRaw.status),
           phase: metricText(rsiData.phase ?? rsiData.status),
           round: metricText(rsiData.current_round ?? rsiData.round),
+        }
+      : null,
+    models: hasModels
+      ? {
+          ok07: asBool(from07Raw.ok),
+          endpoint07: asText(from07Raw.endpoint) || "/api/local-models/models",
+          models07: stringList(from07Raw.models),
+          deskModels: stringList(fromDeskRaw.models),
+          onlyIn07: stringList(diffRaw.onlyIn07),
+          onlyInDesk: stringList(diffRaw.onlyInDesk),
+          common: stringList(diffRaw.common),
+          error: asText(modelsRaw.error) || asText(from07Raw.error),
         }
       : null,
     error: asText(root.error),
@@ -269,6 +300,60 @@ export function Yanzhiti07SidecarCard() {
                 )} ${view.rsi.round}`
               : ""}
           </span>
+        </div>
+      )}
+
+      {view.state === "running" && view.models && (
+        <div
+          className="flex flex-col gap-1.5 rounded-md border bg-muted/30 px-2.5 py-2 text-[11px]"
+          data-testid="yanzhiti07-sidecar-models"
+        >
+          {view.models.ok07 ? (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium">{t("settings.yanzhiti07.models07")}:</span>
+                {view.models.models07.length === 0 ? (
+                  <span className="text-muted-foreground">-</span>
+                ) : (
+                  view.models.models07.slice(0, 8).map((id) => (
+                    <code
+                      key={id}
+                      className="rounded bg-background px-1.5 py-0.5 font-mono text-[10px]"
+                    >
+                      {id}
+                    </code>
+                  ))
+                )}
+                {view.models.models07.length > 8 && (
+                  <span className="text-muted-foreground">
+                    +{view.models.models07.length - 8}
+                  </span>
+                )}
+              </div>
+              <div className="text-muted-foreground" data-testid="yanzhiti07-sidecar-models-diff">
+                {t("settings.yanzhiti07.modelsDiff")}: {t("settings.yanzhiti07.modelsOnly07")}{" "}
+                {view.models.onlyIn07.length} · {t("settings.yanzhiti07.modelsOnlyDesk")}{" "}
+                {view.models.onlyInDesk.length} · {t("settings.yanzhiti07.modelsCommon")}{" "}
+                {view.models.common.length}
+                {view.models.onlyIn07.length > 0 && (
+                  <span className="ml-1">
+                    （{view.models.onlyIn07.slice(0, 4).join(", ")}
+                    {view.models.onlyIn07.length > 4 ? " …" : ""}）
+                  </span>
+                )}
+              </div>
+              {view.models.models07.length === 0 && view.models.error && (
+                <span className="text-amber-600 dark:text-amber-400">
+                  {t("settings.yanzhiti07.modelsDegraded")}: {view.models.error.slice(0, 120)}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-amber-600 dark:text-amber-400">
+              {t("settings.yanzhiti07.modelsDegraded")}
+              {view.models.error ? `: ${view.models.error.slice(0, 120)}` : ""}
+            </span>
+          )}
         </div>
       )}
 

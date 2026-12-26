@@ -90,32 +90,66 @@ def resolve_bun() -> str:
     raise RuntimeError("bun executable not found; set MERGED_BUN to bun.exe")
 
 
-def resolve_python() -> str:
-    env_py = os.environ.get("MERGED_PYTHON", "").strip()
-    candidates: list[Path] = []
-    if env_py:
-        candidates.append(Path(env_py))
-    candidates.append(Path(sys.executable))
-    candidates.append(Path(r"C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe"))
-    which_py = shutil.which("python")
-    if which_py:
-        candidates.append(Path(which_py))
-    seen: set[str] = set()
-    for cand in candidates:
-        key = str(cand).lower()
-        if key in seen or not cand.is_file():
-            continue
-        seen.add(key)
+def runtime_python_candidates() -> list[tuple[Path, str]]:
+    """MERGED 隔离运行时优先：backend/.venv → backend/runtime/python → MERGED/runtime/python。"""
+    out: list[tuple[Path, str]] = []
+    rels = (
+        [("Scripts", "python.exe"), ("python.exe",)]
+        if os.name == "nt"
+        else [("bin", "python"), ("python",)]
+    )
+    roots = [
+        (BACKEND / ".venv", "backend/.venv (isolated runtime)"),
+        (BACKEND / "runtime" / "python", "backend/runtime/python"),
+        (ROOT / "runtime" / "python", "MERGED/runtime/python"),
+    ]
+    for root, label in roots:
+        for rel in rels:
+            out.append((root.joinpath(*rel), label))
+    return out
+
+
+def python_cache_ready(cand: Path) -> bool:
+    if not cand.is_file():
+        return False
+    try:
         check = subprocess.run(
             [str(cand), "-c", "import fastapi, uvicorn, pytest"],
             capture_output=True,
             text=True,
             timeout=30,
         )
-        if check.returncode == 0:
-            return str(cand)
+        return check.returncode == 0
+    except Exception:
+        return False
+
+
+def resolve_python() -> tuple[str, str]:
+    seen: set[str] = set()
+    ordered: list[tuple[Path, str]] = list(runtime_python_candidates())
+    env_py = os.environ.get("MERGED_PYTHON", "").strip()
+    if env_py:
+        ordered.append((Path(env_py), "MERGED_PYTHON env override"))
+    ordered.append((Path(sys.executable), "current interpreter (system)"))
+    ordered.append(
+        (
+            Path(r"C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe"),
+            "system Python313 fallback",
+        )
+    )
+    which_py = shutil.which("python")
+    if which_py:
+        ordered.append((Path(which_py), "PATH python"))
+    for cand, label in ordered:
+        key = str(cand).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if python_cache_ready(cand):
+            return str(cand), label
     raise RuntimeError(
-        "No Python with fastapi/uvicorn/pytest found; set MERGED_PYTHON to a suitable python.exe"
+        "No Python with fastapi/uvicorn/pytest found; run scripts/setup-merged-runtime.py "
+        "or set MERGED_PYTHON to a suitable python.exe"
     )
 
 
@@ -211,10 +245,10 @@ def main() -> int:
     args = parser.parse_args()
 
     bun = resolve_bun()
-    py = resolve_python()
+    py, py_source = resolve_python()
     print(f"MERGED root: {ROOT}")
     print(f"bun: {bun}")
-    print(f"python: {py}")
+    print(f"python: {py}  [{py_source}]")
     print(f"mode: {'FULL' if args.full else 'DEFAULT(affected subset)'}")
 
     steps: list[dict[str, object]] = []
@@ -349,6 +383,8 @@ def main() -> int:
     summary = {
         "ok": all_ok,
         "mode": "full" if args.full else "default",
+        "python": py,
+        "python_source": py_source,
         "steps": [
             {
                 "name": s["name"],

@@ -50,3 +50,12 @@ dist/
 
 # M5 runtime/test artifacts
 .rsi/
+
+# M8 runtime/hygiene
+backend/.venv/
+runtime/
+**/runtime/python/
+*.egg-info/
+.mypy_cache/
+.bin/
+reports/verify-*.json

@@ -34,6 +34,12 @@ let getYanzhiti07SidecarView: () => Promise<{
   config: { mode: string; port: string; repoDir: string; pythonConfigured: boolean };
   health: { ok: boolean; status: number | null } | null;
   rsi: { ok: boolean; data: Record<string, unknown> | null } | null;
+  models: {
+    from07: { ok: boolean; endpoint: string; models: string[]; error?: string };
+    fromDesk: { ok: boolean; localOnly: boolean; gatewayRunning: boolean; models: string[] };
+    diff: { onlyIn07: string[]; onlyInDesk: string[]; common: string[]; counts: Record<string, number> };
+    error?: string;
+  } | null;
   error?: string;
 }>;
 let setYanzhiti07SidecarEnabled: (enabled: boolean) => Promise<{
@@ -125,6 +131,7 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     expect(view.config.mode).toBe("disabled");
     expect(view.health).toBeNull();
     expect(view.rsi).toBeNull();
+    expect(view.models).toBeNull();
   }, 30000);
 
   test("配置 enabled 后真实拉起 MERGED backend，control-server 与 RPC 均能只读探到 /api/rsi/status", async () => {
@@ -149,6 +156,15 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     expect(status.health?.ok).toBe(true);
     expect(status.rsi?.ok).toBe(true);
     expect(typeof status.rsi?.data?.["current_round"]).not.toBe("undefined");
+    expect(status.models).not.toBeNull();
+    expect(status.models?.from07.ok).toBe(true);
+    expect(status.models?.from07.endpoint).toBe("/api/local-models/models");
+    expect(status.models?.from07.models.length).toBeGreaterThan(0);
+    expect(status.models?.fromDesk.ok).toBe(true);
+    expect(status.models?.fromDesk.models).toContain("yanzhiti-desk-image");
+    expect(status.models?.diff.counts.from07).toBe(status.models?.from07.models.length ?? -1);
+    expect(status.models?.diff.counts.onlyIn07).toBeGreaterThanOrEqual(0);
+    expect(status.models?.diff.counts.common).toBeGreaterThanOrEqual(0);
 
     const control = await handleControlRequest({ cmd: "yanzhiti07Probe" });
     expect(control.ok).toBe(true);
@@ -177,6 +193,7 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     expect(afterView.status.state).toBe("stopped");
     expect(afterView.health).toBeNull();
     expect(afterView.rsi).toBeNull();
+    expect(afterView.models).toBeNull();
     // 兜底：确保无残留（幂等）
     await stopYanzhiti07();
   }, 150000);

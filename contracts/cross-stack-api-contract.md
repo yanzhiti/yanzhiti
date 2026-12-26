@@ -60,6 +60,18 @@ sidecar 轮询退避：250ms / 500ms / 1s / 2s；先探 `/api/healthz`，若非 
 
 边界：只读端点；**禁止**在 PoC 中调用 `/api/rsi/start|stop|run-cycle` 等写接口；不写 07 账本/业务目录。
 
+
+### 3.2b 只读模型清单（M8 模型可见性）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/local-models/models` | **07 实际可用模型清单（扁平，推荐+已下载）**；M8 UI 状态卡只读拉取的默认端点 |
+| GET | `/api/models` | 07 provider 列表（每个 provider 含嵌套 `models`）；`/api/local-models/models` 失效或为空时回退拍平使用 |
+| GET | `/v1/models` | 07 app 实测返回 404（该路径在独立 `dual_model_gateway` 中，不在本 FastAPI app）；不使用 |
+
+- DESK10 对比侧：主进程 `Gateway.listGatewayModelIdsForView()` 只读汇总本机/静态可见模型（运行中推理服务、本地 TTS/ASR、`yanzhiti-desk-tts`/`yanzhiti-desk-image` 与文生图模型目录），不调用外部云网络、不改 DESK10 网关转发逻辑。
+- UI 仅展示 `07 可用模型` 与差异摘要（仅 07 有 / 仅 DESK10 有 / 共有）；只读探测失败显示降级提示，不阻塞状态卡与桌面其他功能。
+
 ### 3.3 错误码与降级
 
 | 场景 | sidecar 状态 / reason | 行为 |
