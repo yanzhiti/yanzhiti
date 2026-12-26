@@ -52,7 +52,7 @@ import {
  * 无网络暴露。
  */
 
-type ControlRequest = { cmd: string; payload?: Record<string, unknown> };
+export type ControlRequest = { cmd: string; payload?: Record<string, unknown> };
 
 export type ControlResponse = { ok: boolean; data?: unknown; error?: string };
 
@@ -95,7 +95,7 @@ function cloudModelsFromSettings(): unknown[] {
   }
 }
 
-async function handle(req: ControlRequest): Promise<ControlResponse> {
+export async function handleControlRequest(req: ControlRequest): Promise<ControlResponse> {
   const payload = req.payload ?? {};
   const win = () => getWindowRef();
 
@@ -617,7 +617,7 @@ export async function startControlServer(): Promise<void> {
     if (body.cmd === "agentRun" && body.payload?.stream === true) {
       return streamAgentRun(body.payload);
     }
-    const response = await handle(body);
+    const response = await handleControlRequest(body);
     return Response.json(response);
   };
 

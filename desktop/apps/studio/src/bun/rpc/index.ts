@@ -178,7 +178,7 @@ import type { ServedModelInfo, ServedModelsSnapshot } from "../../shared/served-
 import type { InferenceEngine } from "../../shared/engines";
 import * as Gateway from "../gateway";
 import type { GatewayStatus } from "../gateway";
-import * as Yanzhiti07Sidecar from "../yanzhiti07-sidecar";
+import { rpcYanzhiti07Probe } from "../yanzhiti07-rpc-probe";
 import { getSetupEnvironment, type SetupEnvironment } from "../setup-env";
 import * as Chat from "../chat";
 import type { Conversation, ChatMessage, ChatStats } from "../chat";
@@ -6365,7 +6365,7 @@ export const appRPC = BrowserView.defineRPC<AppRPC>({
         };
       },
 
-      yanzhiti07Probe: async () => Yanzhiti07Sidecar.probeYanzhiti07RsiStatus(),
+      yanzhiti07Probe: async () => rpcYanzhiti07Probe(),
 
       startGateway: async () => Gateway.startGateway(),
 

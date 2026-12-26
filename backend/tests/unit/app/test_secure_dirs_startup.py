@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import pytest
 
-from yanzhiti.constant import PAYMENT_QR_DIR, SECRET_DIR
+from yanzhiti import constant as constant_module
 
 
 def test_ensure_secure_dirs_calls_helper_for_secret_and_payment(monkeypatch):
@@ -34,8 +34,10 @@ def test_ensure_secure_dirs_calls_helper_for_secret_and_payment(monkeypatch):
 
     app_module._ensure_secure_dirs()
 
-    assert SECRET_DIR in calls, "SECRET_DIR must be hardened on startup"
-    assert PAYMENT_QR_DIR in calls, "PAYMENT_QR_DIR must be hardened on startup"
+    assert constant_module.SECRET_DIR in calls, "SECRET_DIR must be hardened on startup"
+    assert (
+        constant_module.PAYMENT_QR_DIR in calls
+    ), "PAYMENT_QR_DIR must be hardened on startup"
 
 
 def test_ensure_secure_dirs_does_not_raise_on_oserror(monkeypatch):

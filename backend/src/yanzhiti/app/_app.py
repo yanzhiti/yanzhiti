@@ -172,7 +172,11 @@ def _ensure_secure_dirs() -> None:
     (e.g. 0o755 from umask) are corrected in place.  Failures are logged
     but never crash startup — a read-only filesystem must not block boot.
     """
-    for path in (SECRET_DIR, PAYMENT_QR_DIR):
+    # Resolve at call time so test fixtures that monkeypatch yanzhiti.constant
+    # (isolated_secret_dir) stay consistent with the values actually hardened.
+    from .. import constant as _constant
+
+    for path in (_constant.SECRET_DIR, _constant.PAYMENT_QR_DIR):
         try:
             ensure_secure_dir(path)
         except OSError as exc:

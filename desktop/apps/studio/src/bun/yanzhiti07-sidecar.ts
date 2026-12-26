@@ -155,7 +155,7 @@ export function redactSecrets(input: string): string {
       /((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*)([^\s,;]+)/gi,
       "$1[REDACTED]",
     )
-    .slice(0, 2048);
+    .slice(-4096);
 }
 
 function sanitizeReason(err: unknown): string {
@@ -214,16 +214,25 @@ function spawnSidecar(argv: string[], opts: SpawnSidecarOptions): SidecarChild {
   const stderr = p.stderr;
   if (stderr) {
     void (async () => {
+      let tail = "";
       try {
         const reader = stderr.getReader();
-        let tail = "";
         for (;;) {
           const chunk = await reader.read();
           if (chunk.done) break;
-          tail = redactSecrets(tail + new TextDecoder().decode(chunk.value));
+          tail = (tail + new TextDecoder().decode(chunk.value)).slice(-8000);
         }
       } catch {
         // 排空失败不影响主流程
+      } finally {
+        // 只保留脱敏后的 stderr 尾部，便于失败定位（不落环境变量/密钥）。
+        try {
+          const logsDir = join(opts.cwd, "logs");
+          mkdirSync(logsDir, { recursive: true });
+          writeFileSync(join(logsDir, "sidecar-stderr.log"), redactSecrets(tail), "utf8");
+        } catch {
+          // 日志写入失败不阻断
+        }
       }
     })();
   }
@@ -299,8 +308,12 @@ export class Yanzhiti07Sidecar {
       env: process.env,
       platform,
       readSettingsFn: settingOrEmpty,
-      probeDeadlineMs: 15_000,
-      probeRequestTimeoutMs: 2_000,
+      // 冷启动实测 10–35s（隔离数据根首次导入 FastAPI/插件 + 机器负载波动），留足余量避免误判超时。
+      probeDeadlineMs: 45_000,
+      // 冷启动期 uvicorn 事件循环被插件加载阻塞；2s 超时会让客户端提前断开，
+      // Windows Proactor 随后 accept 失败 (WinError 64) 导致监听端口消失。
+      // 放宽单次请求超时，等服务端事件循环恢复后自然返回。
+      probeRequestTimeoutMs: 15_000,
       probeBackoffMs: [250, 500, 1000, 2000],
       stopGraceMs: 5_000,
       ...(opts?.deps ?? {}),
@@ -626,7 +639,13 @@ export class Yanzhiti07Sidecar {
       }
     });
 
-    const deadline = this.deps.now() + this.deps.probeDeadlineMs;
+    // 允许通过 YANZHITI07_PROBE_DEADLINE_MS 覆盖（CI/并行测试负载下冷启动可能更慢）。
+    const envDeadline = Number(this.deps.env.YANZHITI07_PROBE_DEADLINE_MS);
+    const deadlineMs =
+      Number.isFinite(envDeadline) && envDeadline > 0
+        ? envDeadline
+        : this.deps.probeDeadlineMs;
+    const deadline = this.deps.now() + deadlineMs;
     let attempt = 0;
     let lastError = "probe_timeout";
     for (;;) {

@@ -141,7 +141,7 @@ def main() -> int:
                 last_err = f"process exited early rc={proc.returncode}"
                 break
             try:
-                st, body = get_json(f"http://127.0.0.1:{port}/api/healthz", timeout=3)
+                st, body = get_json(f"http://127.0.0.1:{port}/api/healthz", timeout=15)
                 if st == 200 and isinstance(body, dict):
                     health_ok = True
                     steps["healthz"] = {"status": st, "body_keys": sorted(body.keys())[:12]}

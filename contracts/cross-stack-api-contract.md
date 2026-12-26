@@ -46,7 +46,9 @@ Authorization: Bearer <GATEWAY_API_KEY>
 | GET | `/api/healthz` | 200 且 JSON 可解析（含 `status`/`components`/`version`/`uptime_seconds`） | **当前 07 快照实际注册的聚合探活端点**；永不抛异常 |
 | GET | `/api/health` | 200 且 JSON 可解析 | 契约保留的公开兼容路径；当前快照返回 404（实测），sidecar 自动回退到 `/api/healthz` |
 
-sidecar 轮询退避：250ms / 500ms / 1s / 2s，总上限 15s，单次请求超时 2s；200 且 JSON 对象即 `running`。
+sidecar 轮询退避：250ms / 500ms / 1s / 2s；先探 `/api/healthz`，若非 200 再回退 `/api/health`；200 且 JSON 对象即 `running`。单次请求超时 M3 调整为 **15s**（2s 超时会在冷启动事件循环阻塞期提前断开连接，Windows 上触发 uvicorn `WinError 64 Accept failed` 导致监听端口消失）。总探活上限 M3 实测冷启动 10–35s 后调整为 **45s**（M1 初始 15s 会导致冷启动误判超时），可用 `YANZHITI07_PROBE_DEADLINE_MS` 覆盖（集成测试用 120s 抗并行负载）。
+
+> M3 实测补充：当前合并基线中 `/api/healthz` 返回 200（含 `status`/`components`/`version`/`uptime_seconds`），`/api/health` 返回 404。契约将 `/api/healthz` 作为主探活端点，`/api/health` 仅保留兼容说明；DESK10 control-server `yanzhiti07Probe` 与 RPC `yanzhiti07Probe` 均通过 sidecar 调用只读 `GET /api/rsi/status`（真实 MERGED backend 集成测试已验证，含 `X-Yanzhiti07-Bridge` 请求头与退出回收）。
 
 ### 3.2 只读跨栈调用
 

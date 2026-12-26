@@ -146,7 +146,13 @@ def maybe_start_weekly_push(manager: Any) -> bool:
 def stop_weekly_push() -> None:
     global _task
     if _task is not None and not _task.done():
-        _task.cancel()
+        try:
+            _task.cancel()
+        except RuntimeError:
+            # The task's event loop may already be closed (e.g. pytest-asyncio
+            # function-scoped loop teardown). Cancelling then raises
+            # "Event loop is closed"; dropping the reference is sufficient.
+            logger.debug("weekly_push: event loop closed during stop")
     _task = None
 
 

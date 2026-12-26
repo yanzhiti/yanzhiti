@@ -264,3 +264,7 @@ yanzhiti_core
 
 # RSI 弱模型幻觉产物（2026-12-04）：target.py 曾污染仓库根 81 笔提交
 target.py
+
+# M3: launchers are part of MERGED baseline and must stay auditable in git
+!/run_backend.py
+!/launch_backend.py

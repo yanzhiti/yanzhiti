@@ -462,6 +462,11 @@ def isolated_secret_dir(monkeypatch, tmp_path):
     constant_module = sys.modules.get("yanzhiti.constant")
     if constant_module is not None:
         monkeypatch.setattr(constant_module, "SECRET_DIR", secret_dir)
+        monkeypatch.setattr(
+            constant_module,
+            "PAYMENT_QR_DIR",
+            secret_dir / "payment_qr",
+        )
     provider_manager_module = sys.modules.get(
         "yanzhiti.providers.provider_manager"
     )
