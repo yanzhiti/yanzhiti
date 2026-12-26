@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import statistics
 import sys
 import time
@@ -162,7 +163,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
         "统计条目数与按 type 分组计数，返回形如 'total=3 a=2 b=1' 的字符串。\n\n"
         "```python\n"
         + open(
-            r"D:\GIT\YANZHITI\YANZHITI07\auto_evolve\engine\llm_rsi.py",
+            Path(__file__).resolve().with_name("llm_rsi.py"),
             encoding="utf-8",
         ).read()[: int(args.src_chars)]
         + "\n```"

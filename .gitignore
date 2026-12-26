@@ -47,3 +47,6 @@ logs/
 dist/
 **/dist/
 *.tsbuildinfo
+
+# M5 runtime/test artifacts
+.rsi/

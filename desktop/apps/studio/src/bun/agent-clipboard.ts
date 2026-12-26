@@ -174,12 +174,22 @@ export async function writeClipboardText(
       // PowerShell 的 Set-Clipboard -Value 不接受空字符串（PS 5.1 bug），
       // 用管道传入则可以处理空字符串；不能套 Out-String —— 它会附加尾部换行，
       // 写进去的文本和原文差一个 \r\n。
-      cmd = [
-        "powershell",
-        "-NoProfile",
-        "-Command",
-        "$b64 = [Console]::In.ReadToEnd().Trim(); $t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)); $t | Set-Clipboard",
-      ];
+      // PowerShell 5.1 的 Set-Clipboard（含管道）对空字符串会绑定为 null 并抛
+      // ArgumentNullException（写入空串失败）；清空剪贴板改走 WinForms Clipboard.Clear()。
+      cmd =
+        text.length === 0
+          ? [
+              "powershell",
+              "-NoProfile",
+              "-Command",
+              "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()",
+            ]
+          : [
+              "powershell",
+              "-NoProfile",
+              "-Command",
+              "$b64 = [Console]::In.ReadToEnd().Trim(); $t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)); $t | Set-Clipboard",
+            ];
       break;
     }
     case "linux": {

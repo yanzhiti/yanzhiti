@@ -150,14 +150,15 @@ export async function* tarChunks(
       // 流式拷贝：从源文件读一块、写一块，内存占用与文件大小无关。
       const handle = await open(srcPath!, "r");
       try {
-        const buf = Buffer.alloc(Math.min(CHUNK, Math.max(size, 1)));
         let remaining = size;
         while (remaining > 0) {
-          const want = Math.min(buf.length, remaining);
+          const want = Math.min(CHUNK, remaining);
+          // 每块独立分配：下游（gzip/加密/流控）可能尚未消费上一块就进入
+          // 下一轮迭代，复用同一 buffer 会被下一块读入覆盖导致归档随机损坏。
+          const buf = Buffer.allocUnsafe(want);
           const { bytesRead } = await handle.read(buf, 0, want, null);
           if (bytesRead <= 0) break;
-          const chunk = buf.subarray(0, bytesRead);
-          yield chunk;
+          yield buf.subarray(0, bytesRead);
           onBytes?.(bytesRead);
           remaining -= bytesRead;
         }
@@ -383,10 +384,26 @@ export async function* readTarEntries(
           const handle = await open(destPath, "w");
           try {
             let remaining = size;
+            let writePos = 0;
             while (remaining > 0) {
               const chunk = await reader.read(Math.min(remaining, CHUNK));
               if (chunk.length === 0) throw new Error(`归档数据不完整：${name}`);
-              await handle.write(chunk);
+              // Windows 上 FileHandle.write 可能只写一部分，必须循环写满并显式推进位置，
+              // 否则归档解包出的数据库/文件会被截断或错位（表现为 SQLite NOTADB / 随机字节）。
+              let offsetInChunk = 0;
+              while (offsetInChunk < chunk.length) {
+                const res = await handle.write(
+                  chunk,
+                  offsetInChunk,
+                  chunk.length - offsetInChunk,
+                  writePos,
+                );
+                if (!res || res.bytesWritten <= 0) {
+                  throw new Error(`写入归档条目失败：${name}`);
+                }
+                offsetInChunk += res.bytesWritten;
+                writePos += res.bytesWritten;
+              }
               remaining -= chunk.length;
             }
           } finally {

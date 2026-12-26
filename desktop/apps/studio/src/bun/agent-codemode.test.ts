@@ -48,7 +48,8 @@ describe("codemode（pi-codemode 沙箱桥接）", () => {
     const result = await codemode.execute("call-1", {
       code: `
         const pkg = await tools.read_file({ path: "package.json" });
-        const version = JSON.parse(pkg.replace(/^\\s*\\d+ \\| /gm, "")).version;
+        const clean = pkg.replace(/^\\s*\\d+ \\| /gm, "").replace(/\\n\\n（[\\s\\S]*）\\s*$/, "");
+        const version = JSON.parse(clean).version;
         text("version: " + version);
         return { version };
       `,

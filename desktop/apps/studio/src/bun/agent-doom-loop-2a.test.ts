@@ -80,8 +80,15 @@ const POLLING = polling.records as Rec[];
 
 describe("判据①：工具结果变化 = 真进展（合法轮询零误杀）", () => {
   test("合法轮询 fixture（同参数、结果变化）→ 零 doom 事件", () => {
-    const { signals } = replay(POLLING);
-    expect(signals.length).toBe(0);
+    const { signals, tracker } = replay(POLLING);
+    // 结果指纹变化使主 streak 归零；通用「连续只读无文件写入」warn（detector=streak）
+    // 是独立止损提醒，不属于判据①②③的打转/abort 判定。
+    const loopSignals = signals.filter(
+      (s) => s.detector === "consecutive_todo" || s.detector === "distinct_keys",
+    );
+    expect(loopSignals.length).toBe(0);
+    expect(signals.every((s) => s.stage !== "abort")).toBe(true);
+    expect(tracker.currentStreak()).toBe(0);
   });
 
   test("对照：同样 12 次调用但结果指纹恒定 → abort（证明判据①不是全局关闸）", () => {

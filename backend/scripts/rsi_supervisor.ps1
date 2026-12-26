@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = "D:\GIT\YANZHITI\YANZHITI07"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $PidFile  = Join-Path $RepoRoot ".rsi_pid"
 $LogFile  = Join-Path $RepoRoot "evolution.log"
 $ErrFile  = Join-Path $RepoRoot "evolution.err"

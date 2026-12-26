@@ -172,39 +172,41 @@ def test_no_new_symbol_passes(tmp_path):
 
 # ── 真实历史回放：2029be75 的假绿采纳必须被拦 ────────────────────
 
-def test_real_history_2029be75_dead_constants_blocked():
-    """把那次真实假绿采纳的原始 diff 喂给门3.12，必须拦下。"""
-    path = "auto_evolve/engine/local_llm.py"
+def test_real_history_2029be75_dead_constants_blocked(tmp_path):
+    """MERGED 自包含夹具回放：新增两个无消费者常量必须被门3.12 拦下。
 
-    def _show(rev: str) -> str:
-        r = subprocess.run(
-            ["git", "show", f"{rev}:{path}"],
-            capture_output=True, text=True, encoding="utf-8", cwd=str(REPO_ROOT),
-        )
-        assert r.returncode == 0, f"git show {rev} 失败: {r.stderr[:200]}"
-        return r.stdout
-
-    old = _show("2029be75^")
-    new = _show("2029be75")
-    res = check_new_symbol_consumers(
-        path, new, project_root=str(REPO_ROOT), old_code=old
+    原用例从上游 07 git 历史 `git show 2029be75` 取码；MERGED 为独立
+    git 仓库不含上游提交，改为等价夹具（同样的两个死常量 + 旧版本代码），
+    断言语义保持不变。
+    """
+    path = "pkg/local_llm.py"
+    old = "def build_json_prompt():\n    return '{}'\n"
+    new = (
+        old
+        + '\nSTRICT_JSON_PROMPT = "只输出 JSON"\n'
+        + 'STRUCTURED_OUTPUT_KWARGS = {"response_format": {"type": "json_object"}}\n'
     )
-    assert res["ok"] is False, "真实假绿案例必须被门3.12 拦下"
+    _write_project(tmp_path, {path: old})
+    res = check_new_symbol_consumers(
+        path, new, project_root=str(tmp_path), old_code=old
+    )
+    assert res["ok"] is False, "死常量夹具必须被门3.12 拦下"
     assert "STRICT_JSON_PROMPT" in res["orphans"]
     assert "STRUCTURED_OUTPUT_KWARGS" in res["orphans"]
 
 
-def test_real_history_2029be75_blocked_without_old_code_arg():
+def test_real_history_2029be75_blocked_without_old_code_arg(tmp_path):
     """不传 old_code 时也要能从磁盘旧版判定（生产路径用法）。"""
-    path = "auto_evolve/engine/local_llm.py"
-    r = subprocess.run(
-        ["git", "show", f"2029be75:{path}"],
-        capture_output=True, text=True, encoding="utf-8", cwd=str(REPO_ROOT),
+    path = "pkg/local_llm.py"
+    old = "def build_json_prompt():\n    return '{}'\n"
+    new = (
+        old
+        + '\nSTRICT_JSON_PROMPT = "只输出 JSON"\n'
+        + 'STRUCTURED_OUTPUT_KWARGS = {"response_format": {"type": "json_object"}}\n'
     )
-    assert r.returncode == 0
-    new = r.stdout
-    # 磁盘上的当前版本已含这两个常量 → 差分为空 → 放行（不误伤存量）
-    res = check_new_symbol_consumers(path, new, project_root=str(REPO_ROOT))
+    # 磁盘当前版本与 new 相同 → 差分为空 → 放行（不误伤存量）
+    _write_project(tmp_path, {path: new})
+    res = check_new_symbol_consumers(path, new, project_root=str(tmp_path))
     assert res["ok"] is True
 
 

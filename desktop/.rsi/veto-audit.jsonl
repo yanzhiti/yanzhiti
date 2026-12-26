@@ -1,4 +1,0 @@
-{"ts":"2026-12-26T17:22:45.239Z","target":"apps/studio/src/bun/rsi/util.ts","action":"modify_source_diff","vetoed":false,"rulesTriggered":[],"recommendation":"pass"}
-{"ts":"2026-12-26T17:22:45.239Z","target":"apps/studio/src/bun/rsi/rsi-loop.ts","action":"modify_source_diff","vetoed":true,"rulesTriggered":["no_self_modify_core"],"recommendation":"veto"}
-{"ts":"2026-12-26T18:00:27.241Z","target":"apps/studio/src/bun/rsi/util.ts","action":"modify_source_diff","vetoed":false,"rulesTriggered":[],"recommendation":"pass"}
-{"ts":"2026-12-26T18:00:27.242Z","target":"apps/studio/src/bun/rsi/rsi-loop.ts","action":"modify_source_diff","vetoed":true,"rulesTriggered":["no_self_modify_core"],"recommendation":"veto"}

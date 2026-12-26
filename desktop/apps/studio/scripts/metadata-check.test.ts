@@ -1,8 +1,24 @@
 // @ts-nocheck — 测试文件，.mjs/.ts import 由 bun 运行时正确解析
 import { describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyMetadataConsistency } from "./metadata-check.mjs";
+
+// 这条用例验证「powershell 不可用时 fail-closed」；Windows 上 powershell 可用时
+// 假 exe 会被当作无 VERSIONINFO 的 PE 跳过（生产同口径），因此仅在不可用环境断言。
+const hasWorkingPwsh = (() => {
+  try {
+    const r = spawnSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.Major"],
+      { encoding: "utf8", timeout: 15000 },
+    );
+    return r.status === 0 && (r.stdout || "").trim() !== "";
+  } catch {
+    return false;
+  }
+})();
 
 describe("verifyMetadataConsistency", () => {
   const baseDir = join(import.meta.dirname, "..", "build", "_test-metadata-check");
@@ -24,7 +40,7 @@ describe("verifyMetadataConsistency", () => {
     expect(r.warning).toBeTruthy();
   });
 
-  it("有 PE 文件时执行校验（powershell 不可用时 fail-closed）", () => {
+  it.skipIf(hasWorkingPwsh)("有 PE 文件时执行校验（powershell 不可用时 fail-closed）", () => {
     mkdirSync(peDir, { recursive: true });
     // 写一个假 .exe（不是真 PE，powershell 会返回空 CompanyName）
     writeFileSync(join(peDir, "fake.exe"), Buffer.alloc(2048, 0));

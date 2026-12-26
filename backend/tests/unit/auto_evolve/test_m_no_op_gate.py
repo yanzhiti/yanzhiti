@@ -102,16 +102,20 @@ class TestNoOpGate:
         assert res.passed is True, f"真实代码改动被误拦: {res.rule_id} {res.reason}"
 
     def test_replay_real_comment_only_commit_52e40d9c(self, tmp_path):
-        """真实事故提交回放：52e40d9c 只改一行注释 → 必须被 M-NO-OP 拦下。"""
+        """MERGED 自包含夹具回放：只改一行注释的补丁必须被 M-NO-OP 拦下。
+
+        原用例回放上游提交 52e40d9c（MERGED 无上游 git 历史），改为等价夹具：
+        新增注释/无 AST 代码变化，断言仍走真实 MetaEvolutionGate.evaluate。
+        """
         path = "auto_evolve/engine/json_parser.py"
-        old = _git_show("52e40d9c^", path)
-        new = _git_show("52e40d9c", path)
-        subject = subprocess.run(
-            ["git", "-C", str(ROOT), "show", "-s", "--format=%s", "52e40d9c"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-        ).stdout.strip()
-        res = _make_gate(tmp_path).evaluate(
-            path, new, old_code=old, description=subject,
+        old = "def parse(s):\n    if not s:\n        return None\n    return s\n"
+        new = (
+            "def parse(s):\n    if not s:\n"
+            "        # 补充注释：空输入返回 None\n"
+            "        return None\n    return s\n"
         )
-        assert res.passed is False, f"52e40d9c 竟然被元进化门放行: {res.reason}"
+        res = _make_gate(tmp_path).evaluate(
+            path, new, old_code=old, description="补充空输入返回 None 的注释",
+        )
+        assert res.passed is False, f"纯注释补丁竟然被元进化门放行: {res.reason}"
         assert res.rule_id == "M-NO-OP", f"{res.rule_id}: {res.reason}"

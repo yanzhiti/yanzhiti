@@ -1,83 +1,115 @@
-# YANZHITI MERGED（M1 新目录波）
+# YANZHITI MERGED（M1→M5 合并基线）
 
-本目录是 YANZHITI07（Python 后端）与 YANZHITIDESK10（TS 桌面）的**隔离合并工作副本**，源仓 `D:/GIT/YANZHITI/YANZHITI07` 与 `D:/GIT/YANZHITI/YANZHITIDESK10` 全程只读、未回写。
+本目录是 YANZHITI07（Python 后端）与 YANZHITIDESK10（TS 桌面）的**隔离合并工作副本**；源仓 `D:/GIT/YANZHITI/YANZHITI07` 与 `D:/GIT/YANZHITI/YANZHITIDESK10` 全程只读、未回写。M5 收口后基线 tag：`merged-m5-green`（见 `git log --oneline -5`）。
 
-## 目录布局
+## 目录结构
 
 ```
 MERGED/
-├─ backend/                 # 来自 YANZHITI07 的源码/测试/配置（已排除 .git、_backup_*、logs、.yanzhiti-data、models、__pycache__、大二进制、.env）
-│  ├─ src/                  # yanzhiti FastAPI 应用与核心库
-│  ├─ auto_evolve/          # 自进化引擎（不含 engine/data 大账本/模型权重）
-│  ├─ dual_model_gateway/   # 模型网关（M1 不启动）
-│  ├─ tests/                # 单测/集成测试（选定子集可跑）
-│  ├─ scripts/m1_cross_stack_probe.py   # 跨栈只读 e2e 探针
-│  ├─ pyproject.toml / setup.py / run_backend.py / launch_backend.py / Makefile
-│  └─ .env.example          # 最小非敏感环境模板
-├─ desktop/                 # 来自 YANZHITIDESK10（apps/studio 源码/测试/配置；node_modules 以只读 junction 复用源仓）
+├─ backend/                 # 来自 YANZHITI07（Python/FastAPI，排除 .git、_backup_*、logs、models、__pycache__、大账本、敏感 .env）
+│  ├─ src/yanzhiti/         # FastAPI 应用、routers、agents、providers、channels 等
+│  ├─ auto_evolve/          # 自进化引擎（engine/data 仅小体积配置/契约样本，不含生产账本）
+│  ├─ dual_model_gateway/   # 模型网关（M1–M5 不启动）
+│  ├─ core/ console/src/    # Frontend Foundry / core.processor 依赖源码
+│  ├─ tests/                # unit/app、unit/auto_evolve 等（缺账本测试显式 skipif 保留护栏）
+│  ├─ scripts/m1_cross_stack_probe.py   # 跨栈只读 e2e 探针（OS 临时端口 + mkdtemp 数据根）
+│  ├─ run_backend.py / launch_backend.py / Makefile / conftest.py
+│  └─ .env.example          # 非敏感环境模板
+├─ desktop/                 # 来自 YANZHITIDESK10（apps/studio + 根配置 + .hutch devkit + docs/scripts/CHANGELOG）
+│  ├─ node_modules/         # junction → C:\Users\LML\AppData\Local\yanzhiti-merged-desktop-node_modules（独立安装，不指源仓）
 │  └─ apps/studio/src/bun/
-│     ├─ yanzhiti07-sidecar.ts        # 方案 B 最小 PoC 侧车
-│     ├─ yanzhiti07-sidecar.test.ts   # 侧车单测（mock spawn/probe）
-│     ├─ db/settings.ts               # 新增 5 个 device 域 YANZHITI07_* 键
-│     ├─ index.ts                     # enabled 时异步拉起；退出/信号挂接 stop
-│     ├─ control-server.ts            # yanzhiti07Probe / yanzhiti07Status
-│     └─ rpc/index.ts                 # yanzhiti07Probe RPC
+│     ├─ yanzhiti07-sidecar.ts / yanzhiti07-sidecar.test.ts / yanzhiti07-sidecar-degrade.test.ts
+│     ├─ yanzhiti07-rpc-probe.ts / yanzhiti07-probe-integration.test.ts
+│     ├─ db/settings.ts     # 5 个 device 域 YANZHITI07_* 键（token 为加密项）
+│     ├─ index.ts           # enabled 时异步拉起；close/before-quit/信号挂接 stop
+│     ├─ control-server.ts  # yanzhiti07Probe / yanzhiti07Status
+│     └─ rpc/index.ts       # yanzhiti07Probe RPC
 ├─ contracts/cross-stack-api-contract.md
-├─ reports/m1-merge-result.md
-├─ reports/m1-e2e-probe.json          # e2e 探针最近一次输出
-└─ README.md
+├─ reports/                 # m1/m2/m3/m4/m5 各波报告 + m1-e2e-probe.json
+├─ README.md
+└─ .gitignore
 ```
 
-## 如何运行与测试
+## 启动与回滚
 
-> 本机可用 Python：`C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe`（已装 fastapi/uvicorn/pytest/httpx/click/dotenv）。Bun 使用本机 `bun`。
+### Backend（MERGED/backend）
+```powershell
+Set-Location D:\GIT\YANZHITI\MERGED\backend
+# 方式一：CLI（run_backend.py 自动把 MERGED/backend/src 前置 sys.path）
+& "C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe" run_backend.py app --host 127.0.0.1 --port 8655
+# 方式二：后台 detached（相对本目录，python -m yanzhiti，PYTHONPATH 强制 MERGED/backend/src）
+& "C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe" launch_backend.py --port 8655
+```
+- 不设 `PYTHONPATH` 时也必须经 `run_backend.py`/`launch_backend.py`/pytest root `conftest.py` 进入；Python313 系统环境存在指向原 07 的 editable install，裸 `import yanzhiti` 会命中 07。
+- 健康探针：`GET http://127.0.0.1:8655/api/healthz`（主，公开）；`/api/health` 当前 404 仅兼容保留。
+- 只读跨栈：`GET http://127.0.0.1:8655/api/rsi/status`。
 
-### 1) Desktop 侧车/设置/子进程门禁单测
+### Desktop（MERGED/desktop/apps/studio）
+```powershell
+Set-Location D:\GIT\YANZHITI\MERGED\desktop\apps\studio
+bun x tsc --noEmit          # 0 错误
+bun x vite build            # 构建前端产物（dist/ 已 ignore）
+# 完整应用壳走 electrobun dev/build（需桌面会话）：
+bun run dev
+```
 
+### Sidecar 开关与回滚
+- 默认 `YANZHITI07_SIDECAR_MODE=disabled`：不 spawn、不探活、不建 pidfile/日志，行为与改前一致。
+- 开启：device 域设置 `YANZHITI07_SIDECAR_MODE=enabled`，配置 `YANZHITI07_REPO_DIR=D:\GIT\YANZHITI\MERGED\backend`（不含 `.env`），可选 `YANZHITI07_PYTHON` / `YANZHITI07_PORT`(8600–8699) / `YANZHITI07_API_TOKEN`(加密项)。同名环境变量可覆盖设置用于测试；`YANZHITI07_PROBE_DEADLINE_MS` 可覆盖探活总时限（默认 45s，单次请求 15s）。
+- 回滚：改回 `disabled` 重启，或 revert sidecar 相关接线；任何 runner 故障只落到 `failed`/`unavailable`，不阻断壳启动。退出/信号路径与 `process.once("exit")` 会停止仅由本 sidecar 拉起的进程树（Windows `taskkill /PID <pid> /F /T`）。
+- 孤儿清理：`YANZHITI07_SIDECAR_KILL_ORPHAN=0` 时只报告 `orphan_running`，不按进程名误杀。
+
+## 测试命令（M5 实测全绿）
+
+统一环境：Bun 1.5.0；Python = `C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe`。
+
+### 1) Desktop 全量 bun test
 ```powershell
 Set-Location D:\GIT\YANZHITI\MERGED\desktop\apps\studio
 $env:NO_PROXY="127.0.0.1,localhost,[::1],::1"; $env:no_proxy=$env:NO_PROXY
-bun test --isolate --timeout 60000 src/bun/yanzhiti07-sidecar.test.ts src/bun/db/settings-scope.test.ts src/bun/proc-gate.test.ts
+bun test --isolate --timeout 60000
 ```
+M5 最终：**6413 pass / 51 skip / 0 fail**，6464 tests / 664 files（445.23s）。
+无交互桌面时 screen-stream 真截屏用例通过一次性能力探测显式 skip；Windows PowerShell 可用时 metadata fail-closed 用例如实 skip；均保留断言，可在有桌面/无 powershell 环境恢复执行。
 
-### 2) Backend 关键单测子集
+### 2) Desktop 侧车 / 集成 / 降级
+```powershell
+bun test --isolate --timeout 200000 `
+  src/bun/yanzhiti07-sidecar.test.ts src/bun/db/settings-scope.test.ts src/bun/proc-gate.test.ts `
+  src/bun/yanzhiti07-probe-integration.test.ts src/bun/yanzhiti07-sidecar-degrade.test.ts
+```
+M5 实测：**28 pass / 0 fail**。覆盖默认 disabled、真实 MERGED backend 拉起 + `/api/rsi/status` 只读探针、退出回收、Python 缺失/早退/探活超时降级且无残留进程。
 
+### 3) Backend 测试（强制 MERGED src，隔离数据根）
 ```powershell
 Set-Location D:\GIT\YANZHITI\MERGED\backend
 $env:PYTHONPATH="D:\GIT\YANZHITI\MERGED\backend\src"
-$env:YANZHITI_WORKING_DIR="C:\Users\LML\AppData\Local\Temp\deveco\m1-unit-data"
-$env:YANZHITI_SECRET_DIR="C:\Users\LML\AppData\Local\Temp\deveco\m1-unit-secret"
+$env:PYTHONDONTWRITEBYTECODE="1"
+$env:YANZHITI_WORKING_DIR="C:\Users\LML\AppData\Local\Temp\deveco\m5-backend-data"
+$env:YANZHITI_SECRET_DIR="C:\Users\LML\AppData\Local\Temp\deveco\m5-backend-secret"
 $env:YANZHITI_AUTH_ENABLED="false"
-& "C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe" -m pytest `
-  tests/unit/agents/app_routers/test_healthz.py `
-  tests/unit/app/routers/test_healthz_registry_probe.py `
-  tests/unit/app/test_agents_ordering.py `
-  tests/unit/app/test_backup_route_helpers.py `
-  tests/unit/app/routers/test_stats_router.py `
-  -q --no-header -p no:cacheprovider --rootdir "D:\GIT\YANZHITI\MERGED\backend"
+$py="C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe"
+& $py -m pytest tests/unit/app -q -p no:cacheprovider --tb=short
+& $py -m pytest tests/unit/auto_evolve -q -p no:cacheprovider --tb=line
 ```
+M5 最终：
+- `tests/unit/app`：**118 passed / 4 skipped / 0 failed**（37.19s）。
+- `tests/unit/auto_evolve` 全量：**1215 passed / 22 skipped / 0 failed**（269.39s）。
+- 缺生产账本类用例以显式 `skipif(reason=...)` 隔离（不删断言）；原依赖上游 07 git 历史的用例改为 MERGED 自包含夹具；`HarnessEvolution` 契约对齐当前函数式 API。
 
-### 3) 跨栈只读 e2e 探针
-
+### 4) 跨栈只读 e2e 探针
 ```powershell
 Set-Location D:\GIT\YANZHITI\MERGED\backend
 & "C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe" scripts\m1_cross_stack_probe.py
 ```
+M5 实测：`ok=true`，OS 临时端口 55238、隔离临时数据根、`/api/healthz` 200、`/api/rsi/status` 200（913.5ms）、`backend_changed_files=[]`、无残留进程。
 
-探针在临时端口（8610–8699 内选空闲）启动本地 07 app，隔离 `YANZHITI_WORKING_DIR`/`YANZHITI_SECRET_DIR` 到临时目录，调用 `/api/healthz` + `/api/rsi/status`，结束回收子进程，并对 `backend/src`、`auto_evolve/engine/data`、`dual_model_gateway` 前后快照比对，确认无业务写入（`backend_changed_files=[]`）。输出写入 `MERGED/reports/m1-e2e-probe.json`。
+## 已知限制
 
-## 开关与回滚
-
-- 默认 `YANZHITI07_SIDECAR_MODE=disabled`：不 spawn、不探活、不建 pidfile/日志，行为与改前一致。
-- 开启：device 域设置 `YANZHITI07_SIDECAR_MODE=enabled`，并配置 `YANZHITI07_REPO_DIR`（应指向不含 `.env` 的 07 副本，如 `D:\GIT\YANZHITI\MERGED\backend`）、可选 `YANZHITI07_PYTHON`/`YANZHITI07_PORT`(8600–8699)。同名环境变量可覆盖设置用于测试。
-- 关闭/回滚：改回 `disabled` 重启（或代码层 revert 侧车相关接线），任何 runner 故障只落到 `failed`/`unavailable`，不阻断桌面壳启动。
-- 孤儿清理：`YANZHITI07_SIDECAR_KILL_ORPHAN=0` 时只报告 `orphan_running`、不杀进程；默认仅按 pidfile 记录的 pid 杀进程树（Windows `taskkill /PID <pid> /F /T`），绝不按进程名误杀。
-
-## 已知边界
-
-1. 07 当前快照实际注册的公开探活是 `/api/healthz`；`/api/health` 实测 404。sidecar 先探 `/api/healthz`、失败再回退 `/api/health`。
-2. 未实现产品化 UI 屏、未统一双网关/双 RSI/双设置真源、未映射模型配置、未调真模型/联网。
-3. Python 运行时未打进安装器；PoC 复用本机 Python 或隔离 venv。
-4. `desktop/node_modules` 与 `desktop/apps/studio/node_modules` 是指向源仓依赖的只读 junction，未复制依赖；脱离本机时需自行 `bun install`。
-5. `tsc --noEmit` 在合并副本中仍有基线环境类报错（electrobun 类型解析、未复制的 `docs/forensics` fixture 等）；本次修改的 `yanzhiti07-sidecar.ts` 无 typecheck 报错。
-6. 源仓 07 在 M1 期间被外部操作更新了 HEAD（`ec7d8b71` → `9dd0f6a2`，见 `reports/m1-merge-result.md`），非本任务写入。
+1. **D: 盘空间不足**：独立 `node_modules` 物理位于 `C:\Users\LML\AppData\Local\yanzhiti-merged-desktop-node_modules`，由 `MERGED/desktop/node_modules` junction 接入（已脱离源仓 DESK10）；换机需重新 `bun install --frozen-lockfile`。
+2. **Python 环境**：未建独立 venv；系统 Python313 的 editable install 指向原 07，必须通过 `run_backend.py`/`launch_backend.py`/pytest root conftest 或 `PYTHONPATH=MERGED/backend/src` 进入；`import yanzhiti` 裸调用仍可能命中源 07。
+3. **探活端点**：`/api/healthz` 为主（当前 200）；`/api/health` 当前 404，仅保留兼容回退。
+4. **数据/账本**：`auto_evolve/engine/data` 仅带小体积配置/契约样本，不含生产账本；`foundry_health.py` 需显式 `--ledger`；`backend/console/dist` 未纳入。
+5. **范围边界**：未做产品化 UI 屏、双网关/双 RSI/双设置真源整合、模型配置映射、安装器内嵌 Python 运行时；未调真模型/联网。
+6. **桌面测试环境**：无交互桌面会话时真实截屏/推流用例显式 skip；Windows PowerShell 环境跳过 fail-closed 无 powershell 用例；这两类在有对应环境补跑即可。
+7. **源仓**：07 仍受外部自进化/人工进程持续修改（dirty 波动），DESK10 只读未变；合并基线以 MERGED 独立 git 与 tag `merged-m5-green` 为准。

@@ -33,7 +33,7 @@ REM ============================================================
 
 setlocal enabledelayedexpansion
 
-set "REPO=D:\GIT\YANZHITI\YANZHITI07"
+set "REPO=%~dp0.."
 set "LOGDIR=D:\tmp"
 set "PIDFILE=%LOGDIR%\rsi_daemon.pid"
 set "PORTFILE=%LOGDIR%\rsi_daemon.port"
