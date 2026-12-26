@@ -29,6 +29,18 @@ let startYanzhiti07: () => Promise<{
   pid: number | null;
 }>;
 let stopYanzhiti07: () => Promise<{ state: string; pid: number | null }>;
+let getYanzhiti07SidecarView: () => Promise<{
+  status: { state: string; reason: string | null; port: number | null; pid: number | null };
+  config: { mode: string; port: string; repoDir: string; pythonConfigured: boolean };
+  health: { ok: boolean; status: number | null } | null;
+  rsi: { ok: boolean; data: Record<string, unknown> | null } | null;
+  error?: string;
+}>;
+let setYanzhiti07SidecarEnabled: (enabled: boolean) => Promise<{
+  ok: boolean;
+  status: { state: string; reason: string | null };
+  error?: string;
+}>;
 
 function installElectrobunMock(): void {
   const defineRPC = (config: unknown) => config;
@@ -93,6 +105,8 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     rpcYanzhiti07Probe = rpcMod.rpcYanzhiti07Probe as ProbeFn;
     startYanzhiti07 = sidecarMod.startYanzhiti07 as unknown as typeof startYanzhiti07;
     stopYanzhiti07 = sidecarMod.stopYanzhiti07 as unknown as typeof stopYanzhiti07;
+    getYanzhiti07SidecarView = rpcMod.getYanzhiti07SidecarView as unknown as typeof getYanzhiti07SidecarView;
+    setYanzhiti07SidecarEnabled = rpcMod.setYanzhiti07SidecarEnabled as unknown as typeof setYanzhiti07SidecarEnabled;
   }, 60000);
 
   afterAll(async () => {
@@ -106,6 +120,11 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     const res = await handleControlRequest({ cmd: "yanzhiti07Probe" });
     expect(res.ok).toBe(false);
     expect(String(res.error)).toContain("not_running");
+    const view = await getYanzhiti07SidecarView();
+    expect(view.status.state).toBe("disabled");
+    expect(view.config.mode).toBe("disabled");
+    expect(view.health).toBeNull();
+    expect(view.rsi).toBeNull();
   }, 30000);
 
   test("配置 enabled 后真实拉起 MERGED backend，control-server 与 RPC 均能只读探到 /api/rsi/status", async () => {
@@ -119,10 +138,17 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     // 并行跑其他测试/重负载时，合并后端冷启动可能超过默认 45s；测试内放宽到 120s。
     process.env.YANZHITI07_PROBE_DEADLINE_MS = "120000";
 
-    const status = await startYanzhiti07();
-    expect(status.state).toBe("running");
-    expect(status.reason).toBeNull();
-    expect(status.pid).toBeGreaterThan(0);
+    const started = await setYanzhiti07SidecarEnabled(true);
+    expect(started.ok).toBe(true);
+    expect(started.status.state).toBe("running");
+    expect(started.status.reason).toBeNull();
+    const status = await getYanzhiti07SidecarView();
+    expect(status.status.state).toBe("running");
+    expect(status.status.pid).toBeGreaterThan(0);
+    expect(status.config.mode).toBe("enabled");
+    expect(status.health?.ok).toBe(true);
+    expect(status.rsi?.ok).toBe(true);
+    expect(typeof status.rsi?.data?.["current_round"]).not.toBe("undefined");
 
     const control = await handleControlRequest({ cmd: "yanzhiti07Probe" });
     expect(control.ok).toBe(true);
@@ -141,18 +167,30 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     expect(rpc.data).not.toBeNull();
     expect(rpc.error).toBeUndefined();
 
-    const stopped = await stopYanzhiti07();
-    expect(stopped.state).toBe("stopped");
-    expect(stopped.pid).toBeNull();
+    const stopped = await setYanzhiti07SidecarEnabled(false);
+    expect(stopped.ok).toBe(true);
+    expect(stopped.status.state).toBe("stopped");
 
     const afterStop = await handleControlRequest({ cmd: "yanzhiti07Probe" });
     expect(afterStop.ok).toBe(false);
+    const afterView = await getYanzhiti07SidecarView();
+    expect(afterView.status.state).toBe("stopped");
+    expect(afterView.health).toBeNull();
+    expect(afterView.rsi).toBeNull();
+    // 兜底：确保无残留（幂等）
+    await stopYanzhiti07();
   }, 150000);
 
-  test("rpc/index.ts 真实接线到 rpcYanzhiti07Probe 且声明了 yanzhiti07Probe 契约", () => {
+  test("rpc/index.ts 真实接线到 probe/status/toggle 且声明了对应契约", () => {
     const rpcSource = readFileSync(join(import.meta.dir, "rpc/index.ts"), "utf8");
-    expect(rpcSource).toContain('import { rpcYanzhiti07Probe } from "../yanzhiti07-rpc-probe"');
+    expect(rpcSource).toContain("rpcYanzhiti07Probe");
+    expect(rpcSource).toContain("getYanzhiti07SidecarView");
+    expect(rpcSource).toContain("setYanzhiti07SidecarEnabled");
     expect(rpcSource).toContain("yanzhiti07Probe: async () => rpcYanzhiti07Probe()");
+    expect(rpcSource).toContain("getYanzhiti07SidecarStatus: async () => getYanzhiti07SidecarView()");
+    expect(rpcSource).toMatch(/setYanzhiti07SidecarEnabled:\s*async\s*\(\{\s*enabled\s*\}\)/);
     expect(rpcSource).toMatch(/yanzhiti07Probe:\s*\{\s*params:\s*undefined;/);
+    expect(rpcSource).toMatch(/getYanzhiti07SidecarStatus:\s*\{\s*params:\s*undefined;/);
+    expect(rpcSource).toMatch(/setYanzhiti07SidecarEnabled:\s*\{\s*params:\s*\{\s*enabled:\s*boolean\s*\};/);
   }, 30000);
 });

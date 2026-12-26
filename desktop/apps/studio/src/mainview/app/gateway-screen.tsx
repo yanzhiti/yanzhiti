@@ -22,6 +22,7 @@ import { ScrollArea } from "@ui/scroll-area";
 import { useGatewayStore } from "@stores/gateway";
 import { useT } from "@stores/ui-lang";
 import { cn } from "@/mainview/lib/utils";
+import { Yanzhiti07SidecarCard } from "./yanzhiti07-sidecar-card";
 
 const STATUS_CLS: Record<string, string> = {
   running: "bg-success-emphasis/15 text-success-intense dark:text-success-strong",
@@ -344,6 +345,9 @@ export function GatewayScreen() {
             {dirty ? t("settings.gateway.apiKey.dirtyHint") : t("settings.gateway.apiKey.hint")}
           </p>
         </div>
+
+        {/* YANZHITI07 后端（方案 B sidecar）：状态 / 开关 / 健康与只读 RSI 摘要 */}
+        <Yanzhiti07SidecarCard />
 
         {/* Endpoints */}
         <div>

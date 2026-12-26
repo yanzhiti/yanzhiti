@@ -23,7 +23,9 @@ MERGED/
 │     ├─ db/settings.ts     # 5 个 device 域 YANZHITI07_* 键（token 为加密项）
 │     ├─ index.ts           # enabled 时异步拉起；close/before-quit/信号挂接 stop
 │     ├─ control-server.ts  # yanzhiti07Probe / yanzhiti07Status
-│     └─ rpc/index.ts       # yanzhiti07Probe RPC
+│     ├─ rpc/index.ts       # yanzhiti07Probe / getYanzhiti07SidecarStatus / setYanzhiti07SidecarEnabled
+│     ├─ mainview/app/yanzhiti07-sidecar-card.tsx  # 设置页「本地 API 网关」内的 sidecar 状态/开关卡
+│     └─ contracts/merged-config-map.md  # 双栈配置唯一真源与映射
 ├─ contracts/cross-stack-api-contract.md
 ├─ reports/                 # m1/m2/m3/m4/m5 各波报告 + m1-e2e-probe.json
 ├─ README.md
@@ -55,6 +57,7 @@ bun run dev
 
 ### Sidecar 开关与回滚
 - 默认 `YANZHITI07_SIDECAR_MODE=disabled`：不 spawn、不探活、不建 pidfile/日志，行为与改前一致。
+- UI 入口：设置 → 本地 API 网关 → 「YANZHITI07 后端（Sidecar）」卡片，展示状态/端口/pid/健康探针与 `/api/rsi/status` 摘要、失败降级原因，并通过 `getYanzhiti07SidecarStatus` / `setYanzhiti07SidecarEnabled` RPC 走既有主进程架构；配置真源见 `contracts/merged-config-map.md`。
 - 开启：device 域设置 `YANZHITI07_SIDECAR_MODE=enabled`，配置 `YANZHITI07_REPO_DIR=D:\GIT\YANZHITI\MERGED\backend`（不含 `.env`），可选 `YANZHITI07_PYTHON` / `YANZHITI07_PORT`(8600–8699) / `YANZHITI07_API_TOKEN`(加密项)。同名环境变量可覆盖设置用于测试；`YANZHITI07_PROBE_DEADLINE_MS` 可覆盖探活总时限（默认 45s，单次请求 15s）。
 - 回滚：改回 `disabled` 重启，或 revert sidecar 相关接线；任何 runner 故障只落到 `failed`/`unavailable`，不阻断壳启动。退出/信号路径与 `process.once("exit")` 会停止仅由本 sidecar 拉起的进程树（Windows `taskkill /PID <pid> /F /T`）。
 - 孤儿清理：`YANZHITI07_SIDECAR_KILL_ORPHAN=0` 时只报告 `orphan_running`，不按进程名误杀。

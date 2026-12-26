@@ -178,7 +178,13 @@ import type { ServedModelInfo, ServedModelsSnapshot } from "../../shared/served-
 import type { InferenceEngine } from "../../shared/engines";
 import * as Gateway from "../gateway";
 import type { GatewayStatus } from "../gateway";
-import { rpcYanzhiti07Probe } from "../yanzhiti07-rpc-probe";
+import {
+  getYanzhiti07SidecarView,
+  rpcYanzhiti07Probe,
+  setYanzhiti07SidecarEnabled,
+  type Yanzhiti07SidecarView,
+  type Yanzhiti07SetEnabledResult,
+} from "../yanzhiti07-rpc-probe";
 import { getSetupEnvironment, type SetupEnvironment } from "../setup-env";
 import * as Chat from "../chat";
 import type { Conversation, ChatMessage, ChatStats } from "../chat";
@@ -1292,6 +1298,14 @@ export type AppRPC = {
           data: Record<string, unknown> | null;
           error?: string;
         };
+      };
+      getYanzhiti07SidecarStatus: {
+        params: undefined;
+        response: Yanzhiti07SidecarView;
+      };
+      setYanzhiti07SidecarEnabled: {
+        params: { enabled: boolean };
+        response: Yanzhiti07SetEnabledResult;
       };
       startGateway: {
         params: undefined;
@@ -6366,6 +6380,11 @@ export const appRPC = BrowserView.defineRPC<AppRPC>({
       },
 
       yanzhiti07Probe: async () => rpcYanzhiti07Probe(),
+
+      getYanzhiti07SidecarStatus: async () => getYanzhiti07SidecarView(),
+
+      setYanzhiti07SidecarEnabled: async ({ enabled }) =>
+        setYanzhiti07SidecarEnabled(Boolean(enabled)),
 
       startGateway: async () => Gateway.startGateway(),
 

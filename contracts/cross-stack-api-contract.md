@@ -89,4 +89,4 @@ sidecar 轮询退避：250ms / 500ms / 1s / 2s；先探 `/api/healthz`，若非 
 | `YANZHITI07_REPO_DIR` | `""` | 指向隔离的 07 只读副本（不含 `.env`） |
 | `YANZHITI07_API_TOKEN` | `""` | 加密项；仅 07 开启鉴权时使用 |
 
-控制通道/RPC 只读探针方法：`yanzhiti07Probe`（GET `/api/rsi/status`），`yanzhiti07Status`（控制通道状态查询）。
+控制通道/RPC 方法：`yanzhiti07Probe`（只读 GET `/api/rsi/status`）、`yanzhiti07Status`（控制通道状态查询）、RPC `getYanzhiti07SidecarStatus`（状态+配置快照+运行中健康/RSI 摘要）、RPC `setYanzhiti07SidecarEnabled({enabled})`（先写 `YANZHITI07_SIDECAR_MODE` 再调用 sidecar start/stop）。配置唯一真源与映射见 `contracts/merged-config-map.md`。
