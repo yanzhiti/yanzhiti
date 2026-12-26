@@ -1,0 +1,137 @@
+     1	/**
+     2	 * 强模型检测器：判断当前是否使用强模型，用于自动开关脚手架。
+     3	 *
+     4	 * 操作性定义（"强模型无伤害"）：
+     5	 * - 同一 bench 先跑强模型基线（不开脚手架），再跑强模型 + 开脚手架
+     6	 * - 聚合分降幅 ≤1 题（15 题中完成数差异 ≤1）= 无伤害
+     7	 * - 开关按模型档位自动切换：弱模型自动开脚手架，强模型自动关
+     8	 *
+     9	 * 检测规则：
+    10	 * - SERVER_MODE === "remote" → 强模型（云端 API）
+    11	 * - SERVER_MODE === "local" → 看模型参数量：> 30B → 强模型，≤ 30B → 弱模型
+    12	 * - 不确定 → 弱模型（保守：开脚手架）
+    13	 */
+    14	import { getSetting } from "./db/settings";
+    15	import { getChatModelLabel } from "./chat-model";
+    16	import { logEvent } from "./app-log";
+    17	import {
+    18	  PENDING_STRONG_MODEL_LABEL_WHITELIST,
+    19	  PENDING_WEAK_CLOUD_MODEL_PATTERNS,
+    20	} from "./agent-scaffold-params";
+    21	
+    22	/** 模型档位。 */
+    23	export type ModelTier = "weak" | "strong" | "unknown";
+    24	
+    25	// E13: 模型 label 白名单充底——参数量启发式对不含数字的名称会误判。
+    26	// 白名单先于参数量检查。
+    27	const STRONG_MODEL_LABEL_WHITELIST = PENDING_STRONG_MODEL_LABEL_WHITELIST;
+    28	const WEAK_CLOUD_MODEL_PATTERNS = PENDING_WEAK_CLOUD_MODEL_PATTERNS;
+    29	
+    30	/**
+    31	 * 检测当前模型档位。
+    32	 *
+    33	 * 规则：
+    34	 * 1. SERVER_MODE === "remote" → 先检查弱云模型模式（flash/mini/haiku 等），
+    35	 *    命中 → weak；否则 → strong（云端 API 通常是 GPT-4o/Claude 级别）
+    36	 * 2. SERVER_MODE === "local" → 从模型名推断参数量
+    37	 *    - 名称包含 "70b" / "72b" / "34b" / "32b" / "405b" → strong
+    38	 *    - 名称包含 "7b" / "8b" / "13b" / "14b" / "3b" / "1.5b" / "0.5b" → weak
+    39	 *    - 无法判断 → weak（保守：开脚手架）
+    40	 */
+    41	export function detectModelTier(): ModelTier {
+    42	  try {
+    43	    const serverMode = getSetting("SERVER_MODE");
+    44	    const modelLabel = getChatModelLabel() ?? "";
+    45	    const lower = modelLabel.toLowerCase();
+    46	
+    47	    if (serverMode === "remote") {
+    48	      for (const p of WEAK_CLOUD_MODEL_PATTERNS) {
+    49	        if (lower.includes(p)) return "weak";
+    50	      }
+    51	      return "strong";
+    52	    }
+    53	
+    54	    // E13: 白名单充底——先检查白名单，再检查参数量。
+    55	    for (const prefix of STRONG_MODEL_LABEL_WHITELIST) {
+    56	      if (lower.includes(prefix.toLowerCase())) return "strong";
+    57	    }
+    58	
+    59	    // 参数量启发式（对含数字的名称有效）
+    60	    const strongPatterns = ["70b", "72b", "34b", "32b", "405b", "65b", "67b", "104b", "123b"];
+    61	    const weakPatterns = [
+    62	      "0.5b",
+    63	      "1b",
+    64	      "1.5b",
+    65	      "2b",
+    66	      "3b",
+    67	      "7b",
+    68	      "8b",
+    69	      "13b",
+    70	      "14b",
+    71	      "12b",
+    72	      "11b",
+    73	      "9b",
+    74	    ];
+    75	
+    76	    for (const p of strongPatterns) {
+    77	      if (lower.includes(p)) return "strong";
+    78	    }
+    79	    for (const p of weakPatterns) {
+    80	      if (lower.includes(p)) return "weak";
+    81	    }
+    82	
+    83	    // 无法判断 → 保守判为弱模型
+    84	    return "weak";
+    85	  } catch (e) {
+    86	    logEvent({
+    87	      level: "warn",
+    88	      source: "agent",
+    89	      event: "agent.model_tier.detect_error",
+    90	      message: `detectModelTier 异常，保守判为弱模型：${e instanceof Error ? e.message : String(e)}`,
+    91	    });
+    92	    return "weak";
+    93	  }
+    94	}
+    95	
+    96	/**
+    97	
+    98	 * 解析 "auto" 模式为有效模式。
+    99	 *
+   100	 * - raw === "auto" → 弱模型返回 weakMode，强模型返回 "off"
+   101	 * - raw !== "auto" → 原样返回（由调用方自行校验）
+   102	 *
+   103	 * 各模块的 mode() 函数用这个把 "auto" 展开为实际行为，
+   104	 * 避免在每个模块里重复写 detectModelTier 逻辑。
+   105	 */
+   106	export function resolveAutoMode(raw: string, weakMode: string): string {
+   107	  if (raw === "auto") {
+   108	    return detectModelTier() === "strong" ? "off" : weakMode;
+   109	  }
+   110	  return raw;
+   111	}
+   112	
+   113	/**
+   114	 * 获取当前模型档位 + 所有脚手架的推荐开关状态。
+   115	 * 用于 UI 展示和 bench runner 配置。
+   116	 */
+   117	export function scaffoldAutoConfig(): {
+   118	  tier: ModelTier;
+   119	  scaffolds: Record<string, "auto-on" | "auto-off">;
+   120	} {
+   121	  const tier = detectModelTier();
+   122	  const scaffoldKeys = [
+   123	    "AGENT_DOOM_LOOP_MODE",
+   124	    "AGENT_VERIFY_GATE_MODE",
+   125	    "AGENT_GOAL_ANCHOR_MODE",
+   126	    "AGENT_BM25_CONTEXT_MODE",
+   127	    "AGENT_TOOL_DESC_MODE",
+   128	    "AGENT_PROMPT_TRIM_MODE",
+   129	  ];
+   130	
+   131	  const scaffolds: Record<string, "auto-on" | "auto-off"> = {};
+   132	  for (const key of scaffoldKeys) {
+   133	    scaffolds[key] = tier === "strong" ? "auto-off" : "auto-on";
+   134	  }
+   135	
+   136	  return { tier, scaffolds };
+   137	}

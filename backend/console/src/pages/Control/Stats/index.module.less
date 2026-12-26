@@ -1,0 +1,111 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toolbarRight {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.cardRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  background: var(--yz-color-bg-container);
+  border: 1px solid var(--yz-color-border);
+  border-radius: var(--yz-radius-md);
+  padding: 16px;
+  text-align: center;
+  transition: box-shadow var(--yz-duration-base) var(--yz-ease);
+}
+
+.card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.cardValue {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--yz-color-text);
+}
+
+.cardLabel {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--yz-color-text-secondary);
+}
+
+.statusTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--yz-radius-sm);
+  font-size: 13px;
+}
+
+.statusApproved {
+  background: rgba(0, 180, 80, 0.1);
+  color: var(--yz-color-success);
+}
+
+.statusDenied {
+  background: rgba(255, 60, 60, 0.1);
+  color: var(--yz-color-error);
+}
+
+.statusHeld {
+  background: rgba(255, 180, 0, 0.1);
+  color: var(--yz-color-warning);
+}
+
+.statusFailed {
+  background: rgba(255, 60, 60, 0.1);
+  color: var(--yz-color-error);
+}
+
+.statusDefault {
+  background: var(--yz-color-fill-secondary);
+  color: var(--yz-color-text-secondary);
+}
+
+.reportSection {
+  background: var(--yz-color-bg-container);
+  border: 1px solid var(--yz-color-border);
+  border-radius: var(--yz-radius-md);
+  padding: 16px;
+}
+
+.sectionTitle {
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--yz-color-text);
+}
+
+.markdown {
+  font-family: var(--yz-font-mono, monospace);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--yz-color-fill-secondary);
+  border-radius: var(--yz-radius-sm);
+  padding: 12px;
+  max-height: 400px;
+  overflow-y: auto;
+  color: var(--yz-color-text);
+}

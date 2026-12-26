@@ -1,0 +1,56 @@
+.modal {
+  :global {
+    .yanzhiti-modal-content {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .yanzhiti-modal-body {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .yanzhiti-modal-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+  }
+}
+
+.content {
+  display: flex;
+  height: 65vh;
+  min-height: 400px;
+  overflow: hidden;
+
+  // Override the fixed width of FileListPanel inside modal
+  // Target the first child (fileListPanel) and second child (fileEditor)
+  > div:first-child {
+    width: 320px !important;
+    flex-shrink: 0;
+    border-right: 1px solid #f0f0f0;
+  }
+
+  > div:last-child {
+    flex: 1 !important;
+    min-width: 0;
+    width: auto !important;
+  }
+}
+
+// ─── Dark mode ───────────────────────────────────────────────────────────────
+:global(.dark-mode) {
+  .modal {
+    :global {
+      .yanzhiti-modal-header {
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+      }
+    }
+  }
+
+  .content {
+    > div:first-child {
+      border-right-color: rgba(255, 255, 255, 0.08);
+    }
+  }
+}

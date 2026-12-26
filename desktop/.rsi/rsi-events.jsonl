@@ -1,0 +1,4 @@
+{"ts":"2026-12-26T17:22:44.447Z","level":"info","event":"rsi.apply","message":"源码改动已写入，等待命令门验证","detail":{"target":"apps/studio/src/bun/rsi/sample.ts","round":1}}
+{"ts":"2026-12-26T17:22:44.490Z","level":"info","event":"rsi.adopt","message":"源码改动通过全部验证门并采纳","detail":{"target":"apps/studio/src/bun/rsi/sample.ts","round":1,"score":1,"machineReason":"machine_verified_progressive_no_regression"}}
+{"ts":"2026-12-26T18:00:26.287Z","level":"info","event":"rsi.apply","message":"源码改动已写入，等待命令门验证","detail":{"target":"apps/studio/src/bun/rsi/sample.ts","round":1}}
+{"ts":"2026-12-26T18:00:26.356Z","level":"info","event":"rsi.adopt","message":"源码改动通过全部验证门并采纳","detail":{"target":"apps/studio/src/bun/rsi/sample.ts","round":1,"score":1,"machineReason":"machine_verified_progressive_no_regression"}}

@@ -1,0 +1,21 @@
+.pipelineGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.pipelineCard {
+  min-height: 120px;
+}
+
+.artifactPre {
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--yzt-bg-secondary, rgba(128, 128, 128, 0.08));
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}

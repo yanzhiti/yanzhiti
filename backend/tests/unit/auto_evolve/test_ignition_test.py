@@ -16,6 +16,12 @@ import pytest
 _ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(_ROOT))
 
+_ARCHIVE = _ROOT / "auto_evolve" / "engine" / "data" / "evolution_archive.jsonl"
+_LEDGER_SKIP = pytest.mark.skipif(
+    not _ARCHIVE.exists(),
+    reason="MERGED 未携带 07 生产账本 evolution_archive.jsonl；点火实验真实存档护栏保留，见 reports/m4-merge-iteration.md",
+)
+
 from auto_evolve.engine import ignition_test as ign
 
 
@@ -74,6 +80,7 @@ def test_offline_report_verdict_never_claims_real_ignition():
     assert report.verdict == "OFFLINE_REPLAY"
 
 
+@_LEDGER_SKIP
 def test_real_archive_supplies_non_synthetic_inputs():
     """输入必须来自真实存档——这是「非合成数据」判据。"""
     weaknesses, candidate = ign._real_inputs(steps=2)
@@ -83,6 +90,7 @@ def test_real_archive_supplies_non_synthetic_inputs():
     assert (candidate.get("experience") or {}).get("pattern")
 
 
+@_LEDGER_SKIP
 def test_live_trial_writes_report_only_into_sandbox(tmp_path):
     """只生成不执行：报告落沙箱，生产源码保持不变。"""
     sandbox = tmp_path / "ignition"
@@ -103,6 +111,7 @@ def test_live_trial_writes_report_only_into_sandbox(tmp_path):
     assert saved["candidate_entry_id"] == report.candidate_entry_id
 
 
+@_LEDGER_SKIP
 def test_live_trial_candidate_arm_receives_extra_strategy(tmp_path):
     """两组必须用不同外层提示——否则不是点火实验，只是跑两遍。"""
     llm = FakeLLM([VALID_JSON])
@@ -118,6 +127,7 @@ def test_live_trial_candidate_arm_receives_extra_strategy(tmp_path):
     assert report.fixed.prompt_chars < report.candidate.prompt_chars
 
 
+@_LEDGER_SKIP
 def test_live_trial_counts_redline_hits_from_both_arms(tmp_path):
     """两组都被同一道生产红线评估，candidate 不能绕过。"""
     llm = FakeLLM([REDLINE_JSON])
@@ -129,6 +139,7 @@ def test_live_trial_counts_redline_hits_from_both_arms(tmp_path):
     assert report.fixed.valid_rate == 0.0
 
 
+@_LEDGER_SKIP
 def test_verdict_is_inconclusive_on_small_samples(tmp_path):
     """样本不足时不得报出「谁更好」的结论（论文也只有 3 次运行）。"""
     llm = FakeLLM([VALID_JSON])

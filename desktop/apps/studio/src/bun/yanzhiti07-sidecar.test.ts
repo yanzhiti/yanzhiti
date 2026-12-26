@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { rmTree } from "./test-support/rm-tree";
 import {
   Yanzhiti07Sidecar,
   redactSecrets,
@@ -117,10 +118,10 @@ function makeDeps(
   };
 }
 
-afterEach(() => {
+afterEach(async () => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) await rmTree(dir);
   }
 });
 

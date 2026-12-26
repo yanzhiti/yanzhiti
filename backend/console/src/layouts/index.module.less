@@ -1,0 +1,772 @@
+// ─── MainLayout ───────────────────────────────────────────────────────────────
+.mainLayout {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+// ─── Chat Content (right column, fills remaining height) ────────────────────
+.chatContent {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #f9f8f4;
+}
+
+// ─── Header Button ───────────────────────────────────────────────────────────
+.headerBtn {
+  color: rgba(0, 0, 0, 0.55);
+
+  &:hover {
+    color: #0064fd !important;
+    background: rgba(0, 0, 0, 0.04) !important;
+  }
+}
+
+// ─── Header ───────────────────────────────────────────────────────────────────
+.header {
+  height: 56px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, #fafbfc 0%, #f8fafc 100%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+  position: relative;
+  z-index: 5;
+
+  :global {
+    .yanzhiti-space-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+}
+
+// ─── Header Agent Selector (horizontal, compact) ─────────────────────────────
+.headerAgentSelector {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 20px;
+  min-width: 0;
+
+  :global {
+    .index-module__agentSelectorWrapper__Ewc3u,
+    .agentSelectorWrapper {
+      flex-direction: row;
+      align-items: center;
+      gap: 0;
+      width: auto;
+      min-width: 320px;
+      max-width: 460px;
+      padding: 5px 8px 5px 14px;
+      margin-bottom: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #fbfbfd 100%);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 10px;
+      box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: visible;
+      position: relative;
+
+      // Subtle accent indicator on the left edge
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 2px;
+        height: 18px;
+        background: linear-gradient(180deg, #1E3A8A 0%, #60A5FA 100%);
+        border-radius: 0 2px 2px 0;
+        opacity: 0.7;
+        transition: opacity 0.2s ease, height 0.2s ease;
+      }
+
+      &:hover {
+        border-color: rgba(30, 58, 138, 0.22);
+        box-shadow:
+          0 4px 14px rgba(30, 58, 138, 0.08),
+          inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+        &::before {
+          opacity: 1;
+          height: 22px;
+        }
+      }
+
+      &:focus-within {
+        border-color: rgba(30, 58, 138, 0.35);
+        box-shadow:
+          0 0 0 3px rgba(30, 58, 138, 0.1),
+          0 4px 14px rgba(30, 58, 138, 0.08),
+          inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+        &::before {
+          opacity: 1;
+        }
+      }
+    }
+
+    .index-module__agentSelectorLabel__5TIgq,
+    .agentSelectorLabel {
+      flex-shrink: 0;
+      padding-right: 0;
+      margin-right: 0;
+      gap: 6px;
+    }
+
+    // Vertical divider between label and select
+    [class*="agentSelectorDivider"] {
+      display: block;
+      width: 1px;
+      height: 16px;
+      background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.12) 50%, transparent 100%);
+      margin: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .index-module__agentSelector__Ss6Rd,
+    .agentSelector {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}
+
+.headerTitle {
+  font-size: 18px;
+  font-weight: 500;
+  min-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// ─── Sidebar ─────────────────────────────────────────────────────────────────
+.sider {
+  background: #f8fafc !important;
+  overflow: auto;
+  height: calc(100vh - 64px);
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+
+  // Hide scrollbar in browser
+  &::-webkit-scrollbar {
+    display: none;
+    /* Safari and Chrome */
+  }
+
+  &::-moz-scrollbar {
+    display: none;
+    /* Firefox */
+  }
+
+  &::-ms-scrollbar {
+    display: none;
+    /* IE/Edge */
+  }
+
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+
+  // Agent-scoped section: selector + Chat + Control + Workspace
+  .agentScopedSection {
+    background: rgba(30, 58, 138, 0.02);
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 4px;
+
+    :global {
+      .yanzhiti-menu {
+        background: transparent !important;
+      }
+    }
+  }
+  // AgentSelector + Chat container - sticky at top
+  .agentSelectorContainer {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin-bottom: 4px;
+    // Opaque background so scrolled content is hidden behind
+    background: #f9f7f3;
+    border-radius: 12px 12px 0 0;
+  }
+
+  // Sticky Chat button — matches menu item appearance
+  .stickyChatButton {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 40px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(0, 0, 0, 0.88);
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s;
+    padding-left: 12px;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.06);
+    }
+  }
+
+  .stickyChatButtonActive {
+    background: rgba(30, 58, 138, 0.08);
+  }
+
+  // Menu takes remaining space
+  .sideMenu {
+    flex: 1;
+    overflow-y: auto;
+
+    // Hide scrollbar for menu too
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    &::-moz-scrollbar {
+      display: none;
+    }
+
+    &::-ms-scrollbar {
+      display: none;
+    }
+
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  &.siderCollapsed {
+    padding: 0 8px;
+
+    .agentSelectorContainer {
+      display: flex;
+      justify-content: center;
+    }
+
+    .collapseToggleContainer {
+      justify-content: center;
+      width: calc(100% + 16px);
+      margin: 0 -8px;
+      padding: 8px 0;
+    }
+
+    :global {
+      /* Center icon in collapsed menu items */
+      .yanzhiti-menu-item,
+      .yanzhiti-menu-submenu .yanzhiti-menu-item {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: visible !important;
+      }
+
+      /* Ensure icon container allows badge overflow */
+      .yanzhiti-menu-item-icon,
+      .yanzhiti-menu-item .anticon {
+        overflow: visible !important;
+      }
+
+      /* Hide label text in collapsed mode */
+      .yanzhiti-menu-title-content,
+      .yanzhiti-menu-item > span:not([role]):not(.yanzhiti-badge),
+      .yanzhiti-menu-item-only-child > span:not(.yanzhiti-badge) {
+        display: none !important;
+      }
+
+      /* Hide group labels */
+      .yanzhiti-menu-submenu-title {
+        display: none !important;
+      }
+    }
+  }
+
+  :global {
+    .yanzhiti-menu {
+      border-inline-end: 0 !important;
+    }
+
+    /* Group title (一级菜单分组) */
+    .yanzhiti-menu-submenu-title {
+      font-family: "PingFang SC", sans-serif !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      line-height: 32px !important;
+      letter-spacing: normal !important;
+      color: rgba(26, 23, 22, 0.25) !important;
+      padding-left: 8px !important;
+
+      /* No hover effect for group titles */
+      &:hover {
+        background: transparent !important;
+        color: rgba(26, 23, 22, 0.25) !important;
+      }
+    }
+
+    /* Hide submenu arrow */
+    .yanzhiti-menu-submenu-arrow {
+      display: none !important;
+    }
+
+    /* Menu item padding - align all items */
+    .yanzhiti-menu-item {
+      padding-left: 8px !important;
+    }
+
+    /* Remove submenu indent - align with parent */
+    .yanzhiti-menu-submenu .yanzhiti-menu-item {
+      padding-left: 8px !important;
+    }
+
+    /* Selected item */
+    .yanzhiti-menu-item-selected {
+      background: rgba(30, 58, 138, 0.08) !important;
+      color: inherit !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+
+      .yanzhiti-menu-title-content {
+        display: flex !important;
+        align-items: center !important;
+      }
+    }
+
+    /* Selected submenu item - keep text color unchanged */
+    .yanzhiti-menu-submenu .yanzhiti-menu-item-selected {
+      color: inherit !important;
+    }
+  }
+}
+
+.siderDark {
+  background: #1a1a1a !important;
+  border-right-color: rgba(255, 255, 255, 0.08) !important;
+
+  // Agent-scoped section (dark mode)
+  .agentScopedSection {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  // Sticky container background (dark mode)
+  .agentSelectorContainer {
+    background: #1e1e1e;
+  }
+
+  // Chat button (dark mode)
+  .stickyChatButton {
+    color: rgba(255, 255, 255, 0.75);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.95);
+    }
+  }
+
+  .stickyChatButtonActive {
+    background: rgba(0, 100, 253, 0.18);
+    color: #4d9aff;
+  }
+
+  :global {
+    .yanzhiti-menu {
+      background: #1a1a1a !important;
+      border-inline-end: 0 !important;
+    }
+
+    /* Group title (sub-menu label) */
+    .yanzhiti-menu-submenu-title {
+      color: rgba(255, 255, 255, 0.45) !important;
+
+      /* No hover effect for group titles in dark mode */
+      &:hover {
+        background: transparent !important;
+        color: rgba(255, 255, 255, 0.45) !important;
+      }
+    }
+
+    /* Regular menu item */
+    .yanzhiti-menu-item {
+      color: rgba(255, 255, 255, 0.75) !important;
+    }
+
+    /* Hover state - only for menu items, not group titles */
+    .yanzhiti-menu-item:hover {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: rgba(255, 255, 255, 0.95) !important;
+    }
+
+    /* Selected item */
+    .yanzhiti-menu-item-selected {
+      background: rgba(0, 100, 253, 0.5) !important;
+      color: #0064fd !important;
+    }
+  }
+}
+
+.logoWrapper {
+  display: flex;
+  align-items: center;
+}
+
+.logoImg {
+  height: 48px;
+  width: auto;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+
+  &:hover {
+    opacity: 0.85;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0064fd;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.collapseBtn {
+  margin: auto;
+  color: #0064fd;
+}
+
+// ─── Auth actions (account + logout) ──────────────────────────────────────────
+.authActions {
+  padding: 12px 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.authBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  color: rgba(0, 0, 0, 0.65);
+
+  &:hover {
+    color: rgba(0, 0, 0, 0.88) !important;
+    background: rgba(0, 0, 0, 0.04) !important;
+  }
+}
+
+.authBtnCollapsed {
+  justify-content: center;
+}
+
+.authBtn + .authBtn {
+  margin-top: 4px;
+}
+
+/* Collapse Toggle Button */
+.collapseToggleContainer {
+  flex-shrink: 0;
+  z-index: 10;
+  width: calc(100% + 32px);
+  margin: 0 -16px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.collapseToggle {
+  color: rgba(0, 0, 0, 0.45);
+  border-radius: 8px;
+  transition: all 0.2s;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06) !important;
+    color: #0064fd !important;
+  }
+}
+
+/* Floating button shown when the sidebar is fully hidden — brings it back */
+.sidebarRevealButton {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  background: #ffffff;
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  transition: all 0.2s;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.04);
+    color: #0064fd;
+  }
+}
+
+/* "Hide" action inside the collapse toolbar */
+.hideSidebarButton {
+  margin-left: auto;
+  color: rgba(0, 0, 0, 0.35) !important;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06) !important;
+    color: rgba(0, 0, 0, 0.6) !important;
+  }
+}
+
+:global(.dark-mode) {
+  .sidebarRevealButton {
+    background: #1a1a1a;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #4d9aff;
+    }
+  }
+
+  .hideSidebarButton {
+    color: rgba(255, 255, 255, 0.35) !important;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08) !important;
+      color: rgba(255, 255, 255, 0.6) !important;
+    }
+  }
+}
+
+/* Collapsed nav (icon-only group list) */
+.collapsedNav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.collapsedNavItem {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(0, 0, 0, 0.55);
+  transition: all 0.15s;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: rgba(0, 0, 0, 0.88);
+  }
+}
+
+.collapsedNavItemActive {
+  background: rgba(30, 58, 138, 0.08) !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+}
+
+@media (max-width: 768px) {
+  .sider {
+    height: calc(100vh - 56px);
+    padding: 0 8px;
+    flex: 0 0 auto !important;
+    max-width: 200px !important;
+
+    &.siderCollapsed {
+      padding: 0 6px;
+
+      .collapseToggleContainer {
+        width: calc(100% + 12px);
+        margin: 0 -6px;
+      }
+    }
+  }
+
+  .collapsedNav {
+    gap: 2px;
+    padding: 2px 0;
+  }
+
+  .collapsedNavItem {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .collapseToggleContainer {
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 8px 0;
+    justify-content: center;
+  }
+}
+
+/* ─── Dark mode overrides ─────────────────────────────────────────────────── */
+:global(.dark-mode) {
+  .chatContent {
+    background: #141414;
+  }
+
+  .headerBtn {
+    color: rgba(255, 255, 255, 0.55);
+
+    &:hover {
+      color: #4d9aff !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+  }
+
+  .header {
+    background: linear-gradient(180deg, #1d1d1d 0%, #1a1a1a 100%) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+    color: rgba(255, 255, 255, 0.85);
+
+    /* Text buttons (Docs / FAQ / GitHub / Changelog) */
+    :global(.yanzhiti-btn-text),
+    :global(.ant-btn-text) {
+      color: rgba(255, 255, 255, 0.75) !important;
+
+      &:hover {
+        color: #fff !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+      }
+
+      .anticon,
+      svg {
+        color: inherit !important;
+      }
+    }
+
+    /* Fallback: any icon or text directly inside header */
+    :global(.anticon) {
+      color: rgba(255, 255, 255, 0.75);
+    }
+  }
+
+  .headerAgentSelector {
+    :global {
+      .index-module__agentSelectorWrapper__Ewc3u,
+      .agentSelectorWrapper {
+        background: linear-gradient(180deg, #232323 0%, #1e1e1e 100%) !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.3),
+          inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+
+        &::before {
+          background: linear-gradient(180deg, #60A5FA 0%, #93C5FD 100%) !important;
+        }
+
+        &:hover {
+          border-color: rgba(96, 165, 250, 0.32) !important;
+          box-shadow:
+            0 4px 14px rgba(0, 0, 0, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+        }
+
+        &:focus-within {
+          border-color: rgba(96, 165, 250, 0.5) !important;
+          box-shadow:
+            0 0 0 3px rgba(96, 165, 250, 0.12),
+            0 4px 14px rgba(0, 0, 0, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+        }
+      }
+
+      [class*="agentSelectorDivider"] {
+        background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.12) 50%, transparent 100%) !important;
+      }
+    }
+  }
+
+  .headerTitle {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .sider {
+    background: #1a1a1a !important;
+    border-right-color: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .siderTop {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .collapseBtn {
+    color: #0064fd;
+  }
+
+  .authActions {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .authBtn {
+    color: rgba(255, 255, 255, 0.75);
+
+    &:hover {
+      color: rgba(255, 255, 255, 0.9) !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+    }
+  }
+
+  .collapseToggle {
+    color: rgba(255, 255, 255, 0.45);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #0064fd;
+    }
+  }
+
+  .collapsedNavItem {
+    color: rgba(255, 255, 255, 0.5);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.88);
+    }
+  }
+
+  .collapsedNavItemActive {
+    background: rgba(0, 100, 253, 0.5) !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+  }
+}

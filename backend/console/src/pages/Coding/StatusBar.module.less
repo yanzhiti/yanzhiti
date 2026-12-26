@@ -1,0 +1,77 @@
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  background: var(--header-background, #f0f0f0);
+  border-top: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  flex-shrink: 0;
+  user-select: none;
+}
+
+// ---- Left section ----------------------------------------------------------
+.left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.branchBtn {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-secondary, rgba(0, 0, 0, 0.55));
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: 2px;
+  transition:
+    background 0.1s,
+    color 0.1s;
+
+  &:hover {
+    background: var(--item-hover-bg, rgba(0, 0, 0, 0.06));
+    color: var(--text-primary, rgba(0, 0, 0, 0.85));
+  }
+}
+
+// ---- Right section ---------------------------------------------------------
+.right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.4));
+}
+
+.statusItem {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+// ---- Dark mode -------------------------------------------------------------
+:global(.dark-mode) {
+  .statusBar {
+    background: #1a1a1a;
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .branchBtn {
+    color: rgba(255, 255, 255, 0.55);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.85);
+    }
+  }
+
+  .right {
+    color: rgba(255, 255, 255, 0.4);
+  }
+}

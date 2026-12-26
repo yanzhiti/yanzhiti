@@ -1,0 +1,28 @@
+.livePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.eventLog {
+  max-height: 320px;
+  overflow: auto;
+  background: var(--yzt-bg-secondary, rgba(128, 128, 128, 0.08));
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.eventLine {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

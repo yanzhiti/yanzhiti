@@ -1,0 +1,244 @@
+.previewPanel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-secondary, #fafafa);
+}
+
+// ---- Toolbar ---------------------------------------------------------------
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  flex-shrink: 0;
+  background: var(--header-background, #fafafa);
+}
+
+.urlInput {
+  flex: 1;
+  min-width: 0;
+
+  :global(.ant-input) {
+    font-size: 12px;
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+}
+
+.toolBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 4px;
+  color: var(--text-secondary, rgba(0, 0, 0, 0.45));
+  padding: 0;
+  transition:
+    background 0.12s,
+    color 0.12s;
+  flex-shrink: 0;
+
+  &:hover {
+    background: var(--item-hover-bg, rgba(0, 0, 0, 0.06));
+    color: var(--text-primary, rgba(0, 0, 0, 0.88));
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.toolBtnActive {
+  color: var(--primary-color, var(--color-primary));
+
+  &:hover {
+    color: var(--primary-color, var(--color-primary));
+  }
+}
+
+// ---- Iframe area -----------------------------------------------------------
+.iframeWrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #fff;
+}
+
+// ---- Empty state -----------------------------------------------------------
+.emptyState {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.35));
+}
+
+.emptyIcon {
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.2));
+}
+
+.emptyDesc {
+  font-size: 12px;
+  max-width: 240px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+// ---- Error panel -----------------------------------------------------------
+.errorPanel {
+  border-top: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  background: var(--bg-secondary, #fafafa);
+  max-height: 120px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.errorPanelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, rgba(0, 0, 0, 0.55));
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background: var(--item-hover-bg, rgba(0, 0, 0, 0.04));
+  }
+}
+
+.errorList {
+  padding: 0 8px 4px;
+}
+
+.errorItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  color: var(--text-primary, rgba(0, 0, 0, 0.85));
+  line-height: 1.4;
+}
+
+.errorIcon {
+  color: #d9534f;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.errorText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sendToAiBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+  background: transparent;
+  cursor: pointer;
+  border-radius: 3px;
+  color: var(--text-secondary, rgba(0, 0, 0, 0.45));
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background 0.1s,
+    color 0.1s;
+
+  &:hover {
+    background: var(--primary-color, var(--color-primary));
+    color: #fff;
+    border-color: var(--primary-color, var(--color-primary));
+  }
+}
+
+// ---- Dark mode -------------------------------------------------------------
+:global(.dark-mode) {
+  .previewPanel {
+    background: #1a1a1a;
+  }
+
+  .toolbar {
+    background: #1a1a1a;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .toolBtn {
+    color: rgba(255, 255, 255, 0.55);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.88);
+    }
+  }
+
+  .toolBtnActive {
+    color: #4da3ff;
+  }
+
+  .iframe {
+    background: #1a1a1a;
+  }
+
+  .emptyState {
+    color: rgba(255, 255, 255, 0.35);
+  }
+
+  .emptyIcon {
+    color: rgba(255, 255, 255, 0.2);
+  }
+
+  .errorPanel {
+    border-top-color: rgba(255, 255, 255, 0.08);
+    background: #1a1a1a;
+  }
+
+  .errorPanelHeader {
+    color: rgba(255, 255, 255, 0.65);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+  }
+
+  .errorItem {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .sendToAiBtn {
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.55);
+
+    &:hover {
+      background: #4da3ff;
+      color: #fff;
+      border-color: #4da3ff;
+    }
+  }
+}

@@ -1,0 +1,170 @@
+.adminLayout {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #f9f8f4;
+}
+
+.adminHeader {
+  height: 48px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid #eae9e7;
+  flex-shrink: 0;
+}
+
+.adminTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.backBtn {
+  color: rgba(0, 0, 0, 0.65);
+
+  &:hover {
+    color: #0064fd !important;
+  }
+}
+
+.logoutBtn {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+
+  &:hover {
+    color: #ff4d4f !important;
+  }
+}
+
+.adminSider {
+  background: #f9f8f4 !important;
+  overflow: auto;
+  height: calc(100vh - 48px);
+  padding: 0 16px;
+  border-right: 1px solid #eae9e7;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.adminMenu {
+  background: transparent !important;
+  border-inline-end: 0 !important;
+
+  :global {
+    .yanzhiti-menu {
+      border-inline-end: 0 !important;
+      background: transparent !important;
+    }
+
+    .yanzhiti-menu-submenu-title {
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      color: rgba(26, 23, 22, 0.25) !important;
+
+      &:hover {
+        background: transparent !important;
+      }
+    }
+
+    .yanzhiti-menu-submenu-arrow {
+      display: none !important;
+    }
+
+    .yanzhiti-menu-submenu > .yanzhiti-menu {
+      display: block !important;
+    }
+
+    .yanzhiti-menu-item {
+      padding-left: 8px !important;
+    }
+
+    .yanzhiti-menu-item-selected {
+      background: rgba(43, 18, 0, 0.08) !important;
+      color: inherit !important;
+    }
+  }
+}
+
+.adminContent {
+  overflow: hidden;
+  background: #f9f8f4;
+}
+
+/* Dark mode */
+:global(.dark-mode) {
+  .adminLayout {
+    background: #141414;
+  }
+
+  .adminHeader {
+    background: #1a1a1a;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .adminTitle {
+    color: rgba(255, 255, 255, 0.65);
+  }
+
+  .backBtn {
+    color: rgba(255, 255, 255, 0.65);
+
+    &:hover {
+      color: #4d9aff !important;
+    }
+  }
+
+  .logoutBtn {
+    color: rgba(255, 255, 255, 0.45);
+
+    &:hover {
+      color: #ff7875 !important;
+    }
+  }
+
+  .adminSider {
+    background: #1a1a1a !important;
+    border-right-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .adminMenu {
+    :global {
+      .yanzhiti-menu {
+        background: #1a1a1a !important;
+      }
+
+      .yanzhiti-menu-submenu-title {
+        color: rgba(255, 255, 255, 0.45) !important;
+
+        &:hover {
+          color: rgba(255, 255, 255, 0.45) !important;
+        }
+      }
+
+      .yanzhiti-menu-item {
+        color: rgba(255, 255, 255, 0.75) !important;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.1) !important;
+          color: rgba(255, 255, 255, 0.95) !important;
+        }
+      }
+
+      .yanzhiti-menu-item-selected {
+        background: rgba(0, 100, 253, 0.5) !important;
+        color: #0064fd !important;
+      }
+    }
+  }
+
+  .adminContent {
+    background: #141414;
+  }
+}

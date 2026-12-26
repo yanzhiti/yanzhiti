@@ -26,15 +26,11 @@ BACKEND = Path(__file__).resolve().parents[1]
 DEFAULT_PYTHON = r"C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe"
 
 
-def pick_free_port(lo: int = 8610, hi: int = 8699) -> int:
-    for port in range(lo, hi + 1):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            try:
-                s.bind(("127.0.0.1", port))
-                return port
-            except OSError:
-                continue
-    raise RuntimeError("no free port in range")
+def pick_free_port() -> int:
+    """Ask the OS for a free loopback ephemeral port (avoid fixed port conflicts)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
 
 
 def port_open(port: int) -> bool:

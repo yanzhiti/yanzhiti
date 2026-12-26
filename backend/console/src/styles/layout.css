@@ -1,0 +1,1203 @@
+/* ─── Global design tokens (CSS variables) ─────────────────────────────────
+ * ChatInput / RuntimeWebUI 等组件使�?var(--color-*) 令牌渲染背景与文字�?
+ * 必须在此处定�?light / dark 两套值，否则暗色下会退化为浅色 fallback�?
+ * ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --color-bg-layout: #f8fafc;
+  --color-bg-container: #ffffff;
+  --color-bg-subtle: #f5f6f8;
+  --color-bg-elevated: #ffffff;
+  --color-text: #111111;
+  --color-text-secondary: #6b7280;
+  --color-border: #e5e7eb;
+}
+
+html.dark-mode {
+  --color-bg-layout: #141414;
+  --color-bg-container: #1f1f1f;
+  --color-bg-subtle: #1a1a1a;
+  --color-bg-elevated: #262626;
+  --color-text: rgba(255, 255, 255, 0.85);
+  --color-text-secondary: rgba(255, 255, 255, 0.45);
+  --color-border: rgba(255, 255, 255, 0.12);
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  background: var(--yz-color-bg-layout);
+}
+
+.yanzhiti-layout {
+  background: var(--yz-color-bg-layout);
+}
+
+/* ─── Dark mode global token overrides ─────────────────────────────────────── */
+html.dark-mode {
+  color-scheme: dark;
+}
+
+html.dark-mode {
+  background: var(--yz-color-bg-layout);
+}
+
+html.dark-mode body {
+  background: var(--yz-color-bg-layout);
+  color: var(--yz-color-text);
+}
+
+/* Ant Design layout background in dark mode */
+html.dark-mode .ant-layout,
+html.dark-mode .yanzhiti-layout {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+html.dark-mode .ant-layout-content,
+html.dark-mode .yanzhiti-layout-content {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+/* Page content area background */
+html.dark-mode .page-content {
+  background: var(--yz-color-bg-layout);
+  border: 1px solid var(--yz-color-border);
+}
+
+/* Card components �?@/components/ui uses yanzhiti prefix */
+html.dark-mode .yanzhiti-card,
+html.dark-mode .ant-card {
+  background: var(--yz-color-bg-container) !important;
+  border-color: var(--yz-color-border) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-card-head,
+html.dark-mode .ant-card-head {
+  background: var(--yz-color-bg-container) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-card-head-title,
+html.dark-mode .ant-card-head-title {
+  color: var(--yz-color-text) !important;
+}
+
+/* @/components/ui Card custom title (sparkPrefix-title inside card-wrapper) */
+html.dark-mode .yanzhiti-card-wrapper .yanzhiti-title,
+html.dark-mode .yanzhiti-spark-title {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-card-wrapper .yanzhiti-info,
+html.dark-mode .yanzhiti-spark-info {
+  color: rgba(255, 255, 255, 0.35) !important;
+}
+
+html.dark-mode .yanzhiti-card-body,
+html.dark-mode .ant-card-body {
+  background: var(--yz-color-bg-container) !important;
+}
+
+/* Table components */
+html.dark-mode .yanzhiti-table,
+html.dark-mode .ant-table {
+  background: var(--yz-color-bg-container) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-table-wrapper,
+html.dark-mode .ant-table-wrapper {
+  background: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-table-thead > tr > th,
+html.dark-mode .ant-table-thead > tr > th,
+html.dark-mode .yanzhiti-table-thead > tr > td,
+html.dark-mode .ant-table-thead > tr > td,
+html.dark-mode
+  .yanzhiti-table-wrapper
+  .yanzhiti-table-container
+  .yanzhiti-table-thead
+  > tr
+  > th,
+html.dark-mode
+  .ant-table-wrapper
+  .ant-table-container
+  .ant-table-thead
+  > tr
+  > th,
+html.dark-mode
+  .yanzhiti-table-wrapper
+  .yanzhiti-table-container
+  .yanzhiti-table-thead
+  > tr
+  > td,
+html.dark-mode
+  .ant-table-wrapper
+  .ant-table-container
+  .ant-table-thead
+  > tr
+  > td {
+  background: #262626 !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Sticky thead background (scroll.y tables) */
+html.dark-mode .yanzhiti-table-sticky-holder,
+html.dark-mode .ant-table-sticky-holder {
+  background: #262626 !important;
+}
+
+html.dark-mode .yanzhiti-table-sticky-holder .yanzhiti-table-thead > tr > th,
+html.dark-mode .ant-table-sticky-holder .ant-table-thead > tr > th,
+html.dark-mode .yanzhiti-table-sticky-holder .yanzhiti-table-thead > tr > td,
+html.dark-mode .ant-table-sticky-holder .ant-table-thead > tr > td {
+  background: #262626 !important;
+}
+
+/* Fix left/right sticky columns in thead */
+html.dark-mode .yanzhiti-table-thead > tr > th.yanzhiti-table-cell-fix-left,
+html.dark-mode .ant-table-thead > tr > th.ant-table-cell-fix-left,
+html.dark-mode .yanzhiti-table-thead > tr > th.yanzhiti-table-cell-fix-right,
+html.dark-mode .ant-table-thead > tr > th.ant-table-cell-fix-right {
+  background: #262626 !important;
+}
+
+html.dark-mode .yanzhiti-table-tbody > tr > td,
+html.dark-mode .ant-table-tbody > tr > td {
+  background: var(--yz-color-bg-container) !important;
+  color: var(--yz-color-text) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark-mode .yanzhiti-table-tbody > tr:hover > td,
+html.dark-mode .ant-table-tbody > tr:hover > td {
+  background: #2a2a2a !important;
+}
+
+html.dark-mode .yanzhiti-table-tbody > tr.yanzhiti-table-row-selected > td,
+html.dark-mode .ant-table-tbody > tr.ant-table-row-selected > td {
+  background: rgba(97, 92, 237, 0.12) !important;
+}
+
+/* Table fixed columns shadow in dark mode */
+html.dark-mode .yanzhiti-table-cell-fix-right,
+html.dark-mode .ant-table-cell-fix-right {
+  background: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-table-cell-fix-right-first::after,
+html.dark-mode .ant-table-cell-fix-right-first::after {
+  box-shadow: inset -10px 0 8px -8px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Table pagination */
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-item,
+html.dark-mode .ant-pagination .ant-pagination-item {
+  background: var(--yz-color-bg-container) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-item a,
+html.dark-mode .ant-pagination .ant-pagination-item a {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-item-active,
+html.dark-mode .ant-pagination .ant-pagination-item-active {
+  background: #0064fd !important;
+  border-color: #0064fd !important;
+}
+
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-item-active a,
+html.dark-mode .ant-pagination .ant-pagination-item-active a {
+  color: #fff !important;
+}
+
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-prev button,
+html.dark-mode .yanzhiti-pagination .yanzhiti-pagination-next button,
+html.dark-mode .ant-pagination .ant-pagination-prev button,
+html.dark-mode .ant-pagination .ant-pagination-next button {
+  background: var(--yz-color-bg-container) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+/* Table sorter icons */
+html.dark-mode .yanzhiti-table-column-sorter,
+html.dark-mode .ant-table-column-sorter {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+html.dark-mode .yanzhiti-table-column-sorter-up.active,
+html.dark-mode .yanzhiti-table-column-sorter-down.active,
+html.dark-mode .ant-table-column-sorter-up.active,
+html.dark-mode .ant-table-column-sorter-down.active {
+  color: #0064fd !important;
+}
+
+/* Checkbox in table */
+html.dark-mode .yanzhiti-checkbox-inner,
+html.dark-mode .ant-checkbox-inner {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+html.dark-mode .yanzhiti-checkbox-checked .yanzhiti-checkbox-inner,
+html.dark-mode .ant-checkbox-checked .ant-checkbox-inner {
+  background: #0064fd !important;
+  border-color: #0064fd !important;
+}
+
+/* Page titles (h1) */
+html.dark-mode h1,
+html.dark-mode h2,
+html.dark-mode h3 {
+  color: var(--yz-color-text);
+}
+
+/* Input / Textarea */
+html.dark-mode .yanzhiti-input,
+html.dark-mode .ant-input {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--yz-color-text) !important;
+}
+
+/* Disabled input */
+html.dark-mode .yanzhiti-input[disabled],
+html.dark-mode .ant-input[disabled],
+html.dark-mode .yanzhiti-input-disabled,
+html.dark-mode .ant-input-disabled {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+  cursor: not-allowed;
+}
+
+/* Disabled InputNumber */
+html.dark-mode .yanzhiti-input-number-disabled,
+html.dark-mode .ant-input-number-disabled,
+html.dark-mode .yanzhiti-input-number-disabled .yanzhiti-input-number-input,
+html.dark-mode .ant-input-number-disabled .ant-input-number-input {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+html.dark-mode .yanzhiti-input::placeholder,
+html.dark-mode .ant-input::placeholder {
+  color: rgba(255, 255, 255, 0.25) !important;
+}
+
+html.dark-mode .yanzhiti-input-affix-wrapper,
+html.dark-mode .ant-input-affix-wrapper {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Select */
+html.dark-mode .yanzhiti-select-selector,
+html.dark-mode .ant-select-selector {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-select-selection-placeholder,
+html.dark-mode .ant-select-selection-placeholder {
+  color: rgba(255, 255, 255, 0.25) !important;
+}
+
+html.dark-mode .yanzhiti-select-arrow,
+html.dark-mode .ant-select-arrow {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* Select dropdown */
+html.dark-mode .yanzhiti-select-dropdown,
+html.dark-mode .ant-select-dropdown {
+  background: var(--yz-color-bg-container) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark-mode .yanzhiti-select-item,
+html.dark-mode .ant-select-item {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-select-item-empty,
+html.dark-mode .ant-select-item-empty {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+html.dark-mode .yanzhiti-select-item-option-active,
+html.dark-mode .ant-select-item-option-active {
+  background: rgba(97, 92, 237, 0.12) !important;
+}
+
+html.dark-mode .yanzhiti-select-item-option-selected,
+html.dark-mode .ant-select-item-option-selected {
+  background: rgba(97, 92, 237, 0.2) !important;
+  color: #0064fd !important;
+}
+
+/* Form labels */
+html.dark-mode .yanzhiti-form-item-label > label,
+html.dark-mode .ant-form-item-label > label {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-form-item-required::before,
+html.dark-mode .ant-form-item-required::before {
+  color: #1E3A8A !important;
+}
+
+/* InputNumber */
+html.dark-mode .yanzhiti-input-number,
+html.dark-mode .ant-input-number {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-input-number-input,
+html.dark-mode .ant-input-number-input {
+  background: #2a2a2a !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-input-number-handler-wrap,
+html.dark-mode .ant-input-number-handler-wrap {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark-mode .yanzhiti-input-number-handler,
+html.dark-mode .ant-input-number-handler {
+  color: var(--yz-color-text-secondary) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* TimePicker */
+html.dark-mode .yanzhiti-picker,
+html.dark-mode .ant-picker {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-picker-input > input,
+html.dark-mode .ant-picker-input > input {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-picker-suffix,
+html.dark-mode .ant-picker-suffix {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+html.dark-mode .yanzhiti-picker-dropdown,
+html.dark-mode .ant-picker-dropdown {
+  background: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-picker-panel,
+html.dark-mode .ant-picker-panel {
+  background: var(--yz-color-bg-container) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark-mode .yanzhiti-picker-time-panel-cell-inner,
+html.dark-mode .ant-picker-time-panel-cell-inner {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode
+  .yanzhiti-picker-time-panel-cell-selected
+  .yanzhiti-picker-time-panel-cell-inner,
+html.dark-mode
+  .ant-picker-time-panel-cell-selected
+  .ant-picker-time-panel-cell-inner {
+  background: rgba(97, 92, 237, 0.2) !important;
+  color: #0064fd !important;
+}
+
+/* DatePicker / RangePicker calendar panel */
+html.dark-mode .yanzhiti-picker-dropdown,
+html.dark-mode .ant-picker-dropdown {
+  background: transparent !important;
+}
+
+html.dark-mode .yanzhiti-picker-panel-container,
+html.dark-mode .ant-picker-panel-container {
+  background: var(--yz-color-bg-container) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Header (month/year nav) */
+html.dark-mode .yanzhiti-picker-header,
+html.dark-mode .ant-picker-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-picker-header-view button,
+html.dark-mode .ant-picker-header-view button,
+html.dark-mode .yanzhiti-picker-prev-icon,
+html.dark-mode .yanzhiti-picker-next-icon,
+html.dark-mode .yanzhiti-picker-super-prev-icon,
+html.dark-mode .yanzhiti-picker-super-next-icon,
+html.dark-mode .ant-picker-prev-icon,
+html.dark-mode .ant-picker-next-icon,
+html.dark-mode .ant-picker-super-prev-icon,
+html.dark-mode .ant-picker-super-next-icon {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-picker-header button:hover,
+html.dark-mode .ant-picker-header button:hover {
+  color: var(--yz-color-text) !important;
+}
+
+/* Week day labels (Su Mo Tu ...) */
+html.dark-mode .yanzhiti-picker-content th,
+html.dark-mode .ant-picker-content th {
+  color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* Normal date cells */
+html.dark-mode .yanzhiti-picker-cell .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell .ant-picker-cell-inner {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-picker-cell:hover .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell:hover .ant-picker-cell-inner {
+  background: rgba(97, 92, 237, 0.2) !important;
+  color: var(--yz-color-text) !important;
+}
+
+/* Outside-month cells */
+html.dark-mode .yanzhiti-picker-cell-disabled .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell-disabled .ant-picker-cell-inner,
+html.dark-mode .yanzhiti-picker-cell-disabled,
+html.dark-mode .ant-picker-cell-disabled {
+  color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Today marker */
+html.dark-mode .yanzhiti-picker-cell-today .yanzhiti-picker-cell-inner::before,
+html.dark-mode .ant-picker-cell-today .ant-picker-cell-inner::before {
+  border-color: #0064fd !important;
+}
+
+/* Selected start/end cell */
+html.dark-mode .yanzhiti-picker-cell-selected .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell-selected .ant-picker-cell-inner,
+html.dark-mode .yanzhiti-picker-cell-range-start .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell-range-start .ant-picker-cell-inner,
+html.dark-mode .yanzhiti-picker-cell-range-end .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell-range-end .ant-picker-cell-inner {
+  background: #0064fd !important;
+  color: #fff !important;
+}
+
+/* Range in-between cells */
+html.dark-mode .yanzhiti-picker-cell-in-range::before,
+html.dark-mode .ant-picker-cell-in-range::before {
+  background: rgba(97, 92, 237, 0.15) !important;
+}
+
+html.dark-mode .yanzhiti-picker-cell-in-range .yanzhiti-picker-cell-inner,
+html.dark-mode .ant-picker-cell-in-range .ant-picker-cell-inner {
+  color: var(--yz-color-text) !important;
+}
+
+/* Range hover preview */
+html.dark-mode
+  .yanzhiti-picker-cell-in-view.yanzhiti-picker-cell-range-hover::before,
+html.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover::before,
+html.dark-mode
+  .yanzhiti-picker-cell-in-view.yanzhiti-picker-cell-range-hover-start::after,
+html.dark-mode
+  .ant-picker-cell-in-view.ant-picker-cell-range-hover-start::after,
+html.dark-mode
+  .yanzhiti-picker-cell-in-view.yanzhiti-picker-cell-range-hover-end::after,
+html.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover-end::after {
+  border-color: #0064fd !important;
+}
+
+/* Panel footer (OK button area) */
+html.dark-mode .yanzhiti-picker-footer,
+html.dark-mode .ant-picker-footer {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+  background: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-picker-today-btn,
+html.dark-mode .ant-picker-today-btn {
+  color: #0064fd !important;
+}
+
+/* Divider between two panels in RangePicker */
+html.dark-mode .yanzhiti-picker-panel + .yanzhiti-picker-panel,
+html.dark-mode .ant-picker-panel + .ant-picker-panel {
+  border-left-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Modal */
+html.dark-mode .yanzhiti-modal-content,
+html.dark-mode .ant-modal-content {
+  background: var(--yz-color-bg-container) !important;
+  color: var(--yz-color-text) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark-mode .yanzhiti-modal-header,
+html.dark-mode .ant-modal-header {
+  background: var(--yz-color-bg-container) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark-mode .yanzhiti-modal-title,
+html.dark-mode .ant-modal-title {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-modal-close,
+html.dark-mode .ant-modal-close {
+  color: var(--yz-color-text-secondary) !important;
+}
+
+html.dark-mode .yanzhiti-modal-close:hover,
+html.dark-mode .ant-modal-close:hover {
+  color: var(--yz-color-text) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark-mode .yanzhiti-modal-body,
+html.dark-mode .ant-modal-body {
+  background: var(--yz-color-bg-container) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-modal-footer,
+html.dark-mode .ant-modal-footer {
+  background: var(--yz-color-bg-container) !important;
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Modal.confirm �?confirm dialog dark mode */
+html.dark-mode .ant-modal-confirm-content,
+html.dark-mode .yanzhiti-modal-confirm-content {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .ant-modal-confirm-title,
+html.dark-mode .yanzhiti-modal-confirm-title {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .ant-modal-confirm-body,
+html.dark-mode .yanzhiti-modal-confirm-body {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .ant-modal-confirm-paragraph,
+html.dark-mode .yanzhiti-modal-confirm-paragraph {
+  color: var(--yz-color-text) !important;
+}
+
+.yanzhiti-free-model-warning-link-row {
+  margin-top: 8px;
+}
+
+.yanzhiti-free-model-warning-checkbox-row {
+  margin-top: 16px;
+}
+
+/* Form labels inside modal */
+html.dark-mode .yanzhiti-modal-body .yanzhiti-form-item-label > label,
+html.dark-mode .yanzhiti-modal-body .ant-form-item-label > label,
+html.dark-mode .ant-modal-body .ant-form-item-label > label {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+/* Extra description text inside modal */
+html.dark-mode .yanzhiti-modal-body .yanzhiti-form-item-extra,
+html.dark-mode .ant-modal-body .ant-form-item-extra {
+  color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* Drawer */
+html.dark-mode .yanzhiti-drawer-content,
+html.dark-mode .ant-drawer-content {
+  background: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-header,
+html.dark-mode .ant-drawer-header {
+  background: var(--yz-color-bg-container) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-title,
+html.dark-mode .ant-drawer-title {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-close,
+html.dark-mode .ant-drawer-close {
+  color: var(--yz-color-text-secondary) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-close:hover,
+html.dark-mode .ant-drawer-close:hover {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-body,
+html.dark-mode .ant-drawer-body {
+  background: var(--yz-color-bg-container) !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-drawer-footer,
+html.dark-mode .ant-drawer-footer {
+  background: var(--yz-color-bg-container) !important;
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Form labels inside drawer */
+html.dark-mode .yanzhiti-drawer-body .yanzhiti-form-item-label > label,
+html.dark-mode .yanzhiti-drawer-body .ant-form-item-label > label,
+html.dark-mode .ant-drawer-body .ant-form-item-label > label {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+/* Tooltip info icon inside drawer (Form.Item tooltip only, not Alert icons) */
+html.dark-mode
+  .yanzhiti-drawer-body
+  .yanzhiti-form-item-label
+  .anticon-info-circle,
+html.dark-mode .yanzhiti-drawer-body .ant-form-item-label .anticon-info-circle,
+html.dark-mode .ant-drawer-body .ant-form-item-label .anticon-info-circle {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* Slider */
+html.dark-mode .yanzhiti-slider-rail,
+html.dark-mode .ant-slider-rail {
+  background-color: var(--yz-color-border) !important;
+}
+
+html.dark-mode .yanzhiti-slider-track,
+html.dark-mode .ant-slider-track {
+  background-color: #0064fd !important;
+}
+
+html.dark-mode .yanzhiti-slider-mark-text,
+html.dark-mode .ant-slider-mark-text {
+  color: #0064fd !important;
+}
+
+html.dark-mode .yanzhiti-form-item-label > label .yanzhiti-form-item-tooltip,
+html.dark-mode .ant-form-item-label > label .ant-form-item-tooltip {
+  color: var(--yz-color-text-secondary) !important;
+}
+
+html.dark-mode .yanzhiti-slider-handle::after,
+html.dark-mode .ant-slider-handle::after {
+  box-shadow: 0 0 0 2px #0064fd !important;
+  background-color: var(--yz-color-bg-container) !important;
+}
+
+html.dark-mode .yanzhiti-slider-dot,
+html.dark-mode .ant-slider-dot {
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  background-color: #2a2a2a !important;
+}
+
+/* Tooltip popup (slider value) */
+html.dark-mode .yanzhiti-tooltip-inner,
+html.dark-mode .ant-tooltip-inner {
+  background-color: #2a2a2a !important;
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode .yanzhiti-tooltip-arrow::before,
+html.dark-mode .ant-tooltip-arrow::before {
+  background: #2a2a2a !important;
+}
+
+/* Tooltip global override �?force opaque background in light mode */
+.yanzhiti-tooltip-inner,
+.ant-tooltip-inner {
+  background-color: rgba(0, 0, 0, 0.75) !important;
+  color: #fff !important;
+}
+
+.yanzhiti-tooltip-arrow::before,
+.ant-tooltip-arrow::before {
+  background: rgba(0, 0, 0, 0.75) !important;
+}
+
+/* Disabled chat input overlay in dark mode */
+html.dark-mode
+  [class*="chatDisabledOverlay"]
+  :global([class*="chat-anywhere-input"]),
+html.dark-mode [class*="chatDisabledOverlay"] :global([class*="chat-input"]),
+html.dark-mode [class*="chatDisabledOverlay"] :global(textarea),
+html.dark-mode [class*="chatDisabledOverlay"] :global(input[type="text"]) {
+  background-color: #2a2a2a !important;
+}
+
+/* Sender area dark mode */
+html.dark-mode [class*="yanzhiti-sender-content"],
+html.dark-mode [class*="sender-content"] {
+  background: #2a2a2a !important;
+}
+
+/* Chat page bottom input area container */
+html.dark-mode .yanzhiti-chat-anywhere-input,
+html.dark-mode [class*="chat-anywhere-input"],
+html.dark-mode [class*="yanzhiti-chat-anywhere-default-footer"],
+html.dark-mode [class*="chat-anywhere-footer"] {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+/* Chat input placeholder text in dark mode */
+html.dark-mode .yanzhiti-sender textarea::placeholder,
+html.dark-mode .yanzhiti-sender input::placeholder {
+  color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* Chat input text color */
+html.dark-mode .yanzhiti-sender textarea,
+html.dark-mode .yanzhiti-sender input {
+  color: var(--yz-color-text) !important;
+}
+
+/* Chat input action buttons (mic, attachment, send) */
+html.dark-mode .yanzhiti-sender-actions button,
+html.dark-mode [class*="sender-actions"] button {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-sender-actions button:hover,
+html.dark-mode [class*="sender-actions"] button:hover {
+  color: var(--yz-color-text) !important;
+}
+
+/* Chat message bubble text in dark mode */
+html.dark-mode [class*="message-item"] [class*="content"],
+html.dark-mode [class*="chat-anywhere"] [class*="message"] p,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] li,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h1,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h2,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h3,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h4,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h5,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] h6,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] span,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] blockquote,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] td,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] th {
+  color: var(--yz-color-text) !important;
+}
+
+html.dark-mode [class*="chat-anywhere"] [class*="message"] strong,
+html.dark-mode [class*="chat-anywhere"] [class*="message"] b {
+  color: rgba(255, 255, 255, 0.95) !important;
+}
+
+html.dark-mode [class*="chat-anywhere"] [class*="message"] code {
+  color: var(--yz-color-text) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark-mode [class*="chat-anywhere"] [class*="message"] a {
+  color: #0064fd !important;
+}
+
+/* ─── Mobile safe-area & keyboard adaptation (#4738) ──────────────────────── */
+/* Ensure the chat input area stays above the mobile browser toolbar / keyboard */
+
+/* Apply safe-area padding to the chat input container */
+.yanzhiti-chat-anywhere-input,
+[class*="chat-anywhere-input"] {
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+/* When the virtual keyboard is open (supported browsers), shrink viewport */
+@supports (height: 100dvh) {
+  .yanzhiti-chat-anywhere-chat,
+  [class*="chat-anywhere-chat"] {
+    height: 100dvh;
+  }
+}
+
+/* Touch-device-specific: ensure send button is always reachable */
+@media (hover: none) and (pointer: coarse) {
+  .yanzhiti-chat-anywhere-input,
+  [class*="chat-anywhere-input"] {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+  }
+
+  /* Prevent iOS bounce-scroll that can hide the input */
+  .yanzhiti-chat-anywhere-chat,
+  [class*="chat-anywhere-chat"] {
+    overscroll-behavior: none;
+  }
+}
+
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.ant-layout {
+  min-height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  background: var(--yz-color-bg-layout);
+}
+
+.ant-layout-content {
+  overflow: hidden;
+  background: var(--yz-color-bg-layout);
+}
+
+.yanzhiti-bubble-list-wrapper {
+  background: #fff !important;
+}
+
+.yanzhiti-chat-anywhere-input {
+  background: #fff !important;
+}
+
+.yanzhiti-chat-anywhere-message-list-welcome {
+  background: #fff !important;
+}
+
+/* Chat bubble list max-width override */
+.yanzhiti-chat-anywhere-message-list .yanzhiti-bubble-list {
+  max-width: 960px !important;
+}
+
+/* Chat page background in dark mode */
+html.dark-mode .yanzhiti-chat-anywhere,
+html.dark-mode .yanzhiti-chat-anywhere-message-list,
+html.dark-mode .yanzhiti-bubble-list-wrapper {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+/* Chat welcome message in dark mode */
+html.dark-mode .yanzhiti-chat-anywhere-welcome-default {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+/* Chat input area in dark mode */
+html.dark-mode .yanzhiti-sender,
+html.dark-mode .yanzhiti-sender-content {
+  background: #2a2a2a !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Menu background in light mode */
+.yanzhiti-menu,
+.ant-menu {
+  background: var(--yz-color-bg-layout) !important;
+}
+
+/* Menu selected item in light mode */
+.yanzhiti-menu-item-selected,
+.ant-menu-item-selected {
+  background: rgba(30, 58, 138, 0.08) !important;
+  color: inherit !important;
+}
+
+/* Hide submenu arrow in light mode */
+.yanzhiti-menu-submenu-arrow,
+.ant-menu-submenu-arrow {
+  display: none !important;
+}
+
+/* Group title (一级菜�? in light mode */
+.yanzhiti-menu-submenu-title,
+.ant-menu-submenu-title {
+  font-family: "PingFang SC", sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 32px !important;
+  letter-spacing: normal !important;
+  color: rgba(26, 23, 22, 0.25) !important;
+}
+
+/* Remove submenu indent - align with parent in light mode */
+.yanzhiti-menu-submenu .yanzhiti-menu-item,
+.ant-menu-submenu .ant-menu-item {
+  padding-left: 12px !important;
+}
+
+/* Selected submenu item - keep text color unchanged in light mode */
+.yanzhiti-menu-submenu .yanzhiti-menu-item-selected,
+.ant-menu-submenu .ant-menu-item-selected {
+  color: inherit !important;
+}
+
+.page-container {
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+  padding-right: 8px;
+}
+
+.page-header {
+  flex: 0 0 auto;
+}
+
+.page-content {
+  flex: 1 1 auto;
+  overflow: auto;
+  background-color: #fff;
+  border-radius: 8px;
+  /* 8px */
+  box-sizing: border-box;
+  border: 1px solid #eae9e7;
+  /* #EAE9E7 */
+}
+
+.table-container {
+  height: 100%;
+  overflow: hidden;
+}
+
+.table-wrapper {
+  height: 100%;
+  overflow: auto;
+}
+
+/* .ant-card {
+  height: 100%;
+} */
+
+.ant-card-body {
+  height: 100%;
+  padding: 0;
+}
+
+/* Welcome avatar: full tall SVG. Class is yanzhiti-avatar (no "ant"). */
+[class*="chat-anywhere-welcome-default"] [class*="-avatar"],
+[class*="message-list-welcome"] [class*="welcome-default"] [class*="-avatar"] {
+  width: 36px !important;
+  height: 48px !important;
+  min-width: 36px !important;
+  min-height: 48px !important;
+  overflow: visible !important;
+}
+
+/* Hide duplicate prompt icon �?keep only the title text */
+.yanzhiti-welcome-prompts-prompt-icon,
+[class*="welcome-prompts-prompt-icon"] {
+  display: none !important;
+}
+
+/* Tighten the prompt row when the icon is gone */
+.yanzhiti-welcome-prompts-prompt,
+[class*="welcome-prompts-prompt"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+[class*="chat-anywhere-welcome-default"] [class*="-avatar"] > img,
+[class*="message-list-welcome"] [class*="-avatar"] > img {
+  object-fit: contain !important;
+  object-position: center;
+}
+
+/* Move rightHeader to the leftmost position of the right header area (yanzhiti chat) */
+[class*="chat-anywhere-default-header-right"],
+[class*="default-header-right"],
+[class*="yanzhiti-chat-anywhere-default-header-right"],
+.yanzhiti-chat-anywhere-default-header-right {
+  display: flex !important;
+  margin: 0 auto 0 0 !important;
+  justify-content: flex-start !important;
+}
+
+[class*="chat-anywhere-default-header-right"] > *,
+[class*="default-header-right"] > * {
+  margin-right: auto !important;
+  margin-left: 0 !important;
+}
+
+/* ─── Global disabled button styles ────────────────────────────────────────── */
+/* Primary button disabled state - must show border and gray background */
+.ant-btn-primary:disabled,
+.ant-btn-primary[disabled],
+.ant-btn-primary.ant-btn-disabled,
+.yanzhiti-btn-primary:disabled,
+.yanzhiti-btn-primary[disabled],
+.yanzhiti-btn-primary.yanzhiti-btn-disabled {
+  background-color: #f5f5f5 !important;
+  background: #f5f5f5 !important;
+  color: rgba(0, 0, 0, 0.25) !important;
+  border: 1px solid #d9d9d9 !important;
+  box-shadow: none !important;
+}
+
+/* Dark mode - disabled primary button */
+html.dark-mode .ant-btn-primary:disabled,
+html.dark-mode .ant-btn-primary[disabled],
+html.dark-mode .ant-btn-primary.ant-btn-disabled,
+html.dark-mode .yanzhiti-btn-primary:disabled,
+html.dark-mode .yanzhiti-btn-primary[disabled],
+html.dark-mode .yanzhiti-btn-primary.yanzhiti-btn-disabled {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.3) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: none !important;
+}
+
+/* Dark mode - default button */
+html.dark-mode .ant-btn-default,
+html.dark-mode .yanzhiti-btn-default {
+  color: rgba(255, 235, 218, 0.88) !important;
+  background-color: #000000 !important;
+  border: 1px solid #3a312a !important;
+}
+
+/* Dark mode - danger button */
+html.dark-mode .ant-btn-dangerous,
+html.dark-mode .yanzhiti-btn-dangerous,
+html.dark-mode .ant-btn-danger,
+html.dark-mode .yanzhiti-btn-danger {
+  background: rgba(129, 46, 46, 0.25) !important;
+  color: #1E3A8A !important;
+}
+
+/* Dark mode - danger button disabled state */
+html.dark-mode .ant-btn-dangerous:disabled,
+html.dark-mode .ant-btn-dangerous[disabled],
+html.dark-mode .ant-btn-dangerous.ant-btn-disabled,
+html.dark-mode .yanzhiti-btn-dangerous:disabled,
+html.dark-mode .yanzhiti-btn-dangerous[disabled],
+html.dark-mode .yanzhiti-btn-dangerous.yanzhiti-btn-disabled,
+html.dark-mode .ant-btn-danger:disabled,
+html.dark-mode .ant-btn-danger[disabled],
+html.dark-mode .ant-btn-danger.ant-btn-disabled,
+html.dark-mode .yanzhiti-btn-danger:disabled,
+html.dark-mode .yanzhiti-btn-danger[disabled],
+html.dark-mode .yanzhiti-btn-danger.yanzhiti-btn-disabled {
+  background: rgba(129, 46, 46, 0.32) !important;
+  color: rgba(165, 50, 48, 0.8) !important;
+}
+
+html.dark-mode .yanzhiti-empty-image,
+html.dark-mode .ant-empty-image {
+  opacity: 0.2;
+}
+
+html.dark-mode .yanzhiti-empty-description,
+html.dark-mode .ant-empty-description {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .yanzhiti-input-prefix {
+  color: var(--yz-color-text) !important;
+}
+
+.debug-log-container {
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(0, 0, 0, 0.02);
+}
+
+html.dark-mode .debug-log-container {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html.dark-mode .debug-log-container mark {
+  background: rgba(255, 214, 102, 0.35) !important;
+  color: rgba(0, 0, 0, 0.9);
+}
+
+html.dark-mode .yanzhiti-typography-secondary,
+html.dark-mode .ant-typography-secondary {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html.dark-mode .debug-log-path strong {
+  color: var(--yz-color-text) !important;
+}
+
+[class*="tool-call-block-content"] .cm-content,
+[class*="tool-call-block-content"] .cm-line {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+}
+
+[class*="tool-call-block-content"] .cm-content {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+[class*="tool-call-block-content"] {
+  max-height: 250px !important;
+  overflow-y: auto !important;
+}
+
+/* ─── Hide @yanzhiti/chat library built-in chrome ─────────────────── */
+/* Hide GitHub button (rendered by @yanzhiti/chat SparkButton) */
+.yanzhiti-btn[aria-label*="github" i],
+.yanzhiti-btn[aria-describedby] .yanzhiti-btn-icon .anticon-github,
+button.spark-button:has(> span > .anticon-github) {
+  display: none !important;
+}
+
+/* Hide Documentation dropdown button (only inside ChatAnywhere library, not in our header) */
+.yanzhiti-dropdown-trigger.spark-button,
+button.yanzhiti-dropdown-trigger.spark-button {
+  display: none !important;
+}
+
+/* Hide disclaimer text rendered by @yanzhiti/chat library */
+.yanzhiti-disclaimer,
+[class*="disclaimer"] {
+  display: none !important;
+}
+
+/* Hide welcome prompts description text */
+.yanzhiti-welcome-prompts-description,
+[class*="welcome-prompts-description"] {
+  display: none !important;
+}
+
+/* ─── Chat virtualization (content-visibility) ────────────────────────────
+ * 长会话场景下，离屏的聊天气泡仍保留在 DOM 中，导致布局/绘制开销随消�?
+ * 数量线性增长。通过浏览器原�?content-visibility: auto 跳过离屏气泡�?
+ * 渲染、布局与绘制，将开销降低到仅可见区域�?
+ *
+ * - contain-intrinsic-size: auto 200px —�?auto 关键字记住元素上次渲染的
+ *   真实高度，未渲染过的元素回退�?200px 估算值，避免高度坍缩�?0 导致
+ *   滚动条异常�?
+ * - 流式中的最新气泡始终在视口内（scrollToBottom），不受影响�?
+ * - 离屏气泡中的 Mermaid/代码高亮/图片在滚动可见时才渲染，等价于懒加载�?
+ * ──────────────────────────────────────────────────────────────────────── */
+.yanzhiti-bubble {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+}

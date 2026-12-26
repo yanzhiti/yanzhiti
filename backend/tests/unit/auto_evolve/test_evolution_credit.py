@@ -26,7 +26,9 @@ import shutil
 
 import pytest
 
-REPO_DATA = r"D:\GIT\YANZHITI\YANZHITI07\auto_evolve\engine\data"
+REPO_DATA = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "auto_evolve", "engine", "data")
+)
 
 
 def _store(tmp_path, name="evo_state_store"):

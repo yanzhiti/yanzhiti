@@ -1,0 +1,800 @@
+// ── RSI Control Button ──────────────────────────────────────────
+
+.rsiBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  color: var(--yz-color-text-secondary);
+  border: 1px solid transparent;
+
+  &:hover {
+    color: var(--yz-color-primary) !important;
+    background: var(--yz-color-primary-bg) !important;
+    border-color: var(--yz-color-primary-border);
+  }
+
+  // 运行中状态 — 蓝色脉冲
+  &.rsiBtnActive {
+    color: var(--yz-color-primary);
+    background: var(--yz-color-primary-bg);
+    border-color: var(--yz-color-primary-border);
+    animation: pulseGlow 2.5s ease-in-out infinite;
+
+    &:hover {
+      background: var(--yz-color-primary-bg) !important;
+    }
+  }
+
+  // 停机状态 — 红色
+  &.rsiBtnHalted {
+    color: var(--yz-color-error);
+    background: var(--yz-color-bg-danger);
+    border-color: var(--yz-color-primary-border);
+
+    &:hover {
+      background: var(--yz-color-bg-danger) !important;
+    }
+  }
+}
+
+.rsiLabel {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.phaseTag {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 4px;
+}
+
+// ── Animations ──────────────────────────────────────────────────
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+.running {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(0, 100, 253, 0);
+  }
+  50% {
+    box-shadow: 0 0 8px 2px rgba(0, 100, 253, 0.15);
+  }
+}
+
+@keyframes stepPulseAnim {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.6); opacity: 0.6; }
+}
+
+// ── Evolution Panel（驾驶舱） ─────────────────────────────────────
+
+.panel {
+  width: 560px;
+  max-height: 640px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--yz-color-text);
+  background: var(--yz-color-bg-elevated);
+  border-radius: 10px;
+}
+
+// ── 顶部常驻状态条 ────────────────────────────────────────────────
+
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--yz-color-border-secondary);
+  background: var(--yz-color-bg-container);
+  flex-shrink: 0;
+}
+
+.statusInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.statusIcon {
+  color: var(--yz-color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.statusIconRunning {
+  color: var(--yz-color-primary);
+  flex-shrink: 0;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.statusText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.statusTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+  white-space: nowrap;
+}
+
+.statusTag {
+  margin-left: 0;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.statusMeta {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+// ── Tab ───────────────────────────────────────────────────────────
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.tabBody {
+  max-height: 500px;
+  overflow-y: auto;
+  padding: 4px 14px 12px;
+}
+
+.section {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--yz-color-border-secondary);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.sectionTitle {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+}
+
+.sectionHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.linkBtn {
+  height: auto;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+// ── 5 步进度条 ────────────────────────────────────────────────────
+
+.stepsBar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.stepItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.stepDot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yz-color-border);
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.stepDotActive {
+  box-shadow: 0 0 0 3px var(--yz-color-primary-bg);
+}
+
+.stepDotDone {
+  color: #fff;
+}
+
+.stepPulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  animation: stepPulseAnim 1.2s ease-in-out infinite;
+}
+
+.stepLabel {
+  font-size: 10px;
+  color: var(--yz-color-text-tertiary);
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+
+.stepLabelActive {
+  color: var(--yz-color-primary);
+  font-weight: 600;
+}
+
+// ── 统计 ──────────────────────────────────────────────────────────
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statLabel {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary);
+}
+
+.statValue {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.statUnit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--yz-color-text-tertiary);
+  margin-left: 2px;
+}
+
+.budgetBar {
+  margin-top: 10px;
+}
+
+.errorLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--yz-color-error);
+  background: var(--yz-color-bg-danger);
+  border: 1px solid var(--yz-color-border-secondary);
+  border-radius: 6px;
+  padding: 6px 8px;
+  word-break: break-all;
+}
+
+// ── 记录列表 ──────────────────────────────────────────────────────
+
+.entryList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.entryRow {
+  border: 1px solid var(--yz-color-border-secondary);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.entryMain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--yz-color-bg-subtle);
+  }
+}
+
+.entryIcon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.entryName {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--yz-color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+  flex-shrink: 0;
+}
+
+.entryTarget {
+  font-size: 11px;
+  color: var(--yz-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.entryRound {
+  font-size: 11px;
+  color: var(--yz-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.entryTs {
+  font-size: 10px;
+  color: var(--yz-color-text-tertiary);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.entryChevron {
+  flex-shrink: 0;
+  color: var(--yz-color-text-tertiary);
+}
+
+// ── 条目详情 ──────────────────────────────────────────────────────
+
+.entryDetail {
+  border-top: 1px solid var(--yz-color-border-secondary);
+  background: var(--yz-color-bg-subtle);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detailRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.detailLabel {
+  flex-shrink: 0;
+  width: 64px;
+  color: var(--yz-color-text-tertiary);
+  font-size: 11px;
+  padding-top: 1px;
+}
+
+.detailValue {
+  flex: 1;
+  color: var(--yz-color-text);
+  word-break: break-word;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.detailReason {
+  color: var(--yz-color-text-secondary);
+  word-break: break-word;
+}
+
+.riskList {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--yz-color-text);
+}
+
+.detailActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.confirmInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.confirmText {
+  font-size: 11px;
+  color: var(--yz-color-error);
+}
+
+.diffBlock {
+  margin: 0;
+  padding: 8px;
+  max-height: 200px;
+  overflow: auto;
+  background: var(--yz-color-bg-container);
+  border: 1px solid var(--yz-color-border-secondary);
+  border-radius: 6px;
+  font-family: var(--yz-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--yz-color-text);
+}
+
+// ── 记录 tab 工具栏 / 分页 ────────────────────────────────────────
+
+.archiveToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0 8px;
+}
+
+.segRow {
+  display: inline-flex;
+  border: 1px solid var(--yz-color-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segBtn {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  padding: 4px 12px;
+  color: var(--yz-color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  border-right: 1px solid var(--yz-color-border);
+
+  &:last-child {
+    border-right: none;
+  }
+
+  &:hover {
+    color: var(--yz-color-primary);
+  }
+
+  &.segBtnActive {
+    background: var(--yz-color-primary-bg);
+    color: var(--yz-color-primary);
+    font-weight: 600;
+  }
+}
+
+.paginationRow {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 0 4px;
+}
+
+.loadingRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px 0;
+  font-size: 12px;
+  color: var(--yz-color-text-tertiary);
+}
+
+// ── 设置 tab ──────────────────────────────────────────────────────
+
+.goalDisplay {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--yz-color-primary-bg);
+  border: 1px solid var(--yz-color-primary-border);
+}
+
+.goalText {
+  flex: 1;
+  font-size: 12px;
+  color: var(--yz-color-text);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.goalClearBtn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--yz-color-text-tertiary);
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    background: var(--yz-color-bg-danger);
+    color: var(--yz-color-error);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+}
+
+.directionList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.directionItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--yz-color-border-secondary);
+  background: var(--yz-color-bg-container);
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: var(--yz-color-primary-border);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &.directionItemActive {
+    border-color: var(--yz-color-primary-border);
+    background: var(--yz-color-primary-bg);
+  }
+}
+
+.directionName {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+  flex-shrink: 0;
+}
+
+.directionDesc {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--yz-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customGoalRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.goalHint {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary);
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+// ── 使用方式引导 ───────────────────────────────────────────────
+
+.usageGuide {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--yz-color-border-secondary);
+  border-radius: 6px;
+  background: var(--yz-color-bg-container);
+}
+
+.usageGuideTitle {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--yz-color-text-secondary);
+  margin-bottom: 6px;
+}
+
+.usageRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--yz-color-text-secondary);
+  line-height: 1.5;
+
+  &:not(:last-child) {
+    margin-bottom: 6px;
+  }
+}
+
+.usageBadge {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--yz-color-primary);
+  background: var(--yz-color-primary-bg);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.usageText {
+  code {
+    background: var(--yz-color-primary-bg);
+    color: var(--yz-color-primary);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: inherit;
+  }
+}
+
+.overviewTip {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary);
+  background: var(--yz-color-bg-container);
+  border: 1px solid var(--yz-color-border-secondary);
+  line-height: 1.5;
+
+  code {
+    background: var(--yz-color-primary-bg);
+    color: var(--yz-color-primary);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: inherit;
+  }
+}
+
+.formRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.formLabel {
+  flex: 1;
+  font-size: 12px;
+  color: var(--yz-color-text-secondary);
+}
+
+// ── 更多 tab ──────────────────────────────────────────────────────
+
+.moreGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.moreCard {
+  border: 1px solid var(--yz-color-border-secondary);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--yz-color-bg-container);
+}
+
+.moreCardTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+  margin-bottom: 6px;
+}
+
+.moreBig {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--yz-color-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.moreMuted {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.radarRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--yz-color-text-secondary);
+  padding: 2px 0;
+}

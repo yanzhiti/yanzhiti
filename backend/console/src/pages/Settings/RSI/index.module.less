@@ -1,0 +1,259 @@
+.container {
+  padding: 24px;
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.statsRow {
+  margin-bottom: 16px;
+}
+
+.card {
+  margin-bottom: 16px;
+}
+
+.banner {
+  margin-bottom: 16px;
+}
+
+.flag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.barLabel {
+  min-width: 80px;
+  font-size: 12px;
+}
+
+.hint {
+  margin-top: 12px;
+}
+
+/* Phase indicator */
+.phaseIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.phaseIdle {
+  background: rgba(128, 128, 128, 0.12);
+  color: #888;
+}
+
+.phaseActive {
+  background: rgba(24, 144, 255, 0.12);
+  color: #1890ff;
+}
+
+.phaseSleeping {
+  background: rgba(250, 173, 20, 0.12);
+  color: #faad14;
+}
+
+.phaseHalted {
+  background: rgba(245, 34, 45, 0.12);
+  color: #f5222d;
+}
+
+.phaseHumanReview {
+  background: rgba(114, 46, 209, 0.12);
+  color: #722ed1;
+}
+
+/* Timeline entries */
+.timelineEntry {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.timelineEntryAdopted {
+  border-left: 3px solid #52c41a;
+}
+
+.timelineEntryRejected {
+  border-left: 3px solid #ff4d4f;
+}
+
+.entryHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.entryBody {
+  font-size: 13px;
+  color: #666;
+}
+
+.entryActions {
+  margin-top: 8px;
+  padding: 8px;
+  background: rgba(24, 144, 255, 0.05);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Control panel */
+.controlPanel {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── F9: Tree Timeline ── */
+.treeTimeline {
+  margin-top: 8px;
+}
+
+.treeNode {
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border-left: 3px solid #d9d9d9;
+  background: rgba(0, 0, 0, 0.02);
+  transition: background 0.2s;
+}
+
+.treeNodeActive {
+  border-left-color: #1890ff;
+  background: rgba(24, 144, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(24, 144, 255, 0.15);
+}
+
+.treeNodeAdopted {
+  border-left-color: #52c41a;
+}
+
+.treeNodeRejected {
+  border-left-color: #ff4d4f;
+}
+
+.treeNodeRolledBack {
+  border-left-color: #d4380d;
+  opacity: 0.65;
+}
+
+.treeNodeSuperseded {
+  border-left-color: #d9d9d9;
+  opacity: 0.55;
+}
+
+.treeNodeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.treeNodeBody {
+  font-size: 12px;
+  color: #666;
+}
+
+.treeChildren {
+  margin-left: 24px;
+  padding-left: 12px;
+  border-left: 1px dashed #d9d9d9;
+}
+
+.branchBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(114, 46, 209, 0.1);
+  color: #722ed1;
+}
+
+.mergeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(250, 173, 20, 0.1);
+  color: #d48806;
+}
+
+.treeStats {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* Effectiveness badge */
+.effBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.effBarFill {
+  height: 6px;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+/* Round badge */
+.roundBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(24, 144, 255, 0.1);
+  color: #1890ff;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Inject form */
+.injectForm {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.injectFormItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.injectLabel {
+  font-size: 12px;
+  color: #999;
+}

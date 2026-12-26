@@ -1,0 +1,166 @@
+.pseudoPrograms {
+  margin-top: 16px;
+}
+
+.statsRow {
+  margin-bottom: 16px;
+}
+
+.card {
+  margin-bottom: 16px;
+}
+
+.compileBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.programCard {
+  margin-bottom: 12px;
+  border-left: 3px solid #1890ff;
+  transition: box-shadow 0.2s ease;
+}
+
+.programCard:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.programHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.programSpec {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--yz-color-text-primary, #262626);
+}
+
+.programMeta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--yz-color-text-secondary, #8c8c8c);
+}
+
+.programStats {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.statValue {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.statLabel {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary, #bfbfbf);
+}
+
+.stepList {
+  margin-top: 12px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.02);
+  border-radius: 8px;
+}
+
+.stepItem {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.stepItem:last-child {
+  border-bottom: none;
+}
+
+.stepNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(24, 144, 255, 0.1);
+  color: #1890ff;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.stepContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepTool {
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  color: #1890ff;
+}
+
+.stepParams {
+  font-size: 12px;
+  color: var(--yz-color-text-secondary, #8c8c8c);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.stepExpect {
+  font-size: 11px;
+  color: #52c41a;
+  margin-top: 2px;
+}
+
+.stepRationale {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary, #bfbfbf);
+  margin-top: 2px;
+  font-style: italic;
+}
+
+.stepOnError {
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.emptyHint {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--yz-color-text-tertiary, #bfbfbf);
+}
+
+.compiledFrom {
+  font-size: 11px;
+  color: var(--yz-color-text-tertiary, #bfbfbf);
+  margin-top: 4px;
+}
+
+.priorityBar {
+  width: 60px;
+}
+
+.reuseRate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

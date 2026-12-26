@@ -1,0 +1,145 @@
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  min-height: 52px;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.04);
+  }
+
+  &.active {
+    background: rgba(0, 100, 253, 0.08);
+  }
+
+  &.disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.iconCell {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 6px;
+  width: 8px;
+  flex-shrink: 0;
+}
+
+.pinIndicator {
+  display: inline-block;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: #0064fd;
+}
+
+.contentCell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.channelIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.name {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.timeRow {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusDotGenerating,
+.statusDotRunning,
+.statusDotFinished,
+.statusDotError {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.statusDotGenerating {
+  background: #0064fd;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.statusDotRunning {
+  background: #52c41a;
+}
+
+.statusDotFinished {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.statusDotError {
+  background: #1E3A8A;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Dark mode */
+:global(.dark-mode) {
+  .item {
+    &:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    &.active {
+      background: rgba(0, 100, 253, 0.16);
+    }
+  }
+
+  .channelIcon {
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .name {
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  .timeRow {
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .statusDotFinished {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}

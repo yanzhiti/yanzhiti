@@ -31,6 +31,11 @@ ARCHIVE = (
     _ROOT / "auto_evolve" / "engine" / "data" / "evolution_archive.jsonl"
 )
 
+_LEDGER_SKIP = pytest.mark.skipif(
+    not ARCHIVE.exists(),
+    reason="MERGED 未携带 07 生产账本 evolution_archive.jsonl；真实数据护栏保留，见 reports/m4-merge-iteration.md",
+)
+
 
 def _real_proposals(n: int = 12) -> list[dict]:
     rows = []
@@ -106,6 +111,7 @@ def test_distill_keeps_high_priority_sections():
     assert stats.dropped_sections
 
 
+@_LEDGER_SKIP
 def test_real_archive_errors_produce_nontrivial_cluster():
     """生产数据判据：真实失败记录必须聚出非平凡簇（否则是死代码）。"""
     from auto_evolve.engine.archive import EvolutionArchive
@@ -123,6 +129,7 @@ def test_real_archive_errors_produce_nontrivial_cluster():
     assert all(ratio >= 0.15 for _, _, ratio in clusters)
 
 
+@_LEDGER_SKIP
 def test_prompt_wiring_on_real_archive_data():
     """真实数据驱动生产 prompt 构建，验证精简确已进入调用路径。"""
     props = _real_proposals(12)
@@ -141,6 +148,7 @@ def test_prompt_wiring_on_real_archive_data():
         assert "<FILE>" in prompt
 
 
+@_LEDGER_SKIP
 def test_truncate_wiring_keeps_redline_under_tight_budget():
     """真实 prompt 在紧预算下仍保留红线——证明语义截断接在生产路径上。"""
     adapter = LlmClient()

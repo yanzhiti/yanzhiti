@@ -1,0 +1,192 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.uploadZone {
+  max-width: 640px;
+  margin: 48px auto 0;
+  width: 100%;
+}
+
+.dragInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  color: var(--yz-color-text-secondary);
+}
+
+.dragTitle {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--yz-color-text);
+}
+
+.dragHint {
+  font-size: 12px;
+}
+
+.reviewWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.progressRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--yz-color-text-secondary);
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counter {
+  white-space: nowrap;
+}
+
+.approvedCount {
+  color: var(--yz-color-success);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 16px;
+  background: var(--yz-color-bg-container);
+  border: 1px solid var(--yz-color-border);
+  border-radius: var(--yz-radius-md, 8px);
+  padding: 18px;
+}
+
+.cardLeft {
+  border-right: 1px dashed var(--yz-color-border);
+  padding-right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metaTitle {
+  font-size: 12px;
+  color: var(--yz-color-text-secondary);
+}
+
+.sourceLine {
+  font-size: 12px;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.metaRow {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.boundaryBox {
+  background: rgba(255, 160, 0, 0.08);
+  border: 1px solid rgba(255, 160, 0, 0.35);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--yz-color-warning, #d48806);
+}
+
+.cardRight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--yz-color-text-secondary);
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.qText,
+.aText {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--yz-color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--yz-color-fill-secondary, rgba(128, 128, 128, 0.06));
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.doneBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 48px 24px;
+}
+
+.doneTitle {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.doneMeta {
+  font-size: 13px;
+  color: var(--yz-color-text-secondary);
+}
+
+.filesList {
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  background: var(--yz-color-fill-secondary, rgba(128, 128, 128, 0.06));
+  border-radius: 6px;
+  padding: 12px 16px;
+  max-width: 560px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+
+.packRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .card {
+    grid-template-columns: 1fr;
+  }
+
+  .cardLeft {
+    border-right: none;
+    border-bottom: 1px dashed var(--yz-color-border);
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
+}

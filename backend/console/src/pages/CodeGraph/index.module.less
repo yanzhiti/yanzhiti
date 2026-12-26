@@ -1,0 +1,160 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #0f1117;
+  color: #e6e6e6;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #232833;
+  background: #151925;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #7fd1ff;
+}
+
+.changedInput {
+  width: 320px;
+  background: #0f1117;
+  border-color: #2a3142;
+  color: #e6e6e6;
+}
+
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.error {
+  padding: 8px 14px;
+  color: #ff8585;
+  background: rgba(255, 80, 80, 0.08);
+  font-size: 13px;
+}
+
+.canvasWrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.link {
+  stroke: #3a4150;
+  stroke-opacity: 0.5;
+}
+
+.linkDim {
+  stroke-opacity: 0.08;
+}
+
+.node {
+  cursor: pointer;
+}
+
+.nodeLabel {
+  fill: #cfd6e4;
+  font-size: 10px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.nodeDim {
+  opacity: 0.18;
+}
+
+.cChanged {
+  fill: #ffd166;
+}
+
+.cAffected {
+  fill: #ff5d5d;
+}
+
+.cOther {
+  fill: #6cb4ff;
+}
+
+.nodeChanged circle {
+  stroke: #ffd166;
+  stroke-width: 2px;
+}
+
+.nodeAffected circle {
+  stroke: #ff5d5d;
+  stroke-width: 1.5px;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid #232833;
+  background: #151925;
+  font-size: 13px;
+}
+
+.detailPath {
+  color: #8a93a6;
+}
+
+.hint {
+  margin-left: auto;
+  color: #5b6478;
+  font-size: 12px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 14px;
+  border-top: 1px solid #232833;
+  background: #11141d;
+  font-size: 12px;
+  color: #aab2c4;
+}
+
+.legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.dotChanged {
+  background: #ffd166;
+}
+
+.dotAffected {
+  background: #ff5d5d;
+}
+
+.dotOther {
+  background: #6cb4ff;
+}
+
+.legendHint {
+  margin-left: auto;
+  color: #5b6478;
+}

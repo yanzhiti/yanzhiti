@@ -42,3 +42,8 @@ logs/
 .turbo/
 .tmp/
 **/scripts/tmp-*
+
+# M4 build/test artifacts
+dist/
+**/dist/
+*.tsbuildinfo

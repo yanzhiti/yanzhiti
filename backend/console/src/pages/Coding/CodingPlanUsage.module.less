@@ -1,0 +1,223 @@
+.drawer {
+  :global(.ant-drawer-body) {
+    padding: 0;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-color, rgba(0, 0, 0, 0.88));
+}
+
+.tipIcon {
+  font-size: 12px;
+  color: var(--text-quaternary, rgba(0, 0, 0, 0.3));
+  cursor: help;
+}
+
+.closeBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 4px;
+  color: var(--text-quaternary, rgba(0, 0, 0, 0.3));
+  font-size: 12px;
+  transition: all 0.12s;
+
+  &:hover {
+    background: var(--item-hover-bg, rgba(0, 0, 0, 0.06));
+    color: var(--text-secondary, rgba(0, 0, 0, 0.55));
+  }
+}
+
+.content {
+  padding: 16px 14px;
+  height: calc(100% - 44px);
+  overflow-y: auto;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 0;
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.emptyIcon {
+  font-size: 40px;
+  opacity: 0.6;
+}
+
+.emptyText {
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 220px;
+  text-align: center;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.planRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.planName {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-color, rgba(0, 0, 0, 0.88));
+  letter-spacing: 0.01em;
+}
+
+.levelTag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #52c41a;
+
+  &.level_FREE {
+    background: #52c41a;
+  }
+
+  &.level_PRO {
+    background: var(--color-primary);
+  }
+
+  &.level_MAX {
+    background: #fa541c;
+  }
+}
+
+.quotaBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  background: var(--fill-tertiary, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+}
+
+.quotaHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-color, rgba(0, 0, 0, 0.88));
+}
+
+.quotaModel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.quotaPeriod {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-color, var(--color-primary));
+  background: var(--primary-color-bg, rgba(22, 119, 255, 0.1));
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.quotaBody {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-color, rgba(0, 0, 0, 0.88));
+}
+
+.quotaUsed {
+  font-weight: 600;
+}
+
+.quotaSep {
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.quotaTotal {
+  color: var(--text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.quotaPercent {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-color, rgba(0, 0, 0, 0.88));
+}
+
+.quotaReset {
+  font-size: 12px;
+  color: var(--text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.notSupported {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.notSupportedIcon {
+  font-size: 32px;
+  filter: grayscale(0.2);
+}
+
+.notSupportedText {
+  font-size: 13px;
+  color: var(--text-secondary, rgba(0, 0, 0, 0.65));
+  line-height: 1.6;
+}
+
+// ---- dark mode ----
+:global(.dark-mode) {
+  .header {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .quotaBlock {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .quotaBody,
+  .quotaPercent,
+  .planName {
+    color: rgba(255, 255, 255, 0.92);
+  }
+}

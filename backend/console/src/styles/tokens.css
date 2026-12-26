@@ -1,0 +1,137 @@
+/**
+ * 衍智体设计令牌（Design Tokens）—— CSS 层单一事实来源
+ *
+ * 职责：把 JS 端 @/components/ui/theme.ts 的设计语言镜像成可直接在
+ * .css / .less / .module.less 中消费的 CSS 变量，彻底解决：
+ *   - 暗色模式下 var(--color-*) 退化为浅色 fallback（此前 layout.css 未定义）
+ *   - 颜色/间距/圆角散落在 1200+ 行 CSS 中、JS 与 CSS 两处分裂难维护
+ *
+ * 约定：
+ *   - 所有变量以 --yz- 前缀，避免与 antd 的 --ant-* 冲突。
+ *   - :root 为浅色；html.dark-mode 覆盖为深色（与 ThemeContext 的 darkAlgorithm 对齐）。
+ *   - 业务 CSS 只消费变量，不写死颜色；新增颜色必须先加到这里。
+ *
+ * 与 theme.ts 的对应（保持同步）：
+ *   colorPrimary #0064FD | 暗色底 #0f1115 | 暗色文字 #e6e6e6
+ */
+
+:root {
+  /* ── 品牌色 ── */
+  --yz-color-primary: #0064fd;
+  --yz-color-primary-hover: #1a78ff;
+  --yz-color-primary-active: #0052cc;
+  --yz-color-primary-bg: rgba(0, 100, 253, 0.1);
+  --yz-color-primary-border: rgba(0, 100, 253, 0.3);
+
+  /* ── 语义背景层（由底到上）── 值对齐现有 layout.css 已验证视觉，零变化迁移 */
+  --yz-color-bg-layout: #f8fafc;
+  --yz-color-bg-container: #ffffff;
+  --yz-color-bg-elevated: #ffffff;
+  --yz-color-bg-subtle: #f5f6f8;
+  --yz-color-bg-spotlight: rgba(0, 100, 253, 0.04);
+
+  /* ── 文本 ── */
+  --yz-color-text: #111111;
+  --yz-color-text-secondary: #6b7280;
+  --yz-color-text-tertiary: rgba(17, 17, 17, 0.45);
+  --yz-color-text-disabled: rgba(17, 17, 17, 0.25);
+
+  /* ── 边框 / 分割线 ── */
+  --yz-color-border: #e5e7eb;
+  --yz-color-border-secondary: #f0f1f3;
+
+  /* ── 功能色 ── */
+  --yz-color-success: #00b42a;
+  --yz-color-warning: #ff7d00;
+  --yz-color-error: #f53f3f;
+  --yz-color-info: #0064fd;
+
+  /* 危险态派生（错误气泡 / 重发）：danger 是 error 的口语别名，统一定义 */
+  --yz-color-danger: var(--yz-color-error);
+  --yz-color-bg-danger: rgba(245, 63, 63, 0.06);
+  --yz-color-text-danger: #cf1322;
+
+  /* ── 间距（4px 基准）── */
+  --yz-spacing-xs: 4px;
+  --yz-spacing-sm: 8px;
+  --yz-spacing-md: 12px;
+  --yz-spacing-lg: 16px;
+  --yz-spacing-xl: 24px;
+  --yz-spacing-2xl: 32px;
+
+  /* ── 圆角 ── */
+  --yz-radius-sm: 4px;
+  --yz-radius-md: 8px;
+  --yz-radius-lg: 12px;
+  --yz-radius-pill: 999px;
+
+  /* ── 阴影 ── */
+  --yz-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --yz-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.08);
+  --yz-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  /* ── 字体 ── */
+  --yz-font-size-sm: 12px;
+  --yz-font-size-base: 14px;
+  --yz-font-size-lg: 16px;
+  --yz-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial,
+    sans-serif;
+  --yz-font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+
+  /* ── 动效 ── */
+  --yz-duration-fast: 0.12s;
+  --yz-duration-base: 0.2s;
+  --yz-duration-slow: 0.32s;
+  --yz-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── 控件尺寸 ── */
+  --yz-control-height: 32px;
+  --yz-control-height-lg: 40px;
+}
+
+/* 暗色模式：对齐现有 layout.css 已验证视觉（chat-input=rgb(31,31,31)、
+   chat-area=rgb(20,20,20) 等），保证零视觉变化迁移 */
+html.dark-mode {
+  --yz-color-primary: #0064fd;
+  --yz-color-primary-hover: #1a78ff;
+  --yz-color-primary-active: #0052cc;
+  --yz-color-primary-bg: rgba(0, 100, 253, 0.16);
+  --yz-color-primary-border: rgba(0, 100, 253, 0.45);
+
+  --yz-color-bg-layout: #141414;
+  --yz-color-bg-container: #1f1f1f;
+  --yz-color-bg-elevated: #262626;
+  --yz-color-bg-subtle: #1a1a1a;
+  --yz-color-bg-spotlight: rgba(0, 100, 253, 0.1);
+
+  --yz-color-text: rgba(255, 255, 255, 0.85);
+  --yz-color-text-secondary: rgba(255, 255, 255, 0.45);
+  --yz-color-text-tertiary: rgba(255, 255, 255, 0.3);
+  --yz-color-text-disabled: rgba(255, 255, 255, 0.25);
+
+  --yz-color-border: rgba(255, 255, 255, 0.12);
+  --yz-color-border-secondary: rgba(255, 255, 255, 0.08);
+
+  --yz-color-success: #2bbf4e;
+  --yz-color-warning: #ff9a2e;
+  --yz-color-error: #ff5b5b;
+  --yz-color-info: #3d86ff;
+
+  --yz-color-danger: var(--yz-color-error);
+  --yz-color-bg-danger: rgba(255, 91, 91, 0.1);
+  --yz-color-text-danger: #ff7875;
+
+  /* 暗色下阴影更重、更偏黑 */
+  --yz-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --yz-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --yz-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+/* 流式工具「执行中」脉冲动画（阶段2：长任务透明度） */
+@keyframes yz-pulse {
+  0% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0.3; transform: scale(0.8); }
+}

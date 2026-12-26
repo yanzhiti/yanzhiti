@@ -1,0 +1,610 @@
+     1	/**
+     2	 * Doom-loop 硬兜底（对齐 Claude Code 的步数预算 + Codex 的 turn limit）。
+     3	 *
+     4	 * 当前系统在 `agent.ts` beforeToolCall 里已有一个基础检测：同一调用连续重复 3 次
+     5	 * → 强制走授权流程（问用户）。但这不是"强制停止"——用户允许后模型继续重复。
+     6	 *
+     7	 * 本模块补的是三层兜底：
+     8	 * 1. **模式识别**（提前打断）：工具名 + 归一化参数签名连续重复 ≥N 次 → 注入换策略指令 + 请求人类介入
+     9	 * 2. **预算硬顶**（主兜底）：token / 步数 / 时间预算耗尽即强制停——不依赖模式识别
+    10	 * 3. **逃生路径**：预算耗尽后不是静默终止，而是记录事件 + 通知用户 + 允许手动继续
+    11	 *
+    12	 * 与合法重试的区分规则：
+    13	 * - 同一签名连续重复 ≥N 次且最后一次结果为 error → doom-loop（打断）
+    14	 * - 同一签名但结果为 success（如轮询文件变化）→ 不算 doom-loop
+    15	 * - 不同参数的同类工具调用 → 不算 doom-loop（参数不同意味着模型在尝试不同方案）
+    16	 *
+    17	 * 逃生路径（门自己卡住了怎么办）：
+    18	 * - 预算硬顶是硬约束，不依赖模式识别，不会"卡住"
+    19	 * - 模式识别的签名归一化可能误判 → fail-open（不确定就不拦，让预算兜底）
+    20	 * - 用户可以发新消息重置计数（手动继续）
+    21	 *
+    22	 * 开关：AGENT_DOOM_LOOP_MODE（off / shadow / on），默认 on。
+    23	 * - off：不介入
+    24	 * - shadow：只记录不拦（攒一致性数据）
+    25	 * - on：模式识别 + 预算硬顶都生效
+    26	 */
+    27	import { createHash } from "node:crypto";
+    28	import { logEvent } from "./app-log";
+    29	import { getSetting } from "./db/settings";
+    30	import { resolveAutoMode } from "./agent-model-tier";
+    31	import {
+    32	  PENDING_DOOM_LOOP_REPEAT_THRESHOLD,
+    33	  PENDING_DOOM_LOOP_NO_PROGRESS_THRESHOLD,
+    34	  PENDING_DOOM_LOOP_WARN_THRESHOLD,
+    35	  PENDING_DOOM_LOOP_BLOCK_THRESHOLD,
+    36	  PENDING_DOOM_LOOP_ABORT_THRESHOLD,
+    37	  PENDING_DOOM_LOOP_MAX_STEPS,
+    38	  PENDING_DOOM_LOOP_MAX_TOKENS,
+    39	  PENDING_DOOM_LOOP_MAX_TIME_MS,
+    40	  PENDING_DOOM_LOOP_WINDOW_SIZE,
+    41	} from "./agent-scaffold-params";
+    42	
+    43	export type DoomLoopMode = "off" | "shadow" | "on";
+    44	
+    45	/**
+    46	 * 天然会重复调用、不该算死循环的工具（对齐 oh-my-pi 的轮询工具豁免）。
+    47	 *
+    48	 * - checkpoint / rewind：设计上就是成对调用，一次探索里可能多次打点收网；
+    49	 * - think：草稿纸，弱模型一轮里写几次很正常；
+    50	 * - get_context_remaining / inspect_prompt：查询类，模型确认剩余窗口时可能连续调用。
+    51	 *
+    52	 * 这些工具即使连续同参数成功也不计入循环检测——它们不是"没进展"，是工作本身。
+    53	 */
+    54	export const EXEMPT_LOOP_TOOLS = new Set([
+    55	  "checkpoint",
+    56	  "rewind",
+    57	  "think",
+    58	  "get_context_remaining",
+    59	  "inspect_prompt",
+    60	]);
+    61	
+    62	export function doomLoopMode(): DoomLoopMode {
+    63	  const raw = resolveAutoMode(getSetting("AGENT_DOOM_LOOP_MODE"), "on");
+    64	  return raw === "shadow" || raw === "on" ? raw : "off";
+    65	}
+    66	
+    67	// ── 归一化签名 ───────────────────────────────────────────────────────
+    68	
+    69	/**
+    70	 * 把工具调用归一化为签名：工具名 + 参数的规范化 JSON。
+    71	 *
+    72	 * 归一化规则：
+    73	 * - JSON 键排序（保证 {a:1,b:2} 和 {b:2,a:1} 签名相同）
+    74	 * - 路径中的工作区前缀去除（绝对路径 → 相对路径）
+    75	 * - 数字不归一化（不同数字 = 不同参数 = 不算重复）
+    76	 * - 字符串原样保留（不同字符串 = 不同参数）
+    77	 */
+    78	export function normalizeCallSignature(
+    79	  toolName: string,
+    80	  args: Record<string, unknown>,
+    81	  workspace?: string,
+    82	): string {
+    83	  const normalized = normalizeArgs(args, workspace);
+    84	  return `${toolName}:${JSON.stringify(normalized)}`;
+    85	}
+    86	
+    87	function normalizeArgs(args: Record<string, unknown>, workspace?: string): Record<string, unknown> {
+    88	  const out: Record<string, unknown> = {};
+    89	  for (const key of Object.keys(args).sort()) {
+    90	    out[key] = normalizeValue(args[key], workspace);
+    91	  }
+    92	  return out;
+    93	}
+    94	
+    95	function normalizeValue(value: unknown, workspace?: string): unknown {
+    96	  if (typeof value === "string" && workspace) {
+    97	    // 工作区前缀去除（绝对路径 → 相对路径）
+    98	    return value.replace(workspace + "/", "./").replace(workspace + "\\", ".\\");
+    99	  }
+   100	  if (value && typeof value === "object" && !Array.isArray(value)) {
+   101	    return normalizeArgs(value as Record<string, unknown>, workspace);
+   102	  }
+   103	  if (Array.isArray(value)) {
+   104	    return value.map((v) => normalizeValue(v, workspace));
+   105	  }
+   106	  return value;
+   107	}
+   108	
+   109	// ── 循环身份 / 实质进展（A：streak 伪改变清零的根治）──────────────────
+   110	
+   111	/**
+   112	 * 实质进展标记（仅 todo_write 有意义；其它工具为 null）。
+   113	 * completed 只认真正打到 completed 的条目数，不认字段删改 / 键重排 / 同名重写。
+   114	 */
+   115	export interface ProgressMark {
+   116	  completed: number;
+   117	  entries: { content: string; status: string }[];
+   118	}
+   119	
+   120	const TODO_TOOL = "todo_write";
+   121	/** 软目标动词：这些词开头的 todo 没有可验证完成判据，弱模型容易卡在上面反复重写。 */
+   122	const SOFT_GOAL_RE = /学习|了解|研究|熟悉|掌握|探索|调研|摸索|弄懂/;
+   123	
+   124	function normText(value: unknown): string {
+   125	  return String(value ?? "").replace(/\s+/g, " ").trim();
+   126	}
+   127	
+   128	/** 短哈希：只做循环身份比对，不进日志正文，8 位足够区分。 */
+   129	function shortHash(input: string): string {
+   130	  return createHash("sha256").update(input).digest("hex").slice(0, 8);
+   131	}
+   132	
+   133	/**
+   134	 * 产出一件事的「身份键」与「进展标记」，取代过去单一 signature。
+   135	 *
+   136	 * - loopKey 只看 todo 的 content 集合（排序后拼接的哈希），完全忽略 status / priority /
+   137	 *   字段有无 / 键序 —— 模型删个 status 字段、重排条目都改不了它，伪改变不再跳出循环。
+   138	 * - progressMark 只认 completed 数上升、某 content 变 completed、出现全新 content。
+   139	 * - 非 todo_write 工具：loopKey 回落到原 signature，progressMark = null（行为不变）。
+   140	 * - 参数不是标准 todos 数组（兼容单测与畸形调用）：回落到 signature。
+   141	 */
+   142	export function loopIdentityOf(
+   143	  toolName: string,
+   144	  args: Record<string, unknown>,
+   145	  workspace?: string,
+   146	): { loopKey: string; progressMark: ProgressMark | null } {
+   147	  const signature = normalizeCallSignature(toolName, args, workspace);
+   148	  if (toolName !== TODO_TOOL) return { loopKey: signature, progressMark: null };
+   149	  const raw = args?.todos;
+   150	  if (!Array.isArray(raw)) return { loopKey: signature, progressMark: null };
+   151	  const entries = raw
+   152	    .map((t) => ({
+   153	      content: normText((t as Record<string, unknown>)?.content),
+   154	      status: typeof (t as Record<string, unknown>)?.status === "string"
+   155	        ? String((t as Record<string, unknown>).status)
+   156	        : "none",
+   157	    }))
+   158	    .filter((t) => t.content.length > 0);
+   159	  if (entries.length === 0) return { loopKey: signature, progressMark: null };
+   160	  const contents = entries.map((t) => t.content).sort();
+   161	  const loopKey = `${TODO_TOOL}:contents:${shortHash(contents.join("\u0000"))}`;
+   162	  const progressMark: ProgressMark = {
+   163	    completed: entries.filter((t) => t.status === "completed").length,
+   164	    entries,
+   165	  };
+   166	  return { loopKey, progressMark };
+   167	}
+   168	
+   169	/**
+   170	 * 窗口内是否出现实质进展：completed 数上升 / 某 content 变 completed / 全新 content。
+   171	 * 只有它返回 true 才允许清零纠正级别；删字段 / 重排不会命中。
+   172	 */
+   173	export function hasForwardProgress(marks: (ProgressMark | null)[]): boolean {
+   174	  const known = marks.filter((m): m is ProgressMark => m !== null);
+   175	  if (known.length < 2) return false;
+   176	  const first = known[0]!;
+   177	  const last = known[known.length - 1]!;
+   178	  if (last.completed > first.completed) return true;
+   179	  const firstStatus = new Map(first.entries.map((e) => [e.content, e.status]));
+   180	  const lastStatus = new Map(last.entries.map((e) => [e.content, e.status]));
+   181	  for (const [content, status] of lastStatus) {
+   182	    if (firstStatus.has(content)) {
+   183	      if (status === "completed" && firstStatus.get(content) !== "completed") return true;
+   184	    } else {
+   185	      // 全新 content（注意：删掉一条 content 不算进展，忽略）
+   186	      return true;
+   187	    }
+   188	  }
+   189	  return false;
+   190	}
+   191	
+   192	/** 从尾部数连续同 loopKey 且成功的次数（伪改变不改变 loopKey，故不会打断）。 */
+   193	function countTrailingSameLoop(calls: CallRecord[], loopKey: string, floor = 0): number {
+   194	  let n = 0;
+   195	  for (let i = calls.length - 1; i >= floor; i -= 1) {
+   196	    const call = calls[i]!;
+   197	    if (call.loopKey !== loopKey || call.isError) break;
+   198	    n++;
+   199	  }
+   200	  return n;
+   201	}
+   202	
+   203	/**
+   204	 * 是否「持续 N 次全新 loopKey」——唯一允许在循环未终结时就清零的另一条路径（真换策略）。
+   205	 * 要求尾部 N 条彼此不同且都不等于窗口首条 loopKey，避免偶尔夹一次别的工具就误清。
+   206	 */
+   207	function isSustainedStrategyChange(win: CallRecord[], n: number): boolean {
+   208	  if (win.length < n) return false;
+   209	  const base = win[0]!.loopKey;
+   210	  const tail = win.slice(-n);
+   211	  if (tail.some((c) => c.loopKey === base)) return false;
+   212	  return new Set(tail.map((c) => c.loopKey)).size === n;
+   213	}
+   214	
+   215	/** 窗口内是否卡在软目标（content 含「学习/了解/研究」且长期 in_progress）。 */
+   216	function softGoalInWindow(win: CallRecord[]): string | null {
+   217	  for (const c of win) {
+   218	    if (!c.progressMark) continue;
+   219	    for (const e of c.progressMark.entries) {
+   220	      if (e.status === "in_progress" && SOFT_GOAL_RE.test(e.content)) return e.content;
+   221	    }
+   222	  }
+   223	  return null;
+   224	}
+   225	
+   226	function loopKeyLabel(loopKey: string): string {
+   227	  return loopKey.length > 40 ? `${loopKey.slice(0, 40)}…` : loopKey;
+   228	}
+   229	
+   230	// ── 会话级追踪 ───────────────────────────────────────────────────────
+   231	
+   232	/** 一次工具调用的记录。 */
+   233	interface CallRecord {
+   234	  signature: string;
+   235	  /** 循环身份键：删字段 / 重排不改变它。 */
+   236	  loopKey: string;
+   237	  /** 实质进展标记（非 todo_write 为 null）。 */
+   238	  progressMark: ProgressMark | null;
+   239	  toolName: string;
+   240	  isError: boolean;
+   241	  at: number;
+   242	}
+   243	
+   244	/** 会话级 doom-loop 追踪状态。 */
+   245	export class DoomLoopTracker {
+   246	  private calls: CallRecord[] = [];
+   247	  private stepCount = 0;
+   248	  private tokenCount = 0;
+   249	  private startTime: number;
+   250	  private interrupted = false;
+   251	  private interruptReason: string | null = null;
+   252	  /** 已上报过的纠正级别（warn/block/abort 各一次，避免每轮刷同一条消息）。 */
+   253	  private stageReported = new Set<LoopStage>();
+   254	  /** C1：当前循环的持久账本（loopKey + 最高级别），供受保护段常驻、跨压缩存活。 */
+   255	  private ledger: { loopKey: string; stage: LoopStage; streak: number } | null = null;
+   256	  /** 真进展清零后的计数基线：streak 只从此处之后累计。 */
+   257	  private streakFloor = 0;
+   258	
+   259	  /** 连续重复阈值：同一签名连续重复 N 次且最后一次 error → doom-loop。 */
+   260	  private readonly repeatThreshold: number;
+   261	  /** 「成功但无进展」重复阈值：同一签名连续 N 次且全部成功 → 直接终止。 */
+   262	  private readonly noProgressThreshold: number;
+   263	  /** 最大步数预算。 */
+   264	  private readonly maxSteps: number;
+   265	  /** token 预算（0 = 不限）。 */
+   266	  private readonly maxTokens: number;
+   267	  /** 时间预算（ms，0 = 不限）。 */
+   268	  private readonly maxTimeMs: number;
+   269	  private readonly convId: number | undefined;
+   270	
+   271	  constructor(opts?: {
+   272	    maxSteps?: number;
+   273	    maxTokens?: number;
+   274	    maxTimeMs?: number;
+   275	    repeatThreshold?: number;
+   276	    noProgressThreshold?: number;
+   277	    conversationId?: number;
+   278	  }) {
+   279	    this.startTime = Date.now();
+   280	    // 全部从 pending 常量读取（冻结状态，待 P1 数据回填）
+   281	    this.repeatThreshold = opts?.repeatThreshold ?? PENDING_DOOM_LOOP_REPEAT_THRESHOLD;
+   282	    this.noProgressThreshold = opts?.noProgressThreshold ?? PENDING_DOOM_LOOP_NO_PROGRESS_THRESHOLD;
+   283	    this.maxSteps = opts?.maxSteps ?? PENDING_DOOM_LOOP_MAX_STEPS;
+   284	    this.maxTokens = opts?.maxTokens ?? PENDING_DOOM_LOOP_MAX_TOKENS;
+   285	    this.maxTimeMs = opts?.maxTimeMs ?? PENDING_DOOM_LOOP_MAX_TIME_MS;
+   286	    this.convId = opts?.conversationId;
+   287	  }
+   288	
+   289	  /** 记录一次工具调用前后的状态。在 afterToolCall 中调用。 */
+   290	  recordCall(
+   291	    toolName: string,
+   292	    args: Record<string, unknown>,
+   293	    isError: boolean,
+   294	    workspace?: string,
+   295	  ): void {
+   296	    // 豁免工具不进循环窗口（但 stepCount 仍计，预算硬顶不受影响）。
+   297	    if (EXEMPT_LOOP_TOOLS.has(toolName)) {
+   298	      this.stepCount++;
+   299	      return;
+   300	    }
+   301	    const signature = normalizeCallSignature(toolName, args, workspace);
+   302	    const { loopKey, progressMark } = loopIdentityOf(toolName, args, workspace);
+   303	    this.calls.push({ signature, loopKey, progressMark, toolName, isError, at: Date.now() });
+   304	    this.stepCount++;
+   305	    if (this.calls.length > PENDING_DOOM_LOOP_WINDOW_SIZE) this.calls.shift();
+   306	  }
+   307	
+   308	  /** 记录 token 消耗。 */
+   309	  recordTokens(tokens: number): void {
+   310	    this.tokenCount += tokens;
+   311	  }
+   312	
+   313	  /**
+   314	   * 检查是否命中 doom-loop。
+   315	   *
+   316	   * 返回 null = 没问题；返回 DoomLoopSignal = 命中了，调用方应注入换策略指令。
+   317	   */
+   318	  check(): DoomLoopSignal | null {
+   319	    // 预算硬顶（主兜底，不依赖模式识别）
+   320	    const budgetHit = this.checkBudget();
+   321	    if (budgetHit) return budgetHit;
+   322	
+   323	    // 模式识别（提前打断）
+   324	    const patternHit = this.checkPattern();
+   325	    if (patternHit) return patternHit;
+   326	
+   327	    return null;
+   328	  }
+   329	
+   330	  /** 预算硬顶检查。 */
+   331	  private checkBudget(): DoomLoopSignal | null {
+   332	    if (this.maxSteps > 0 && this.stepCount >= this.maxSteps) {
+   333	      return {
+   334	        type: "budget_exhausted",
+   335	        reason: `步数预算耗尽（${this.stepCount}/${this.maxSteps}）`,
+   336	        action: "stop",
+   337	      };
+   338	    }
+   339	    if (this.maxTokens > 0 && this.tokenCount >= this.maxTokens) {
+   340	      return {
+   341	        type: "budget_exhausted",
+   342	        reason: `token 预算耗尽（${this.tokenCount}/${this.maxTokens}）`,
+   343	        action: "stop",
+   344	      };
+   345	    }
+   346	    if (this.maxTimeMs > 0 && Date.now() - this.startTime >= this.maxTimeMs) {
+   347	      return {
+   348	        type: "budget_exhausted",
+   349	        reason: `时间预算耗尽（${Math.round((Date.now() - this.startTime) / 1000)}s/${this.maxTimeMs / 1000}s）`,
+   350	        action: "stop",
+   351	      };
+   352	    }
+   353	    return null;
+   354	  }
+   355	
+   356	  /**
+   357	   * 模式识别检查。两条独立路径：
+   358	   * 1) 失败重试：同一签名连续 ≥N 次且最后一次 error（原有逻辑，不动）。
+   359	   * 2) 成功无进展分级：按 loopKey 判同循环、progressMark 判真进展（A 的核心改造）。
+   360	   *    关键：这条路径不能挂在 signature 快筛之后 —— 否则模型删个字段改了签名就能绕过。
+   361	   */
+   362	  private checkPattern(): DoomLoopSignal | null {
+   363	    if (this.calls.length < this.repeatThreshold) return null;
+   364	
+   365	    // ── 路径 1：失败重试（签名精确相等 + 最后一次 error）──────────────
+   366	    const recent = this.calls.slice(-this.repeatThreshold);
+   367	    const firstSig = recent[0]!.signature;
+   368	    const allSameSig = recent.every((c) => c.signature === firstSig);
+   369	    const lastIsError = recent[recent.length - 1]!.isError;
+   370	    if (allSameSig && lastIsError) {
+   371	      return {
+   372	        type: "repeated_failure",
+   373	        reason: `同一操作连续重复 ${this.repeatThreshold} 次且持续失败`,
+   374	        action: "interrupt",
+   375	        signature: firstSig,
+   376	      };
+   377	    }
+   378	
+   379	    // ── 路径 2：成功无进展分级（loopKey + progressMark）───────────────
+   380	    // 弱模型反复写同一份 todo、跑同一条命令，工具每次都成功但上下文不推进。
+   381	    // oh-my-pi 式分级：Warn(5) 提醒 → Block(7) 拦截 → Abort(9) 收尾，每级只上报一次。
+   382	    if (this.noProgressThreshold > 0 && this.calls.length >= this.noProgressThreshold) {
+   383	      const win = this.calls.slice(-this.noProgressThreshold);
+   384	      const winLoop = win[0]!.loopKey;
+   385	      const winSig = win[0]!.signature;
+   386	      const allSameLoop = win.every((c) => c.loopKey === winLoop);
+   387	      const allSuccess = win.every((c) => !c.isError);
+   388	      if (allSameLoop && allSuccess) {
+   389	        // 真进展（completed 上升 / 新 completed / 新 content）才清零纠正，重新开始。
+   390	        // 删字段 / 重排 / 同名重写不改变 loopKey，也够不上 progressMark，故不会清。
+   391	        // 只比较清零基线之后的调用：否则窗口里残留的旧 in_progress 会让 completed 已上升的
+   392	        // 新状态每轮都被误判为「又有进展」，纠正级别再也累积不起来。
+   393	        const sinceFloor = this.calls.slice(this.streakFloor);
+   394	        if (hasForwardProgress(sinceFloor.map((c) => c.progressMark))) {
+   395	          this.stageReported.clear();
+   396	          this.ledger = null;
+   397	          // 清零后 streak 从 0 重新累积，避免旧连续次数直接把纠正顶到 abort。
+   398	          this.streakFloor = this.calls.length;
+   399	          return null;
+   400	        }
+   401	        // 按 loopKey 连续次数累计（伪改变不再打断连续性），升到哪一级就上报哪一级。
+   402	        // 只数清零基线之后的调用，保证每次真进展都重新从 Warn 开始。
+   403	        const streak = countTrailingSameLoop(this.calls, winLoop, this.streakFloor);
+   404	        const stage = this.stageForStreak(streak);
+   405	        if (stage) {
+   406	          // 账本常驻：记录当前循环的 loopKey / 最高级别 / 连续次数，供受保护段跨压缩读取。
+   407	          if (!this.ledger || this.ledger.loopKey !== winLoop || streak > this.ledger.streak) {
+   408	            this.ledger = { loopKey: winLoop, stage, streak };
+   409	          }
+   410	          if (!this.stageReported.has(stage)) {
+   411	            this.stageReported.add(stage);
+   412	            const action = stage === "abort" ? "stop" : stage === "block" ? "interrupt" : "warn";
+   413	            return {
+   414	              type: "repeated_no_progress",
+   415	              reason: `同一操作连续成功 ${streak} 次但无进展（疑似弱模型死循环）`,
+   416	              action,
+   417	              stage,
+   418	              signature: winSig,
+   419	              streak,
+   420	              loopKey: winLoop,
+   421	              softGoal: softGoalInWindow(win),
+   422	            };
+   423	          }
+   424	        }
+   425	      } else if (isSustainedStrategyChange(win, 3)) {
+   426	        // 只有「持续 3 次全新 loopKey」才算真换策略；偶尔夹一次不同的工具不清级别。
+   427	        this.stageReported.clear();
+   428	        this.ledger = null;
+   429	        this.streakFloor = this.calls.length;
+   430	      }
+   431	      // 其余情况（伪改变导致的签名差异、混合工具交替）保持 stageReported 与账本不动。
+   432	    }
+   433	    return null;
+   434	  }
+   435	
+   436	  /** 连续成功次数对应的纠正级别；未到 Warn 阈值返回 null。 */
+   437	  private stageForStreak(streak: number): LoopStage | null {
+   438	    if (streak >= PENDING_DOOM_LOOP_ABORT_THRESHOLD) return "abort";
+   439	    if (streak >= PENDING_DOOM_LOOP_BLOCK_THRESHOLD) return "block";
+   440	    if (streak >= PENDING_DOOM_LOOP_WARN_THRESHOLD) return "warn";
+   441	    return null;
+   442	  }
+   443	
+   444	  /**
+   445	   * 标记已打断（防止重复打断）。
+   446	   * @param signature 触发熔断的操作签名（repeated_* 有）——记进事件 detail，
+   447	   *   下次排查"它又在重复什么"直接从日志读，不必再翻 agent_events 表。
+   448	   */
+   449	  markInterrupted(reason: string, signature?: string): void {
+   450	    this.interrupted = true;
+   451	    this.interruptReason = reason;
+   452	    logEvent({
+   453	      level: "warn",
+   454	      source: "agent",
+   455	      event: "agent.doom_loop.interrupt",
+   456	      message: reason,
+   457	      detail: { conversationId: this.convId, ...(signature ? { signature } : {}) },
+   458	    });
+   459	  }
+   460	
+   461	  /** 是否已打断。 */
+   462	  isInterrupted(): boolean {
+   463	    return this.interrupted;
+   464	  }
+   465	
+   466	  /** 打断原因。 */
+   467	  interruptReasonText(): string | null {
+   468	    return this.interruptReason;
+   469	  }
+   470	
+   471	  /** 用户发新消息时重置计数（手动继续）。 */
+   472	  reset(): void {
+   473	    this.calls = [];
+   474	    this.stepCount = 0;
+   475	    this.tokenCount = 0;
+   476	    this.startTime = Date.now();
+   477	    this.interrupted = false;
+   478	    this.interruptReason = null;
+   479	    this.stageReported.clear();
+   480	    this.ledger = null;
+   481	    this.streakFloor = 0;
+   482	  }
+   483	
+   484	  /**
+   485	   * C1：当前循环的持久账本文本（已重复做什么 + 次数 + 已试过且无效），供受保护段常驻。
+   486	   * 没有活跃循环时返回 null；模型真进展 / 换策略 / 用户 reset 后自然消失。
+   487	   */
+   488	  loopLedgerText(): string | null {
+   489	    if (!this.ledger) return null;
+   490	    const { loopKey, stage, streak } = this.ledger;
+   491	    return [
+   492	      `- 【循环告警·常驻】同一份待办清单（标识 ${loopKeyLabel(loopKey)}）已连续重写 ${streak} 次、无任何实质进展，已达 ${stage} 级纠正。`,
+   493	      `- 已试过且无效：原样重写 todo、改写字段、调整顺序、反复读同一文件 —— 不要再试这些。`,
+   494	      `- 请换一件全新的具体事做；若卡在没有完成判据的目标上，用 ask_user 问用户「做到什么程度算完成」。`,
+   495	    ].join("\n");
+   496	  }
+   497	
+   498	  /** 当前状态快照（shadow 模式记录用）。 */
+   499	  snapshot(): {
+   500	    stepCount: number;
+   501	    tokenCount: number;
+   502	    elapsedMs: number;
+   503	    interrupted: boolean;
+   504	  } {
+   505	    return {
+   506	      stepCount: this.stepCount,
+   507	      tokenCount: this.tokenCount,
+   508	      elapsedMs: Date.now() - this.startTime,
+   509	      interrupted: this.interrupted,
+   510	    };
+   511	  }
+   512	}
+   513	
+   514	/** 成功无进展循环的纠正级别（oh-my-pi 式 Warn/Block/Abort）。 */
+   515	export type LoopStage = "warn" | "block" | "abort";
+   516	
+   517	/** Doom-loop 信号。 */
+   518	export interface DoomLoopSignal {
+   519	  type: "repeated_failure" | "repeated_no_progress" | "budget_exhausted";
+   520	  reason: string;
+   521	  /** warn=只提醒不拦，interrupt=拦下这次调用回传纠正消息，stop=终止回合。 */
+   522	  action: "warn" | "interrupt" | "stop";
+   523	  /** 命中重复的签名（repeated_* 有）。 */
+   524	  signature?: string;
+   525	  /** 成功无进展循环当前级别（仅 repeated_no_progress）。 */
+   526	  stage?: LoopStage;
+   527	  /** 连续同签名成功的真实次数（仅 repeated_no_progress）。 */
+   528	  streak?: number;
+   529	  /** 循环身份键（仅 repeated_no_progress），供日志与账本关联。 */
+   530	  loopKey?: string;
+   531	  /** 卡住的软目标内容（仅 repeated_no_progress，检测到才有），供纠正文案点名。 */
+   532	  softGoal?: string | null;
+   533	}
+   534	
+   535	/**
+   536	 * 生成打断时要注入给模型的强制换策略指令。
+   537	 */
+   538	export function doomLoopBreakPrompt(signal: DoomLoopSignal): string {
+   539	  if (signal.type === "repeated_no_progress") {
+   540	    // warn / block 是"推一把继续"，用专门的纠正消息；abort 才强制收尾。
+   541	    if (signal.stage === "warn" || signal.stage === "block") {
+   542	      return loopCorrectionPrompt(signal);
+   543	    }
+   544	    return [
+   545	      `⚠️ 任务已被强制停止：${signal.reason}`,
+   546	      "",
+   547	      "同一操作反复成功执行却没有任何进展，说明当前模型无法推进这个任务。",
+   548	      "请向用户如实报告：",
+   549	      "1. 你反复做了什么、卡在哪里",
+   550	      "2. 建议换用工具调用能力更强的模型（当前模型可能不适合多步 Agent 任务）",
+   551	      "3. 或把任务拆成更小、更具体的步骤重试",
+   552	      "",
+   553	      "不要继续原样重试。",
+   554	    ].join("\n");
+   555	  }
+   556	  if (signal.type === "budget_exhausted") {
+   557	    return [
+   558	      `⚠️ 任务已被强制停止：${signal.reason}`,
+   559	      "",
+   560	      "你已经用完了本任务的预算。请停止当前操作，向用户报告：",
+   561	      "1. 你做到哪一步了",
+   562	      "2. 为什么停下来（预算耗尽）",
+   563	      "3. 建议用户怎么继续（发新消息重置计数，或调整预算设置）",
+   564	    ].join("\n");
+   565	  }
+   566	  return [
+   567	    `⚠️ 你已经连续重复同一操作且持续失败：${signal.reason}`,
+   568	    "",
+   569	    "请立即换一种方法：",
+   570	    "- 如果是命令失败，换一个命令或换一个工具",
+   571	    "- 如果是文件路径错，先用 glob/grep 确认正确路径",
+   572	    "- 如果思路走不通，向用户求助（用 ask_user）",
+   573	    "",
+   574	    "不要原样重试同样的操作。",
+   575	  ].join("\n");
+   576	}
+   577	
+   578	/**
+   579	 * 循环纠正消息（Warn/Block 级别）：拦下这次重复调用，把 tool result 换成这段话，
+   580	 * 逼模型换视角。对齐 pi-loop-police / oh-my-pi 的 recovery message。
+   581	 *
+   582	 * 三个要点：
+   583	 * 1. 点明它刚刚在重复什么（签名 —— 模型常常没意识到自己在原地打转）；
+   584	 * 2. 明确禁止原样再调，并给可执行的替代动作（换工具 / 缩小范围 / 直接收尾）；
+   585	 * 3. Block 比 Warn 语气更硬，且这次调用**已被拦下没执行**（terminate:false 让它继续）。
+   586	 */
+   587	export function loopCorrectionPrompt(signal: DoomLoopSignal): string {
+   588	  const sig = signal.signature ? `（重复的操作：${signal.signature.slice(0, 200)}）` : "";
+   589	  const head =
+   590	    signal.stage === "block"
+   591	      ? `⛔ 这次调用已被拦下，没有执行${sig}。你已经连续 ${signal.streak ?? "?"} 次做同一件事却没有任何进展。`
+   592	      : `⚠️ 提醒${sig}：你最近连续 ${signal.streak ?? "?"} 次在做同一件事，状态没有变化。`;
+   593	
+   594	  // B2：删掉「如果已做完就直接调用 todo_write 标记完成」这条反向诱导 —— 它会把弱模型
+   595	  // 再次推回去写 todo，正好落回循环。改成短、具体、命令式的单一动作，不给选择过载。
+   596	  // 检测到卡在软目标（无完成判据）时，首选项改为「问用户」而不是任何形式的再写清单。
+   597	  const softGoal = signal.softGoal
+   598	    ? `你卡在「${signal.softGoal.slice(0, 80)}」这类没有明确完成标准的目标上。先用 ask_user 问用户「做到什么程度算完成」，拿到判据再继续。`
+   599	    : null;
+   600	
+   601	  const primary = signal.stage === "block"
+   602	    ? "现在就用 ask_user 说明你卡在哪一项，或直接如实汇报卡点并收尾。不要再调用刚才被拦下的工具。"
+   603	    : "现在就用 ask_user 说明你卡在哪里，或换一件全新的具体事做。不要原样再调一次。";
+   604	
+   605	  const lines = [head, ""];
+   606	  if (softGoal) lines.push(softGoal, "");
+   607	  lines.push(primary);
+   608	  if (signal.stage === "block") lines.push("这次调用已被拦下且没有执行；换策略后再继续任务。");
+   609	  return lines.join("\n");
+   610	}

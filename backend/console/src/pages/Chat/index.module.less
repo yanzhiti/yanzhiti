@@ -1,0 +1,194 @@
+/* Disabled input overlay */
+.chatDisabledOverlay {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.chatDisabledOverlay :global([class*="chat-anywhere-input"]),
+.chatDisabledOverlay :global([class*="chat-input"]),
+.chatDisabledOverlay :global(textarea),
+.chatDisabledOverlay :global(input[type="text"]) {
+  pointer-events: none !important;
+  opacity: 0.5 !important;
+  background-color: var(--color-bg-layout) !important;
+  cursor: not-allowed !important;
+}
+
+.chatDisabledOverlay :global(button[class*="send"]),
+.chatDisabledOverlay :global(button[class*="submit"]) {
+  pointer-events: none !important;
+  opacity: 0.3 !important;
+  cursor: not-allowed !important;
+}
+
+/* Chat messages scrollable area */
+.chatMessagesArea {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  :global {
+    [class*="chat-anywhere-default-header-right"] {
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+  }
+
+  /* Custom scrollbar */
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  /* Dark mode scrollbar */
+  :global(.dark-mode) & {
+    &::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+    }
+  }
+
+  /* Firefox scrollbar */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+
+  :global(.dark-mode) & {
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+}
+
+.suggestionLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  width: min(520px, calc(100vw - 48px));
+  max-width: 100%;
+  line-height: 1.4;
+}
+
+.suggestionLabelCompact {
+  width: auto;
+}
+
+.suggestionCommand {
+  flex: 0 0 88px;
+  min-width: 0;
+  color: #0064fd;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestionLabelCompact .suggestionCommand {
+  flex-basis: auto;
+  max-width: min(320px, calc(100vw - 96px));
+}
+
+.suggestionDescription {
+  flex: 1;
+  min-width: 0;
+  color: rgba(0, 0, 0, 0.45);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+:global {
+  .yanzhiti-suggestion .yanzhiti-cascader-menu,
+  .yanzhiti-suggestion .ant-cascader-menu,
+  .ant-cascader-dropdown.yanzhiti-suggestion .yanzhiti-cascader-menu,
+  .ant-cascader-dropdown.yanzhiti-suggestion .ant-cascader-menu {
+    height: auto !important;
+    max-height: 210px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+:global(.dark-mode) {
+  .suggestionCommand {
+    color: #0064fd;
+  }
+
+  .suggestionDescription {
+    color: rgba(255, 255, 255, 0.65);
+  }
+}
+
+/* Prompt star icon - use theme color */
+:global {
+  .chat-anywhere-prompt-icon,
+  [class*="prompt-icon"],
+  [class*="PromptIcon"] {
+    color: #0064fd !important;
+  }
+}
+
+/* Message actions: hide by default on hover-capable devices, always visible on touch */
+@media (hover: hover) {
+  .chatMessagesArea :global {
+    [class*="bubble-footer"] {
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    [class*="bubble-end"]:hover [class*="bubble-footer"],
+    [class*="bubble-start"]:hover [class*="bubble-footer"],
+    [class*="bubble-footer"]:hover,
+    [class*="bubble-footer"]:focus-within {
+      opacity: 1;
+    }
+  }
+}
+
+/* Fix #4216: Preserve newlines in user message bubbles.
+ * The Raw text renderer (used when raw=true) renders \n as plain React
+ * children which HTML collapses into whitespace. pre-wrap keeps them. */
+.chatMessagesArea :global {
+  [class*="bubble-end"] [class*="markdown"],
+  [class*="bubble-user"] [class*="markdown"] {
+    white-space: pre-wrap;
+  }
+}
+
+/* Hide the built-in sessions header (collapse button) — redundant with the
+   history button in ChatActionGroup (rightHeader). */
+.chatMessagesArea :global {
+  [class*="chat-anywhere-sessions-header"] {
+    display: none !important;
+  }
+}
+
+/* Dark mode scrollbar for disabled overlay */
+:global(.dark-mode) {
+  .chatDisabledOverlay :global([class*="chat-anywhere-input"]),
+  .chatDisabledOverlay :global([class*="chat-input"]),
+  .chatDisabledOverlay :global(textarea),
+  .chatDisabledOverlay :global(input[type="text"]) {
+    background-color: #2a2a2a !important;
+  }
+}

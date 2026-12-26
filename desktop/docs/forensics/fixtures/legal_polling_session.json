@@ -1,0 +1,120 @@
+{
+  "meta": {
+    "source": "合法轮询负向 fixture（合成反例，保序；用于验证阶段2a判据①：同参数但结果变化不得判成打转）",
+    "note": "真实 doom-loop 是 805 段全部 todo_write 且结果不变；本 fixture 是对照反例——同一个 bash 轮询构建状态，参数/loopKey 完全相同，但工具返回结果逐次变化(queued→running→done)。判据①必须把结果变化判为真进展、streak 不累加，全程零 doom 事件。真实序列 fixture 仍只用 conv9_real_sequence.json；本文件仅为负向对照，与 healthy_session.json 同口径。",
+    "expected_doom_events": 0,
+    "result_fingerprints": [
+      "fp-queued",
+      "fp-running-10",
+      "fp-running-35",
+      "fp-running-70",
+      "fp-running-90",
+      "fp-running-95",
+      "fp-done",
+      "fp-done-ack1",
+      "fp-done-ack2",
+      "fp-done-ack3",
+      "fp-done-ack4",
+      "fp-done-ack5"
+    ],
+    "evidence_class": "③ 纯构造数据，非 app.log 重建；真实轮询会话误杀率尚未验证"
+  },
+  "records": [
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-queued"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-running-10"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-running-35"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-running-70"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-running-90"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-running-95"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done-ack1"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done-ack2"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done-ack3"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done-ack4"
+    },
+    {
+      "loopKey": "bash:poll-build-status",
+      "tool": "bash",
+      "progressMark": null,
+      "is_error": 0,
+      "exempt": false,
+      "resultFingerprint": "fp-done-ack5"
+    }
+  ]
+}

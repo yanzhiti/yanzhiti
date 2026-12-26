@@ -1,0 +1,403 @@
+.steps {
+  margin-bottom: 24px;
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 320px;
+}
+
+.lead {
+  margin: 0;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--as-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.choiceCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--as-color-border, #d9d9d9);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s;
+
+  &:hover:not(:disabled) {
+    border-color: var(--as-color-primary, var(--color-primary));
+    background: var(--as-color-primary-bg, rgba(22, 119, 255, 0.06));
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &Active {
+    border-color: var(--as-color-primary, var(--color-primary));
+    background: var(--as-color-primary-bg, rgba(22, 119, 255, 0.06));
+  }
+}
+
+.choiceInnerField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.choiceInnerHint {
+  font-size: 11px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+  line-height: 1.4;
+}
+
+.enterHint {
+  align-self: center;
+  font-size: 12px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.choiceIcon {
+  font-size: 22px;
+  color: var(--as-color-primary, var(--color-primary));
+}
+
+.choiceTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.choiceDesc {
+  font-size: 12px;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.55));
+  line-height: 1.5;
+}
+
+.privacyHint {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 12px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+/* ── Recording ─────────────────────────────────────────────── */
+
+.recordingBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--as-color-fill-quaternary, rgba(0, 0, 0, 0.04));
+}
+
+.recordingDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  animation: recorderPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes recorderPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.recordingTime {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.recordingCount {
+  font-size: 13px;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.recordingTask {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lastAction {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--as-color-primary-bg, rgba(22, 119, 255, 0.06));
+  border: 1px solid var(--as-color-primary-border, rgba(22, 119, 255, 0.2));
+}
+
+.lastActionLabel {
+  font-size: 12px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.lastActionText {
+  font-size: 13px;
+  color: var(--as-color-text, rgba(0, 0, 0, 0.88));
+  line-height: 1.5;
+}
+
+.reopenHint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--as-color-warning-bg, rgba(250, 173, 20, 0.1));
+  border: 1px solid var(--as-color-warning-border, rgba(250, 173, 20, 0.3));
+  font-size: 13px;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.confirmText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--as-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.confirmIcon {
+  color: var(--as-color-warning, #faad14);
+  font-size: 16px;
+}
+
+.noteBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.noteActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.stopButton {
+  margin-top: 8px;
+}
+
+/* ── Review ────────────────────────────────────────────────── */
+
+.analyzing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 320px;
+}
+
+.analyzingText {
+  margin: 0;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.reviewHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reviewHint {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.emptySteps {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.emptyStepsText {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.stepCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--as-color-border, #f0f0f0);
+  border-radius: 8px;
+  transition: border-color 0.2s;
+
+  &:hover {
+    border-color: var(--as-color-primary, var(--color-primary));
+  }
+}
+
+.stepCardDisabled {
+  opacity: 0.45;
+}
+
+.stepIndex {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--as-color-fill-secondary, rgba(0, 0, 0, 0.06));
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.stepMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stepTitle {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 14px;
+  cursor: text;
+  color: inherit;
+
+  &:hover .stepEditHint {
+    opacity: 1;
+  }
+}
+
+.stepEditHint {
+  margin-left: 6px;
+  opacity: 0;
+  font-size: 12px;
+  transition: opacity 0.2s;
+}
+
+.stepMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stepKind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--as-color-fill-quaternary, rgba(0, 0, 0, 0.04));
+  font-size: 12px;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.65));
+  cursor: help;
+}
+
+.paramChip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--as-color-primary-bg, rgba(22, 119, 255, 0.1));
+  color: var(--as-color-primary, var(--color-primary));
+  font-size: 12px;
+  font-family: var(--as-font-mono, monospace);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.15s;
+
+  &:hover {
+    border-color: var(--as-color-primary, var(--color-primary));
+  }
+}
+
+.paramHint {
+  font-size: 12px;
+  color: var(--as-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.paramEditBox {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 220px;
+}
+
+.stepActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.iconButton {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--as-color-text-secondary, rgba(0, 0, 0, 0.55));
+  transition: all 0.2s;
+
+  &:hover:not(:disabled) {
+    background: var(--as-color-fill-secondary, rgba(0, 0, 0, 0.06));
+    color: var(--as-color-text, rgba(0, 0, 0, 0.88));
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
