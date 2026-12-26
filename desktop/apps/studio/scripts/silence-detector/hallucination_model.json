@@ -1,0 +1,31 @@
+{
+  "model_type": "logistic_regression",
+  "feature_names": [
+    "text_length",
+    "alpha_num_ratio",
+    "has_chinese_subtitle",
+    "has_english_subtitle",
+    "has_audio_tag",
+    "has_paren_note",
+    "has_apology",
+    "repeat_line_ratio",
+    "bracket_content_ratio",
+    "line_count",
+    "unique_line_ratio",
+    "non_speakable_ratio"
+  ],
+  "weights": [
+    -0.21447566151618958, -1.2701051235198975, 4.471340179443359, 6.9538702964782715,
+    2.2208595275878906, 3.1706953048706055, 5.629415988922119, 1.815739393234253,
+    5.7133378982543945, 4.116178512573242, -1.9490857124328613, 0.0
+  ],
+  "bias": -0.28779149055480957,
+  "metrics": {
+    "train_accuracy": 0.9921568627450981,
+    "test_accuracy": 0.9933333333333333,
+    "n_train": 2550,
+    "n_test": 450
+  },
+  "novel_hallucination_recall": 1.0,
+  "description": "whisper 幻觉检测: 1=幻觉(丢弃), 0=正常(采用)"
+}

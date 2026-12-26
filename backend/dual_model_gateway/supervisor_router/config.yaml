@@ -1,0 +1,88 @@
+# ============================================================
+# Supervisor 双模型路由网关 — 配置
+# 主管拍板：简单任务→模型A(轻量)，复杂任务→模型B(深度推理)
+# ============================================================
+
+server:
+  host: "0.0.0.0"
+  port: 8600            # 改为其它未占用端口亦可
+
+# ── 模型 A：轻量级（高频/简单任务）────────────────────────
+model_a:
+  name: "minicpm5-2b-instruct"          # MiniCPM5-2B, Q8_0 (~2.7GB)
+  base_url: "http://127.0.0.1:11434/v1" # Ollama；LM Studio 常为 http://127.0.0.1:1234/v1
+  api_key: "ollama"                      # Ollama 用 "ollama"，LM Studio 用 "not-needed"
+  timeout: 60.0                          # 秒；简单任务期望秒回
+  history_rounds: 6                      # 保留最近 6 轮对话历史
+
+# ── 模型 B：复杂推理（多步逻辑/代码/工具调用）─────────────
+model_b:
+  name: "qwen3.8-14b-instruct-turbo"
+  base_url: "http://127.0.0.1:1234/v1"
+  api_key: "not-needed"
+  timeout: 180.0                         # 复杂任务允许长耗时
+  history_rounds: 3                      # 仅保留最近 3 轮，防长上下文干扰 + 省 token
+  # 模型 B 失败（超时/报错）时是否退化为模型 A 兜底。
+  # true → 用 A 返回一个友好提示；false → 返回友好错误流，不崩溃。
+  fallback_to_a: true
+  # 是否把模型 B 的原始异常信息也返回（便于调试；对外建议 false）
+  expose_error: false
+
+# ── 网关通用 ──────────────────────────────────────────────
+gateway:
+  model_name: "supervisor-router"        # 自动调度时对外暴露的 model id
+  max_tokens: 2048
+  temperature: 0.7
+  # 每模型同时处理的并发上限，防止打爆本地推理引擎 / 拉高内存（OOM 防护）
+  concurrency: 2
+  # 是否严格隔离各会话历史（true=按 session_id 隔离，false=全局共享）
+  isolate_sessions: true
+
+# ── 路由判定（意图识别）─────────────────────────────────
+routing:
+  # 命中即判为「复杂任务」→ 模型 B
+  complex_keywords:
+    - 写代码
+    - 代码
+    - 编程
+    - 实现一个函数
+    - 算法
+    - 推导
+    - 证明
+    - 求解
+    - 计算
+    - 分析
+    - 规划
+    - 设计
+    - 调试
+    - 重构
+    - 总结
+    - 翻译下面这个长文
+    - 步骤
+    - 多步
+    - 调用工具
+    - 调用函数
+    - write a
+    - write code
+    - code
+    - function
+    - algorithm
+    - sort
+    - debug
+    - refactor
+    - implement
+    - analyze
+    - plan
+    - explain step by step
+    - tool call
+  # 命中即判为「简单任务」→ 模型 A（否则默认走 A）
+  simple_keywords:
+    - 你好
+    - hi
+    - hello
+    - 谢谢
+    - 再见
+    - 你是谁
+    - 早上好
+  # 复杂判定阈值：输入超过该字符数默认当作复杂任务（长文本总结）
+  complex_min_chars: 200

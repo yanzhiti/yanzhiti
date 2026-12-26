@@ -1,0 +1,44 @@
+# 独立合并基线（M3）
+node_modules/
+**/node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+venv_cpu/
+logs/
+*.log
+*.err
+.env
+.env.*
+!.env.example
+
+# 大二进制 / 缓存 / 备份
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.pt
+*.safetensors
+*.bin
+*.zip
+*.7z
+*.exe
+*.dll
+*.so
+*.dylib
+*.png
+*.jpg
+*.jpeg
+*.bak_p*
+*.bak-*
+
+# 临时探测/测试残留
+*.pid
+*.out
+.turbo/
+.tmp/
+**/scripts/tmp-*

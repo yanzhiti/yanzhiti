@@ -1,0 +1,22 @@
+{
+  "weights": [
+    3.736265708939756, 4.303306977291752, 4.308278260617535, 2.6834975614485215, 2.989858221635344,
+    1.7098132796857124, 1.8176203534949482, 2.6865524926645685, 1.4845519393048425,
+    1.4710455297271168
+  ],
+  "bias": -2.5769823859180385,
+  "features": [
+    "pairs_ge_50",
+    "streak_ge_5",
+    "failures_ge_5",
+    "declining_and_comp_lt_04",
+    "declining_and_pairs_ge_35",
+    "streak_ge_4_and_failures_ge_4",
+    "comp_lt_015",
+    "time_ge_36_and_pairs_ge_30",
+    "time_ge_36_and_streak_ge_4",
+    "time_ge_36_and_failures_ge_4"
+  ],
+  "accuracy": 0.9908225072910081,
+  "f1": 0.990737500771875
+}

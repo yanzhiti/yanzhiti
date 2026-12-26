@@ -1,0 +1,25 @@
+{
+  "model_type": "logistic_regression",
+  "feature_names": [
+    "length_ratio",
+    "digit_consistency",
+    "punctuation_preserve",
+    "has_source_leak",
+    "target_repeat_ratio",
+    "source_cjk_ratio",
+    "target_cjk_ratio",
+    "cjk_shift_ratio"
+  ],
+  "weights": [
+    -0.3692000210285187, -1.8366724252700806, 0.3370051681995392, -3.7268929481506348,
+    9.622160911560059, 4.746937274932861, 7.1771440505981445, -6.47125244140625
+  ],
+  "bias": 2.7590413093566895,
+  "metrics": {
+    "train_accuracy": 0.8740196078431373,
+    "test_accuracy": 0.85,
+    "n_train": 2040,
+    "n_test": 360
+  },
+  "description": "翻译质量评估: 0=合格, 1=质量差(重试/标记)"
+}

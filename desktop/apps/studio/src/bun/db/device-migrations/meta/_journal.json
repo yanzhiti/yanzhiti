@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1792000000020,
+      "tag": "0001_device_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1792000000021,
+      "tag": "0002_org_shared_memories",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792000000022,
+      "tag": "0003_cloud_provider_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1792000000023,
+      "tag": "0004_admin_quota_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796100000000,
+      "tag": "0005_org_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796100000001,
+      "tag": "0006_org_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796100000002,
+      "tag": "0007_agent_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796110000000,
+      "tag": "0008_org_signal_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796110000001,
+      "tag": "0009_org_task_events",
+      "breakpoints": true
+    }
+  ]
+}

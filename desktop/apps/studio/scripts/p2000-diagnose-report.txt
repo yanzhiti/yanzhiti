@@ -1,0 +1,241 @@
+
+==============================================================================
+== 0. 概览
+==============================================================================
+时间: 2026-10-21 16:18:32
+主机名: LML-MINI  用户: LML
+PowerShell: 5.1.26100.9711
+
+==============================================================================
+== 1. 系统信息
+==============================================================================
+OS: Microsoft Windows 11 家庭版 中文版 (build 26300)
+物理内存: 总 31.6 GiB / 当前可用 23 GiB
+虚拟内存(含页面文件): 总 53.1 GiB
+CPU: Intel(R) Core(TM) Ultra 5 228V  (8 核 8 线程)
+
+==============================================================================
+== 2. GPU 与驱动
+==============================================================================
+显卡: OrayIddDriver Device
+  驱动版本: 17.50.19.949   状态: Error   显存(报告值): 0 MiB
+显卡: Intel(R) Arc(TM) 130V GPU (16GB)
+  驱动版本: 32.0.101.9033   状态: OK   显存(报告值): 4095 MiB
+
+!! 未找到 nvidia-smi（PATH/System32/NVSMI 都没有）——驱动未装好或非标准安装
+
+最近 14 天的显示驱动重置事件（nvlddmkm TDR，Event 4101）:
+  无（好现象：驱动没有崩溃重置过）
+
+==============================================================================
+== 3. YANZHITI DESK 数据目录
+==============================================================================
+渠道 [stable]: C:\Users\LML\AppData\Local\com.xze.yanzhitidesk\stable（存在）
+渠道 [dev]: C:\Users\LML\AppData\Local\com.xze.yanzhitidesk\dev（存在）
+渠道 [canary]: 不存在
+
+==============================================================================
+== 3.stable app.log 关键事件（尾部）
+==============================================================================
+  {"seq":9,"ts":1791538752591,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","engine":"llama.cpp","port":18080,"model":"prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","trigger":"startServedModel"},"pid":40608}
+  {"seq":10,"ts":1791538752592,"level":"error","source":"server","event":"server.start.failed","message":"llama-server not found on PATH","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":40608}
+  {"seq":9,"ts":1791538780214,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","engine":"llama.cpp","port":18080,"model":"prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","trigger":"startServedModel"},"pid":52564}
+  {"seq":10,"ts":1791538780236,"level":"error","source":"server","event":"server.start.failed","message":"llama-server not found on PATH","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":52564}
+  {"seq":34,"ts":1791538870193,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18081,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":52564}
+  {"seq":9,"ts":1791542384381,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":10,"ts":1791542384420,"level":"error","source":"server","event":"server.start.failed","message":"llama-server not found on PATH","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":31788}
+  {"seq":49,"ts":1791597587055,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":55,"ts":1791597709788,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":56,"ts":1791597710527,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":57,"ts":1791597710885,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi1.0-mini.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":58,"ts":1791597762692,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":59,"ts":1791597766193,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":60,"ts":1791597767580,"level":"error","source":"server","event":"served_model.start.failed","message":"llama-server not found on PATH","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","trigger":"startServedModel"},"pid":31788}
+  {"seq":151,"ts":1791712589496,"level":"error","source":"server","event":"served_model.crashed","message":"Server failed to become ready within timeout","detail":{"id":"llama.cpp:prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","engine":"llama.cpp","port":18080,"model":"prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M"},"pid":42944}
+  {"seq":152,"ts":1791712589496,"level":"error","source":"server","event":"served_model.start.failed","message":"Server failed to become ready within timeout","detail":{"id":"llama.cpp:prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","engine":"llama.cpp","port":18080,"model":"prithivMLmods/chandra-ocr-2-GGUF:Q4_K_M","trigger":"startServedModel"},"pid":42944}
+  {"seq":153,"ts":1791712589497,"level":"error","source":"server","event":"server.start.failed","message":"Server failed to become ready within timeout","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":42944}
+  {"seq":21,"ts":1792510304054,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":16528,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.17.201.916 I cmn          init: llama threadpool init, n_threads = 8\n0.17.339.622 I srv    load_model: initializing, n_slots = 2, n_ctx_slot = 19200, kv_unified = 'false'\n0.17.348.334 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0. …[截断]
+  {"seq":21,"ts":1792554393708,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":9908,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.15.018.940 I cmn          init: llama threadpool init, n_threads = 8\n0.15.172.812 I srv    load_model: initializing, n_slots = 2, n_ctx_slot = 19200, kv_unified = 'false'\n0.15.198.604 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0.1 …[截断]
+  {"seq":6,"ts":1792564593386,"level":"error","source":"server","event":"server.start.failed","message":"Model not found: C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":5128}
+  {"seq":7,"ts":1792564681049,"level":"error","source":"server","event":"server.start.failed","message":"Model not found: C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":11452}
+  {"seq":7,"ts":1792567253843,"level":"error","source":"server","event":"server.start.failed","message":"Model not found: C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":17584}
+  日志大小: 472 KiB
+
+==============================================================================
+== 3.dev app.log 关键事件（尾部）
+==============================================================================
+  {"seq":347,"ts":1791643803356,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643808405c768a416e836e3325baa1ba4dc7f03abfc4ded\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":348,"ts":1791643803538,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643808583c768a416e836e3325baa1ba4dc7f03abfe6863\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":349,"ts":1791643804366,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643809417c768a416e836e3325baa1ba4dc7f03ab14c55f\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":350,"ts":1791643805664,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643810715c768a416e836e3325baa1ba4dc7f03aba374b9\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":351,"ts":1791643808554,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643813591c768a416e836e3325baa1ba4dc7f03ab38e827\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":352,"ts":1791643809806,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643814858c768a416e836e3325baa1ba4dc7f03ab23dde4\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":353,"ts":1791643814717,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643819766c768a416e836e3325baa1ba4dc7f03abd39f65\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":354,"ts":1791643815950,"level":"error","source":"app","event":"console.error","message":"vLLM generation error: AI_APICallError: The requested model does not support the agent plan feature. Please refer to the documentation at https://www.volcengine.com/docs/82379/2366394 to select a compatible model. Request id: 021791643821000c768a416e836e3325baa1ba4dc7f03aba13b16\n    at <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build\\dev-win-x64\\YANZHITI-dev\\Resources\\app\\bun\\index.js:149542:30)\n    at async <anonymous> (D:\\GIT\\YANZHITI\\YANZHITI DESK\\apps\\studio\\build …[截断]
+  {"seq":248,"ts":1791797341325,"level":"error","source":"server","event":"served_model.crashed","message":"0.00.818.625 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf"},"pid":37440}
+  {"seq":249,"ts":1791797342301,"level":"error","source":"server","event":"served_model.start.failed","message":"0.00.818.625 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","trigger":"startServedModel"},"pid":37440}
+  {"seq":27,"ts":1791858990439,"level":"error","source":"server","event":"served_model.crashed","message":"0.12.530.714 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf"},"pid":7524}
+  {"seq":12,"ts":1791859413864,"level":"error","source":"server","event":"served_model.crashed","message":"0.05.679.862 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\XINGZIERAI\\Ruoxianzhi\\Ruoxianzhi-Tiny.gguf"},"pid":23460}
+  {"seq":12,"ts":1791944475049,"level":"error","source":"server","event":"served_model.crashed","message":"0.00.955.888 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf"},"pid":5124}
+  {"seq":14,"ts":1791944476052,"level":"error","source":"server","event":"served_model.start.failed","message":"0.00.955.888 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","trigger":"startServedModel"},"pid":5124}
+  {"seq":15,"ts":1791944476054,"level":"error","source":"server","event":"server.start.failed","message":"0.00.955.888 E srv  llama_server: exiting due to model loading error","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":5124}
+  {"seq":12,"ts":1791944627903,"level":"error","source":"server","event":"served_model.crashed","message":"0.00.545.002 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf"},"pid":16196}
+  {"seq":13,"ts":1791944628148,"level":"error","source":"server","event":"served_model.start.failed","message":"0.00.545.002 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","trigger":"startServedModel"},"pid":16196}
+  {"seq":14,"ts":1791944628152,"level":"error","source":"server","event":"server.start.failed","message":"0.00.545.002 E srv  llama_server: exiting due to model loading error","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":16196}
+  {"seq":12,"ts":1791944677663,"level":"error","source":"server","event":"served_model.crashed","message":"0.00.493.633 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf"},"pid":14580}
+  {"seq":13,"ts":1791944678063,"level":"error","source":"server","event":"served_model.start.failed","message":"0.00.493.633 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\AppData\\Local\\com.xze.yanzhitidesk\\dev\\models\\dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF\\Bonsai-2-27B-PQ2_0-CRACK.gguf","trigger":"startServedModel"},"pid":14580}
+  {"seq":14,"ts":1791944678065,"level":"error","source":"server","event":"server.start.failed","message":"0.00.493.633 E srv  llama_server: exiting due to model loading error","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":14580}
+  {"seq":1,"ts":1792480852010,"level":"info","source":"pcb-engine","event":"engine.starting","message":"启动 PCB 引擎子进程（127.0.0.1:18765）","detail":{"port":18765,"engineDir":"D:\\GIT\\YANZHITI\\YANZHITI EDA\\repo\\backend","pid":null},"pid":14828}
+  {"seq":2,"ts":1792480853281,"level":"info","source":"pcb-engine","event":"engine.ready","message":"PCB 引擎就绪：http://127.0.0.1:18765","detail":{"port":18765},"pid":14828}
+  {"seq":1,"ts":1792480896185,"level":"info","source":"pcb-engine","event":"engine.starting","message":"启动 PCB 引擎子进程（127.0.0.1:18765）","detail":{"port":18765,"engineDir":"D:\\GIT\\YANZHITI\\YANZHITI EDA\\repo\\backend","pid":null},"pid":9812}
+  {"seq":2,"ts":1792480897146,"level":"info","source":"pcb-engine","event":"engine.ready","message":"PCB 引擎就绪：http://127.0.0.1:18765","detail":{"port":18765},"pid":9812}
+  {"seq":3,"ts":1792480897332,"level":"error","source":"pcb-engine","event":"engine.exited_unexpected","message":"PCB 引擎进程提前退出（退出码 1）","detail":{"exitCode":1,"port":18765},"pid":9812}
+  {"seq":4,"ts":1792480897333,"level":"warn","source":"pcb-engine","event":"engine.auto_restart_scheduled","message":"PCB 引擎意外退出（退出码 1），1s 后自动重启（第 1/5 次）","detail":{"attempt":1,"maxAttempts":5,"delayMs":1000,"exitCode":1},"pid":9812}
+  {"seq":5,"ts":1792480898335,"level":"info","source":"pcb-engine","event":"engine.starting","message":"启动 PCB 引擎子进程（127.0.0.1:18765）","detail":{"port":18765,"engineDir":"D:\\GIT\\YANZHITI\\YANZHITI EDA\\repo\\backend","pid":null},"pid":9812}
+  {"seq":6,"ts":1792480899264,"level":"info","source":"pcb-engine","event":"engine.ready","message":"PCB 引擎就绪：http://127.0.0.1:18765","detail":{"port":18765},"pid":9812}
+  {"seq":27,"ts":1792546708592,"level":"info","source":"tts","event":"engine.download.ok","message":"audio.cpp 推理引擎 下载成功（gh-proxy.com）","detail":{"what":"audio.cpp 推理引擎","host":"gh-proxy.com","bytes":21802946,"ms":5207,"url":"https://gh-proxy.com/https://github.com/0xShug0/audio.cpp/releases/download/v0.7.3/audio-v0.7.3-bin-windows-x64-cpu.zip"},"pid":21012}
+  {"seq":23,"ts":1792547723235,"level":"info","source":"asr","event":"engine.download.ok","message":"whisper.cpp 引擎 下载成功（gh-proxy.com）","detail":{"what":"whisper.cpp 引擎","host":"gh-proxy.com","bytes":8361840,"ms":3909,"url":"https://gh-proxy.com/https://github.com/ggml-org/whisper.cpp/releases/download/b4938/whisper-bin-x64.zip"},"pid":20912}
+  {"seq":47,"ts":1792550440036,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":18908,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.20.661.633 I cmn          init: llama threadpool init, n_threads = 8\n0.20.821.068 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 35072, kv_unified = 'false'\n0.20.836.135 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0. …[截断]
+  {"seq":22,"ts":1792551796767,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":23016,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.11.703.169 I cmn          init: llama threadpool init, n_threads = 8\n0.11.894.567 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 35072, kv_unified = 'false'\n0.11.912.558 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0. …[截断]
+  {"seq":25,"ts":1792557633419,"level":"error","source":"server","event":"served_model.crashed","message":"0.55.038.607 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","engine":"llama.cpp","port":18081,"model":"C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf"},"pid":28904}
+  {"seq":26,"ts":1792557633775,"level":"error","source":"server","event":"served_model.start.failed","message":"0.55.038.607 E srv  llama_server: exiting due to model loading error","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","engine":"llama.cpp","port":18081,"model":"C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","trigger":"startServedModel"},"pid":28904}
+  {"seq":27,"ts":1792557633793,"level":"error","source":"server","event":"server.start.failed","message":"0.55.038.607 E srv  llama_server: exiting due to model loading error","detail":{"trigger":"auto_start","engine":"llama.cpp"},"pid":28904}
+  {"seq":21,"ts":1792559071393,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":4116,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.11.956.057 I cmn          init: llama threadpool init, n_threads = 8\n0.12.095.359 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 35072, kv_unified = 'false'\n0.12.110.018 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0.1 …[截断]
+  {"seq":29,"ts":1792560928387,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":1956,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.10.496.696 I cmn          init: llama threadpool init, n_threads = 8\n0.10.639.109 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 35072, kv_unified = 'false'\n0.10.663.614 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0.1 …[截断]
+  {"seq":21,"ts":1792562891952,"level":"info","source":"server","event":"engine.gpu.verified_by_process_modules","message":"进程模块验证：llama-server 已加载 GPU 后端 DLL 且日志无失败痕迹，判定 GPU 加速生效","detail":{"pid":10520,"wanted":"vulkan","logTail":"nsored-Heretic.Q4_K_S.gguf'\n0.13.201.389 I cmn          init: llama threadpool init, n_threads = 8\n0.13.335.145 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 35072, kv_unified = 'false'\n0.13.346.334 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0. …[截断]
+  {"seq":22,"ts":1792563011677,"level":"error","source":"server","event":"served_model.crashed","message":"Process exited with code 255","detail":{"id":"llama.cpp:C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf","engine":"llama.cpp","port":18080,"model":"C:\\Users\\LML\\.lmstudio\\models\\mradermacher\\LFM2.5-24B-A2B-Uncensored-Heretic-GGUF\\LFM2.5-24B-A2B-Uncensored-Heretic.Q4_K_S.gguf"},"pid":7984}
+  日志大小: 2031 KiB
+
+==============================================================================
+== 3.stable 引擎目录（llamacpp）
+==============================================================================
+  current\ggml-base.dll  785 KiB  (改于 2026-10-19 13:34)
+  current\ggml-cpu-alderlake.dll  1,383 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-cannonlake.dll  1,574 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-cascadelake.dll  1,547 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-cooperlake.dll  1,557 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-haswell.dll  1,388 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-icelake.dll  1,554 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-ivybridge.dll  1,272 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-piledriver.dll  1,265 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-sandybridge.dll  1,262 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-sapphirerapids.dll  1,827 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-skylakex.dll  1,567 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-sse42.dll  896 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-x64.dll  889 KiB  (改于 2026-10-19 13:35)
+  current\ggml-cpu-zen4.dll  1,563 KiB  (改于 2026-10-19 13:35)
+  current\ggml-rpc-server.exe  115 KiB  (改于 2026-10-19 13:35)
+  current\ggml-rpc.dll  226 KiB  (改于 2026-10-19 13:35)
+  current\ggml-vulkan.dll  40,557 KiB  (改于 2026-10-19 05:32)
+  current\ggml.dll  77 KiB  (改于 2026-10-19 13:35)
+  current\libomp.dll  750 KiB  (改于 2026-10-19 13:34)
+  current\llama-batched-bench-impl.dll  61 KiB  (改于 2026-10-19 13:35)
+  current\llama-batched-bench.exe  9 KiB  (改于 2026-10-19 13:35)
+  current\llama-bench-impl.dll  395 KiB  (改于 2026-10-19 13:35)
+  current\llama-bench.exe  9 KiB  (改于 2026-10-19 13:35)
+  current\llama-cli-impl.dll  3,259 KiB  (改于 2026-10-19 13:35)
+  current\llama-cli.exe  9 KiB  (改于 2026-10-19 13:35)
+  current\llama-common.dll  7,971 KiB  (改于 2026-10-19 13:35)
+  current\llama-completion-impl.dll  138 KiB  (改于 2026-10-19 13:35)
+  current\llama-completion.exe  9 KiB  (改于 2026-10-19 13:35)
+  current\llama-fit-params-impl.dll  42 KiB  (改于 2026-10-19 13:35)
+  current\llama-fit-params.exe  9 KiB  (改于 2026-10-19 13:35)
+  current\llama-gemma3-cli.exe  27 KiB  (改于 2026-10-19 13:35)
+  current\llama-gguf-split.exe  59 KiB  (改于 2026-10-19 13:35)
+  current\llama-imatrix.exe  247 KiB  (改于 2026-10-19 13:35)
+  current\llama-llava-cli.exe  27 KiB  (改于 2026-10-19 13:35)
+  current\llama-minicpmv-cli.exe  27 KiB  (改于 2026-10-19 13:35)
+  current\llama-mtmd-cli.exe  95 KiB  (改于 2026-10-19 13:35)
+  current\llama-mtmd-debug.exe  55 KiB  (改于 2026-10-19 13:35)
+  current\llama-perplexity-impl.dll  193 KiB  (改于 2026-10-19 13:35)
+  current\llama-perplexity.exe  9 KiB  (改于 2026-10-19 13:35)
+  BACKEND 标记内容: vulkan
+  CUDA/Vulkan 相关 DLL: ggml-vulkan.dll (40,557 KiB)
+  CUDA/Vulkan 相关 DLL: ggml-vulkan.dll (40,557 KiB)
+
+==============================================================================
+== 3.dev 引擎目录（llamacpp）
+==============================================================================
+  cpu-backup-b11540\ggml-base.dll  785 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-alderlake.dll  1,402 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-cannonlake.dll  1,577 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-cascadelake.dll  1,562 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-cooperlake.dll  1,572 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-haswell.dll  1,406 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-icelake.dll  1,569 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-ivybridge.dll  1,285 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-piledriver.dll  1,278 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-sandybridge.dll  1,260 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-sapphirerapids.dll  1,842 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-skylakex.dll  1,571 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-sse42.dll  895 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-x64.dll  888 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-cpu-zen4.dll  1,578 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-rpc-server.exe  115 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml-rpc.dll  200 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\ggml.dll  78 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\libomp.dll  750 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-batched-bench-impl.dll  61 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-batched-bench.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-bench-impl.dll  395 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-bench.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-cli-impl.dll  3,240 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-cli.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-common.dll  7,815 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-completion-impl.dll  137 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-completion.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-fit-params-impl.dll  42 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-fit-params.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-gemma3-cli.exe  27 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-gguf-split.exe  59 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-imatrix.exe  247 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-llava-cli.exe  27 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-minicpmv-cli.exe  27 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-mtmd-cli.exe  91 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-mtmd-debug.exe  55 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-perplexity-impl.dll  193 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-perplexity.exe  9 KiB  (改于 2026-10-10 03:17)
+  cpu-backup-b11540\llama-quantize-impl.dll  134 KiB  (改于 2026-10-10 03:17)
+  BACKEND 标记内容: vulkan
+  CUDA/Vulkan 相关 DLL: ggml-vulkan.dll (40,557 KiB)
+  CUDA/Vulkan 相关 DLL: ggml-vulkan.dll (40,557 KiB)
+  [stable] 模型 audio-cpp__audio.cpp-gguf: 0.0 GiB
+  [stable] 模型 Skywork__Skywork-Reward-V2-Qwen3-0.6B: 1.1 GiB
+  [dev] 模型 audio-cpp__audio.cpp-gguf: 0.4 GiB
+  [dev] 模型 dealignai__Bonsai-2-27B-Ternary-CRACK-GGUF: 6.7 GiB
+  [dev] 模型 lihuoo__whisper.cpp-asr-model-collection: 0.8 GiB
+
+==============================================================================
+== 4. llama-server 进程（核心证据）
+==============================================================================
+  没有 llama-server.exe 进程在跑
+  >> UI 却一直显示「启动中」= 状态卡死（进程已死/从未起来但状态没落地），把 app.log 段落一起看
+
+==============================================================================
+== 5. 健康端口探测（推理服务器若就绪，会有端口监听）
+==============================================================================
+  127.0.0.1:8080  → 无监听
+  127.0.0.1:18080  → 无监听
+  127.0.0.1:18081  → 无监听
+  127.0.0.1:18082  → 无监听
+  127.0.0.1:18010  → 无监听
+
+==============================================================================
+== 6. llama-server.exe 独立自检（--version，5 秒超时）
+==============================================================================
+  [stable] 测试: C:\Users\LML\AppData\Local\com.xze.yanzhitidesk\stable\engines\llamacpp\current\llama-server.exe
+    退出码: 0
+    stderr: version: 0.7.0-dev (build 11724, commit 99db719bd)
+  [dev] 测试: C:\Users\LML\AppData\Local\com.xze.yanzhitidesk\dev\engines\llamacpp\cpu-backup-b11540\llama-server.exe
+    退出码: 0
+    stderr: version: 0.6.0-dev (build 11540, commit 1e6f04a75)
+
+==============================================================================
+== 7. llama-server 崩溃记录（Windows 应用事件日志，最近 14 天）
+==============================================================================
+  无 llama-server 崩溃记录
+
+==============================================================================
+== 完成
+==============================================================================
+报告文件: D:\GIT\YANZHITI\YANZHITIDESK03\apps\studio\scripts\p2000-diagnose-report.txt

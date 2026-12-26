@@ -1,0 +1,48 @@
+name: product-delivery
+display_name: 产品交付流水线（调研→埋点）
+goal_key: goal
+description: >
+  pm-skills 移植示例：一句需求从调研问卷一路推进到埋点方案。
+  PRD 环节挂六角色评审门，否决后自动修订复评；
+  全链通过决策登记册（ledger）保持跨阶段可追溯。
+stages:
+  - id: survey
+    title: 调研问卷
+    skill: pm-survey-zh
+    ledger_extract: true
+    instruction: |
+      针对「{goal}」设计调研问卷。要求：
+      - 前 3 题为筛选题，逐层排除非目标用户（每题定义终止出口）
+      - 只问已发生的事实，不问意愿；题目下标注设计意图与所验证假设
+      - 输出：假设清单 H1..Hn、问卷正文、假设-题目映射表、样本量建议
+
+  - id: competitor
+    title: 竞品拆解
+    skill: pm-competitor-zh
+    ledger_extract: true
+    instruction: |
+      基于上游问卷假设拆解「{goal}」所在赛道的竞品：
+      - 选 3~5 个代表品（含系统自带替代方案），按策略/功能/体验/增长四层拆
+      - 输出横向对比矩阵；结论必须包含：免费底线、已验证交互范式、普遍短板
+      - 不确定的细节标"待核实"
+
+  - id: prd
+    title: PRD 撰写
+    skill: pm-prd-zh
+    review:
+      roles: [产品, 研发, 测试, 设计, 运营, 法务]
+      max_revisions: 1
+    instruction: |
+      把问卷与竞品结论收敛为 MVP PRD（V1.x）：
+      - F1..Fn ≤7 个功能，其余进范围外并说明理由
+      - 每条需求带可测试验收标准；平台能力边界标"待技术确认"
+      - 差异化卖点引用竞品结论 ID [Dx]；含合规检查单
+
+  - id: tracking
+    title: 埋点方案
+    skill: pm-tracking-zh
+    instruction: |
+      基于定稿 PRD 产出埋点方案：
+      - 主流程漏斗 + 异常监控（覆盖评审阻断项引出的策略）+ 卖点度量
+      - 每条事件标注来源 ID（[Rn] 或 [Dx]）；命名 snake_case
+      - 附字段字典、QA 校验清单、验收 SQL 示例

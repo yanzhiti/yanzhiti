@@ -1,0 +1,20 @@
+name: energy-sop
+display_name: 能源优化调度流
+industry: energy
+description: 汇聚负荷/发电/电价数据，预测供需缺口，生成低碳调度方案，人工复核后下发能管系统。
+stages:
+  - id: ingest
+    skill: energy-data-intake-zh
+    human_review: false
+  - id: forecast
+    skill: load-forecast-zh
+    human_review: false
+  - id: schedule
+    skill: low-carbon-dispatch-zh
+    human_review: false
+  - id: review
+    skill: human-review-only
+    human_review: true
+  - id: dispatch
+    skill: ems-dispatch-zh
+    human_review: false

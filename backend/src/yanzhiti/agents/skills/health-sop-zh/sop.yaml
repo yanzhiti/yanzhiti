@@ -1,0 +1,20 @@
+name: health-sop
+display_name: 健康辅助问诊流
+industry: health
+description: 结构化采集症状与病史，多 Agent 协作生成鉴别诊断与就医建议，强制人工复核后方可返回患者。
+stages:
+  - id: intake
+    skill: symptom-intake-zh
+    human_review: false
+  - id: analyze
+    skill: multi_agent_collaboration-zh
+    human_review: false
+  - id: advise
+    skill: triage-advice-zh
+    human_review: false
+  - id: review
+    skill: human-review-only
+    human_review: true
+  - id: respond
+    skill: patient-reply-zh
+    human_review: true

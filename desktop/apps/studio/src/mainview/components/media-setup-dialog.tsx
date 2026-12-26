@@ -1,0 +1,459 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CheckCircle2Icon,
+  DownloadIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  SparklesIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+
+import { rpcClient } from "@lib/rpc";
+import { useT } from "@stores/ui-lang";
+import { useMediaSetupStore } from "@stores/media-setup";
+import { useMlxInstallStore } from "@stores/mlx-install";
+import { useMlxModelDownloadStore } from "@stores/mlx-model-download";
+import { Button } from "@ui/button";
+import { DelegateAgentButton } from "@components/delegate-agent-button";
+import { Input } from "@ui/input";
+import { Label } from "@ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@ui/dialog";
+import { ScrollArea } from "@ui/scroll-area";
+import { CloudModelSelect } from "@components/cloud-model-select";
+import { cn } from "@/mainview/lib/utils";
+import type { ImageGenBackend } from "../../bun/image-gen";
+import type { MediaSetupCandidate } from "../../bun/media-setup";
+
+/**
+ * Agent 生图前的「需要用户介入」弹窗。
+ *
+ * Agent 调 generate_image 时，如果生图后端没配好、本地模型没下载、或者有多个模型可选，
+ * 主进程会把问题推到这里：用户填地址 / 点扫描 / 下载模型，点「确认并继续生图」后
+ * 选择回传主进程，那次工具调用接着往下跑（不会丢掉 Agent 的上下文）。
+ */
+export function MediaSetupDialog() {
+  const t = useT();
+  const request = useMediaSetupStore((s) => s.request);
+  const setRequest = useMediaSetupStore((s) => s.setRequest);
+  const queryClient = useQueryClient();
+
+  const [backend, setBackend] = useState<ImageGenBackend>("api");
+  // 云端只记服务商 id：地址 / 密钥在「设置 → 模型云服务」里（弹窗不再让用户填）。
+  const [providerId, setProviderId] = useState("");
+  const [comfyBase, setComfyBase] = useState("");
+  const [model, setModel] = useState("");
+  const [candidates, setCandidates] = useState<MediaSetupCandidate[]>([]);
+  const [scanError, setScanError] = useState<string>();
+  const [scanned, setScanned] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const scan = useMutation({
+    mutationFn: (input: { backend: ImageGenBackend; base: string; providerId?: string }) =>
+      rpcClient.scanMediaSetupCandidates({
+        kind: "image",
+        backend: input.backend,
+        base: input.base.trim(),
+        providerId: input.providerId,
+      }),
+    onSuccess: (res) => {
+      setScanned(true);
+      setCandidates(res.candidates ?? []);
+      setScanError(res.error);
+      // 扫到模型而用户还没选：默认选中第一个可用的，少一次点击。
+      if (!model && res.candidates?.length) {
+        const first = res.candidates.find((c) => c.ready !== false) ?? res.candidates[0];
+        if (first) setModel(first.id);
+      }
+    },
+    onError: (e) => {
+      setScanned(true);
+      setScanError(String(e));
+    },
+  });
+
+  const scanFor = (next: { backend?: ImageGenBackend; base?: string; providerId?: string }) => {
+    const b = next.backend ?? backend;
+    // 云端不传地址：主进程按选中的服务商（或当前配置的厂商）去扫。
+    scan.mutate({
+      backend: b,
+      base: b === "comfyui" ? (next.base ?? comfyBase) : "",
+      providerId: b === "comfyui" ? undefined : (next.providerId ?? providerId),
+    });
+  };
+
+  // 每次新请求进来：按主进程给的现状重置表单，并自动扫一次候选。
+  useEffect(() => {
+    if (!request) return;
+    const cfg = request.config;
+    setBackend(request.backend);
+    setProviderId(cfg.providerId);
+    setComfyBase(cfg.comfyBase);
+    setModel(cfg.model);
+    setCandidates(request.candidates);
+    setScanned(request.candidates.length > 0);
+    setScanError(undefined);
+    setSubmitting(false);
+    if (request.candidates.length === 0) {
+      scan.mutate({
+        backend: request.backend,
+        base: request.backend === "comfyui" ? cfg.comfyBase : "",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.id]);
+
+  // MLX 就绪状态：装引擎 / 下模型的进度直接复用图像页那套 query key 与 store。
+  const { data: mlxStatus, refetch: refetchMlxStatus } = useQuery({
+    queryKey: ["mlx-gen-status"],
+    queryFn: () => rpcClient.getMlxGenStatus(),
+    enabled: !!request && backend === "mlx",
+    refetchInterval: (q) => (q.state.data?.engineInstalled ? false : 3000),
+  });
+  const { data: mlxDownloadedData, refetch: refetchDownloaded } = useQuery({
+    queryKey: ["mlx-downloaded-models"],
+    queryFn: () => rpcClient.getDownloadedMlxModels(),
+    enabled: !!request && backend === "mlx",
+    refetchInterval: () =>
+      useMlxModelDownloadStore.getState().progress?.stage === "downloading" ? 2000 : false,
+  });
+  const downloaded = useMemo(
+    () => new Set(mlxDownloadedData?.downloaded ?? []),
+    [mlxDownloadedData],
+  );
+  const installLogs = useMlxInstallStore((s) => s.logs);
+  const downloadProgress = useMlxModelDownloadStore((s) => s.progress);
+
+  // 引擎安装失败必须可见：{ok:false,error} 是 resolve 而非 reject，transport 异常同理。
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const installEngine = useMutation({
+    mutationFn: () => rpcClient.downloadMlxGenEngine(),
+    onSuccess: (r) => {
+      setEngineError(r.ok ? null : (r.error ?? "install failed"));
+      if (r.ok) void refetchMlxStatus();
+    },
+    onError: (e) => setEngineError(String(e)),
+  });
+  const downloadModel = useMutation({
+    mutationFn: (modelId: string) => rpcClient.downloadMlxModel({ modelId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["mlx-downloaded-models"] });
+      void refetchDownloaded();
+    },
+  });
+
+  if (!request) return null;
+
+  const readyById = new Map(candidates.map((c) => [c.id, c.ready !== false]));
+  const selectedReady = !model || readyById.get(model) !== false;
+  const needsDownload = backend === "mlx" && !!model && !downloaded.has(model);
+  const engineMissing = backend === "mlx" && mlxStatus && !mlxStatus.engineInstalled;
+
+  const cancel = async () => {
+    try {
+      await rpcClient.resolveMediaSetup({ id: request.id, action: "cancel" });
+    } catch {
+      // 主进程可能已不在，前端仍要收起弹窗让用户脱困。
+    } finally {
+      setRequest(null);
+    }
+  };
+
+  const confirm = async () => {
+    setSubmitting(true);
+    try {
+      await rpcClient.resolveMediaSetup({
+        id: request.id,
+        action: "confirm",
+        backend,
+        model: model.trim() || undefined,
+        providerId: providerId.trim() || undefined,
+        comfyBase: comfyBase.trim(),
+      });
+      setRequest(null);
+    } catch (e) {
+      setEngineError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const titleKey =
+    request.reason === "choose-model"
+      ? "media.setup.image.title.choose-model"
+      : request.reason === "missing-assets"
+        ? "media.setup.image.title.missing-assets"
+        : "media.setup.image.title.missing-config";
+
+  const lastLog = installLogs.length > 0 ? installLogs[installLogs.length - 1] : null;
+
+  return (
+    <Dialog
+      open={!!request}
+      onOpenChange={(open) => {
+        if (!open) void cancel();
+      }}
+    >
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SparklesIcon className="size-4 text-primary" />
+            {t(titleKey)}
+          </DialogTitle>
+          <DialogDescription>{request.message}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-3">
+          {/* 后端切换：每个后端带"是否就绪"的状态点 */}
+          <div className="flex flex-wrap gap-1.5">
+            {request.backends.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={backend === option.id}
+                title={option.note}
+                onClick={() => {
+                  setBackend(option.id);
+                  setCandidates([]);
+                  setScanned(false);
+                  setScanError(undefined);
+                  if (option.id !== "mlx") {
+                    scanFor({
+                      backend: option.id,
+                      base: option.id === "comfyui" ? comfyBase : "",
+                    });
+                  }
+                }}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                  backend === option.id
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground",
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    option.ready ? "bg-success-emphasis" : "bg-muted-foreground/40",
+                  )}
+                />
+                {t(option.labelKey)}
+              </button>
+            ))}
+          </div>
+
+          {backend !== "mlx" ? (
+            <>
+              {backend === "comfyui" ? (
+                <div>
+                  <Label htmlFor="setup-base" className="mb-1 block text-xs">
+                    {t("image.config.comfyBase")}
+                  </Label>
+                  <Input
+                    id="setup-base"
+                    value={comfyBase}
+                    placeholder="http://127.0.0.1:8188"
+                    onChange={(e) => setComfyBase(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <Label className="mb-1 block text-xs">{t("media.setup.cloudProvider")}</Label>
+                  <CloudModelSelect
+                    kind="image"
+                    providerId={providerId}
+                    model={model}
+                    size="sm"
+                    onChange={(choice) => {
+                      setProviderId(choice.providerId);
+                      if (choice.model) setModel(choice.model);
+                      // 换了厂商就按新厂商扫一遍它的模型清单（厂商行刚选，还没落盘）。
+                      if (choice.providerId) scanFor({ providerId: choice.providerId });
+                    }}
+                  />
+                  <p className="mt-1 text-[10px] text-muted-foreground">{t("cloud.where")}</p>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={scan.isPending}
+                  onClick={() => scanFor({})}
+                >
+                  {scan.isPending ? (
+                    <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                  ) : (
+                    <RefreshCwIcon data-icon="inline-start" />
+                  )}
+                  {scan.isPending ? t("media.setup.scanning") : t("media.setup.scan")}
+                </Button>
+                {scanned && candidates.length > 0 && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {t("media.setup.scanCount", { count: String(candidates.length) })}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-lg border p-2.5">
+              <div className="flex items-center gap-2 text-[11px]">
+                {mlxStatus?.engineInstalled ? (
+                  <CheckCircle2Icon className="size-3.5 text-success-emphasis" />
+                ) : (
+                  <TriangleAlertIcon className="size-3.5 text-amber-500" />
+                )}
+                <span className="flex-1">
+                  {mlxStatus?.engineInstalled
+                    ? t("media.setup.engineInstalled")
+                    : t("media.setup.engineMissing")}
+                </span>
+                {!mlxStatus?.engineInstalled && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={installEngine.isPending}
+                    onClick={() => installEngine.mutate()}
+                  >
+                    {installEngine.isPending ? (
+                      <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                    ) : (
+                      <DownloadIcon data-icon="inline-start" />
+                    )}
+                    {t("media.setup.installEngine")}
+                  </Button>
+                )}
+              </div>
+              {engineError && !mlxStatus?.engineInstalled && (
+                <div className="space-y-1.5">
+                  <p role="alert" className="text-[11px] text-destructive">
+                    {engineError}
+                  </p>
+                  {/* 一键装不上 → 逃生口：转给 Agent（Goal 模式）自主装好。 */}
+                  <DelegateAgentButton target="mflux" context={{ error: engineError }} />
+                </div>
+              )}
+              {lastLog && !mlxStatus?.engineInstalled && (
+                <p className="line-clamp-2 font-mono text-[10px] text-muted-foreground">
+                  {lastLog}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* 候选模型列表：扫描结果 / MLX 模型目录（带下载状态与下载按钮） */}
+          {(candidates.length > 0 || scanError || scanned) && (
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs">{t("media.setup.model")}</Label>
+              {scanError && (
+                <p className="text-[11px] text-destructive">
+                  {t("media.setup.scanEmpty")}
+                  {` (${scanError})`}
+                </p>
+              )}
+              {scanned && !scanError && candidates.length === 0 && (
+                <p className="text-[11px] text-muted-foreground">{t("media.setup.scanEmpty")}</p>
+              )}
+              {candidates.length > 0 && (
+                // 高度必须给到滚动区自己（确定高度）：只给 max-h 的话 Radix 视口
+                // 会被内容撑开、列表被裁掉且拉不动（见 download-panel 的同款说明）。
+                <ScrollArea className="h-44">
+                  <div className="flex flex-col gap-1 pr-2">
+                    {candidates.map((candidate) => {
+                      const isReady = candidate.ready !== false;
+                      const isDownloaded = backend !== "mlx" || downloaded.has(candidate.id);
+                      const downloading =
+                        downloadProgress?.modelId === candidate.id &&
+                        downloadProgress.stage === "downloading";
+                      return (
+                        <div
+                          key={candidate.id}
+                          className={cn(
+                            "flex items-center gap-2 rounded-md border px-2 py-1.5",
+                            model === candidate.id
+                              ? "border-primary bg-primary/5"
+                              : "border-border hover:bg-muted/50",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={model === candidate.id}
+                            onClick={() => {
+                              // 来自「云端模型」的候选带服务商 id：选中就切到云端生图
+                              // 并按这个厂商确认（地址 / 密钥由厂商行提供）。
+                              if (candidate.providerId) {
+                                setBackend("api");
+                                setProviderId(candidate.providerId);
+                              }
+                              setModel(candidate.id);
+                            }}
+                            className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left"
+                          >
+                            <span className="truncate text-xs font-medium">{candidate.label}</span>
+                            {candidate.note && (
+                              <span className="line-clamp-1 text-[10px] text-muted-foreground">
+                                {candidate.note}
+                              </span>
+                            )}
+                          </button>
+                          {backend === "mlx" && (
+                            <span className="shrink-0 text-[10px] text-muted-foreground">
+                              {isDownloaded
+                                ? t("media.setup.downloaded")
+                                : downloading
+                                  ? `${Math.round(downloadProgress.percent)}%`
+                                  : t("media.setup.notDownloaded")}
+                            </span>
+                          )}
+                          {backend === "mlx" && !isDownloaded && !downloading && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={downloadModel.isPending}
+                              onClick={() => downloadModel.mutate(candidate.id)}
+                            >
+                              <DownloadIcon data-icon="inline-start" />
+                              {t("media.setup.download")}
+                            </Button>
+                          )}
+                          {backend !== "mlx" && isReady && (
+                            <CheckCircle2Icon className="size-3.5 shrink-0 text-muted-foreground/50" />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              )}
+            </div>
+          )}
+
+          <p className="text-[11px] text-muted-foreground">{t("media.setup.waiting")}</p>
+          {needsDownload && (
+            <p className="text-[11px] text-amber-600">{t("media.setup.downloadFirst")}</p>
+          )}
+          {engineMissing && (
+            <p className="text-[11px] text-amber-600">{t("media.setup.engineFirst")}</p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" size="sm" onClick={() => void cancel()}>
+            {t("common.cancel")}
+          </Button>
+          <Button size="sm" disabled={submitting || !selectedReady} onClick={() => void confirm()}>
+            {t("media.setup.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

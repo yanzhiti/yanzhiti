@@ -1,0 +1,26 @@
+{
+  "featureNames": [
+    "chinese_ratio",
+    "english_ratio",
+    "first_20_cn_ratio",
+    "first_20_en_ratio",
+    "cn_count_norm",
+    "en_count_norm",
+    "cn_dominance",
+    "has_chinese"
+  ],
+  "weights": [
+    4.496987453673938, -1.9764811751508329, 1.4605255127717707, 1.0605210030931553,
+    1.4657370037902686, -1.1361647171744493, 6.473468628824775, 2.5201061986823063
+  ],
+  "bias": -1.091417230341494,
+  "metrics": {
+    "trainAccuracy": 0.9915014164305949,
+    "cvAccuracy": 0.9858156028368794,
+    "cvStd": 0.010029883421085795,
+    "cvF1": 0.9851843758166374,
+    "nSamples": 706,
+    "nPositive": 345,
+    "nNegative": 361
+  }
+}

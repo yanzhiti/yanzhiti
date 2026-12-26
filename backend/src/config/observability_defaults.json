@@ -1,0 +1,9 @@
+{
+  "version": "07",
+  "metrics": {
+    "enabled": true,
+    "interval_seconds": 5,
+    "batch_size": 10
+  },
+  "config_module_path": "src.core.config.Configuration"
+}

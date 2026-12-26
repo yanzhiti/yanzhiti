@@ -1,0 +1,466 @@
+import { afterAll, expect, mock, test } from "bun:test";
+import { rmTree } from "./test-support/rm-tree";
+
+/** 索引访问的辅助函数（tsconfig 开启了 noUncheckedIndexedAccess）。 */
+function at<T>(arr: T[], i: number): T {
+  const v = arr[i];
+  if (v === undefined) throw new Error(`index ${i} missing`);
+  return v;
+}
+import { Database } from "bun:sqlite";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { eq } from "drizzle-orm";
+import { tmpdir } from "os";
+import { join } from "path";
+
+import * as schema from "./db/schema";
+import { mockModulePartial } from "./test-mocks";
+import * as fs from "fs";
+
+const tmpDb = join(tmpdir(), `chat-test-${process.pid}.db`);
+fs.rmSync(tmpDb, { force: true });
+const sqlite = new Database(tmpDb, { create: true });
+const db = drizzle({ client: sqlite, schema });
+migrate(db, { migrationsFolder: join(import.meta.dir, "db/migrations") });
+
+/** 假设置：只有对话链路真正会读的三个键有值，其余一律空串。 */
+const fakeGetSetting = (key: string) =>
+  key === "SERVER_MODE"
+    ? "remote"
+    : key === "VLLM_API_BASE"
+      ? "http://fake:8000"
+      : key === "CHAT_MODEL"
+        ? "test-model"
+        : "";
+
+await mockModulePartial<typeof import("./db")>("./db", { db });
+await mockModulePartial<typeof import("./db/settings")>("./db/settings", {
+  getSetting: fakeGetSetting,
+  // knowledge.ts → vllm/vllm.ts 会读重试次数等数值设置。
+  getNumericSetting: (key) => Number(fakeGetSetting(key)),
+  updateSettings: () => {},
+  getAllSettings: () => ({}),
+  getActiveServerPort: () => "18080",
+  getServerPort: () => "18080",
+});
+const realChatModel = await import("./chat-model");
+mock.module("./chat-model", () => ({ ...realChatModel, getChatModelName: () => "test-model" }));
+// 不 mock ./image-server：bun 的 mock.module 会跨文件泄漏、且 mock.restore() 撤不掉，
+// 别的文件（image-server.route.test）拿到被换掉的模块就只能无声跳过——media 403 正是
+// 从"本地从没跑到"的路由漏出去的。本文件只用到目录工具函数，真实实现（数据目录已由
+// test-preload 隔离）本来就是安全的，起服务也是显式调用才会发生。
+await mockModulePartial<typeof import("./stats")>("./stats", {
+  recordUsage: () => {},
+  markServerStarted: () => {},
+});
+await mockModulePartial<typeof import("./server-manager")>("./server-manager", {
+  getStatus: () => "running",
+  getLastError: () => "",
+  startServer: async () => ({ ok: true }),
+});
+
+// 一段两条 token 的流式 SSE 响应，末尾带 usage。
+const sseChunks = [
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "你好" } }] })}\n\n`,
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "世界" } }] })}\n\n`,
+  `data: ${JSON.stringify({ choices: [{ delta: {} }], usage: { prompt_tokens: 10, completion_tokens: 4 } })}\n\n`,
+  `data: [DONE]\n\n`,
+];
+// 有些网关（代理 / 老版本 llama.cpp）不回 usage：统计必须退回本地估算。
+const sseChunksNoUsage = [
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "估" } }] })}\n\n`,
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "算" } }] })}\n\n`,
+  `data: [DONE]\n\n`,
+];
+let fetchCalls = 0;
+const originalFetch = globalThis.fetch;
+globalThis.fetch = mock(async (_url: unknown, init: unknown) => {
+  fetchCalls++;
+  const body =
+    typeof init === "object" && init && "body" in init
+      ? String((init as { body?: unknown }).body ?? "")
+      : "";
+  const chunks = body.includes("没有 usage") ? sseChunksNoUsage : sseChunks;
+  const enc = new TextEncoder();
+  let i = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (i < chunks.length) controller.enqueue(enc.encode(chunks[i++]));
+      else controller.close();
+    },
+  });
+  return new Response(stream, { status: 200 });
+}) as never;
+
+const {
+  createConversation,
+  sendMessage,
+  deleteMessage,
+  regenerateMessage,
+  translateMessage,
+  getConversation,
+  forkConversation,
+  onChatChunk,
+  onChatDone,
+  onChatStats,
+  onChatMessageStarted,
+  titleFromMessage,
+  autoTitleFromFirstMessage,
+  renameConversation,
+} = await import("./chat");
+
+afterAll(async () => {
+  // 恢复全局 fetch，避免把 mock 泄漏给同一批次运行的其他测试文件。
+  globalThis.fetch = originalFetch;
+  // 不要在这里关闭 sqlite：bun 的 mock.module 是进程级生效且撤不掉的，
+  // 本文件对 ./db 的 mock（指向这个临时 sqlite）会泄漏给同批次后续测试文件。
+  // 一旦关闭，后续文件拿到的就是「指向已关闭连接的 db」，查询直接抛
+  // "Cannot use a closed database"。让连接随进程结束自然回收，临时文件留 OS 清理。
+  // 清理失败不影响任何断言，所以用 try/catch 兜底。
+  try {
+    await rmTree(tmpDb);
+  } catch {}
+});
+
+test("sendMessage streams, persists content+tokens and emits stats", async () => {
+  const conv = createConversation(undefined, "chat");
+  const events: string[] = [];
+  const deltas: string[] = [];
+  // 增量按 ~40ms 批量下发（减少 IPC 与前端重渲染），事件条数不再等于 token 数：
+  // 这里断言真正的不变量 —— 内容一字不丢、done 最后收尾。
+  const offChunk = onChatChunk((payload) => {
+    events.push("chunk");
+    if (payload.kind !== "reasoning") deltas.push(payload.delta);
+  });
+  const offDone = onChatDone(() => events.push("done"));
+  const stats: number[] = [];
+  const offStats = onChatStats((s) => stats.push(s.tokens));
+  // 最后一份完整统计（用量卡片读的就是它）。
+  let last: Parameters<Parameters<typeof onChatStats>[0]>[0] | null = null;
+  const offStatsFull = onChatStats((s) => {
+    last = s;
+  });
+
+  const res = await sendMessage(conv.id, "hello");
+  expect(res.ok).toBe(true);
+  expect(deltas.join("")).toBe("你好世界");
+  expect(events.length).toBeGreaterThan(0);
+  expect(events[events.length - 1]).toBe("done");
+  expect(stats).toEqual([4]);
+
+  // 用量卡片依赖这些字段：网关不回 usage 时也得靠自己算出来。
+  expect(last!.inputTokens).toBe(10);
+  expect(last!.outputTokens).toBe(4);
+  expect(last!.source).toBe("usage");
+  expect(last!.elapsedMs).toBeGreaterThan(0);
+  expect(last!.tokensPerSec).toBeGreaterThan(0);
+  expect(last!.endToEndTokensPerSec).toBeGreaterThan(0);
+  expect(last!.ttftMs).toBeGreaterThanOrEqual(0);
+
+  const { messages } = getConversation(conv.id);
+  expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(at(messages, 1).content).toBe("你好世界");
+  expect(at(messages, 1).tokens).toBe(4);
+  // 统计随消息落库：重开会话（刷新页面）后详情卡片仍显示当时那次的速度。
+  expect(at(messages, 1).stats?.tokensPerSec).toBe(last!.tokensPerSec);
+  expect(at(messages, 1).stats?.inputTokens).toBe(10);
+
+  offChunk();
+  offDone();
+  offStats();
+  offStatsFull();
+});
+
+/**
+ * 助手行一建好就推「行已存在」（chatMessageStarted）。
+ *
+ * 界面靠它把"生成中 / 处理中"立刻画出来：推送必须早于第一个增量，且推的那个 id
+ * 就是最终写回正文的那一行 —— 否则界面要么干等（首 token 前没反馈），要么挂出
+ * 两条助手消息（一条空、一条有内容）。
+ */
+test("建好助手行就先推 started，再开始流增量", async () => {
+  const conv = createConversation(undefined, "chat");
+  const timeline: string[] = [];
+  const started: number[] = [];
+  const offStarted = onChatMessageStarted((payload) => {
+    expect(payload.conversationId).toBe(conv.id);
+    started.push(payload.messageId);
+    timeline.push("started");
+    // 推送这一刻行就必须已经存在（界面拿到 id 立刻渲染，读回来不能是空的）。
+    const row = getConversation(conv.id).messages.find((m) => m.id === payload.messageId);
+    expect(row?.role).toBe("assistant");
+    expect(row?.content).toBe("");
+  });
+  const offChunk = onChatChunk(() => timeline.push("chunk"));
+  const offDone = onChatDone(() => timeline.push("done"));
+
+  const res = await sendMessage(conv.id, "你好");
+  expect(res.ok).toBe(true);
+
+  expect(timeline[0]).toBe("started");
+  expect(timeline.filter((t) => t === "started")).toHaveLength(1);
+  // 推的就是最后写回正文的那一行。
+  const { messages } = getConversation(conv.id);
+  expect(started).toEqual([at(messages, 1).id]);
+  expect(at(messages, 1).content).toBe("你好世界");
+
+  offStarted();
+  offChunk();
+  offDone();
+});
+
+test("重新生成也会先推 started（界面先看到「在重答」再看到字）", async () => {
+  const conv = createConversation(undefined, "chat");
+  await sendMessage(conv.id, "q1");
+  const firstAssistantId = getConversation(conv.id).messages[1]!.id;
+
+  const started: number[] = [];
+  const offStarted = onChatMessageStarted((payload) => started.push(payload.messageId));
+  await regenerateMessage(conv.id, firstAssistantId);
+  offStarted();
+
+  expect(started).toHaveLength(1);
+  expect(started[0]).not.toBe(firstAssistantId);
+});
+
+test("网关不回 usage 时退回本地估算并如实标注", async () => {
+  const conv = createConversation(undefined, "chat");
+  let last: Parameters<Parameters<typeof onChatStats>[0]>[0] | null = null;
+  const offStats = onChatStats((s) => {
+    last = s;
+  });
+
+  const res = await sendMessage(conv.id, "没有 usage 的一次请求");
+  expect(res.ok).toBe(true);
+
+  expect(last!.source).toBe("estimate");
+  expect(last!.outputTokens).toBe(2); // "估算" → 2 个 CJK 字符
+  expect(last!.inputTokens).toBeGreaterThan(0); // 按请求体估算，不留空
+  expect(last!.ttftMs).toBeGreaterThanOrEqual(0);
+  expect(last!.tokensPerSec).toBeGreaterThan(0);
+
+  const { messages } = getConversation(conv.id);
+  expect(at(messages, 1).stats?.source).toBe("estimate");
+  offStats();
+});
+
+test("deleteMessage removes the row", async () => {
+  const conv = createConversation(undefined, "chat");
+  const res = await sendMessage(conv.id, "to be deleted");
+  expect(res.ok).toBe(true);
+  const { messages } = getConversation(conv.id);
+  const assistantId = at(messages, 1).id;
+  expect(deleteMessage(conv.id, assistantId).ok).toBe(true);
+  expect(getConversation(conv.id).messages.map((m) => m.id)).toEqual([at(messages, 0).id]);
+});
+
+test("regenerateMessage rewinds and produces a new answer", async () => {
+  const conv = createConversation(undefined, "chat");
+  await sendMessage(conv.id, "q1");
+  let { messages } = getConversation(conv.id);
+  const firstAssistantId = at(messages, 1).id;
+  const callsBefore = fetchCalls;
+
+  const res = await regenerateMessage(conv.id, firstAssistantId);
+  expect(res.ok).toBe(true);
+  expect(fetchCalls).toBe(callsBefore + 1);
+
+  messages = getConversation(conv.id).messages;
+  // 回退后只有 user；旧的 assistant 被删除，新的 assistant 以新 id 追加。
+  expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+  const regenerated = at(messages, 1);
+  expect(regenerated.id).not.toBe(firstAssistantId);
+  expect(regenerated.content).toBe("你好世界");
+});
+
+test("translateMessage appends a streamed translation", async () => {
+  const conv = createConversation(undefined, "chat");
+  await sendMessage(conv.id, "hello in en");
+  let { messages } = getConversation(conv.id);
+  const assistantId = at(messages, 1).id;
+  const countBefore = messages.length;
+
+  const res = await translateMessage(conv.id, assistantId, "zh-CN");
+  expect(res.ok).toBe(true);
+
+  messages = getConversation(conv.id).messages;
+  expect(messages.length).toBe(countBefore + 1);
+  const translated = at(messages, messages.length - 1);
+  expect(translated.role).toBe("assistant");
+  expect(translated.content).toBe("你好世界");
+});
+
+test("会话标题取首条消息开头：压平空白、超长补省略号", () => {
+  expect(titleFromMessage("你好")).toBe("你好");
+  // 换行与连续空格归一成单个空格：标题里不该出现换行，也不该丢掉第二行
+  expect(titleFromMessage("\n\n  帮我分析日志  \n\n顺便看看磁盘")).toBe(
+    "帮我分析日志 顺便看看磁盘",
+  );
+  expect(titleFromMessage("帮我把这段代码\n改成 TypeScript")).toBe(
+    "帮我把这段代码 改成 TypeScript",
+  );
+
+  // 超长：截断并**补省略号**。此前四处各写一遍 `slice(0, 40)` —— 40 个字的 nowrap
+  // 标题放不进 275px 的侧栏，会把会话行顶到 530px，列表跟着长出横向滚动条。
+  const long =
+    "我用TTS生成一个你自己的一段介绍的音频。不用太长你可以调用咱们系统里面你能用到的模型";
+  const title = titleFromMessage(long);
+  expect(title).toBe(`${long.slice(0, 24)}…`);
+  expect(title.endsWith("…")).toBe(true);
+  expect(title.length).toBeLessThan(long.length);
+
+  // 空白 / 只有图片时退回默认标题（与调用方约定一致）
+  expect(titleFromMessage("   \n  ")).toBe("New conversation");
+});
+
+test("首条消息的自动命名只覆盖空白默认标题，不动用户重命名过的名字", () => {
+  // 新会话（默认标题）→ 自动命名照常生效
+  const fresh = createConversation("新任务", "agent");
+  autoTitleFromFirstMessage(fresh.id, "帮我分析日志");
+  expect(getConversation(fresh.id).conversation?.title).toBe("帮我分析日志");
+
+  // 用户重命名过 → 发首条消息后名字**保持不动**（此前会被打回消息开头，
+  // 界面上就是"重命名不起作用"）
+  const renamed = createConversation("新任务", "agent");
+  expect(renameConversation(renamed.id, "我的任务").ok).toBe(true);
+  autoTitleFromFirstMessage(renamed.id, "帮我分析日志");
+  expect(getConversation(renamed.id).conversation?.title).toBe("我的任务");
+
+  // 触发源起的「触发：xxx」这类有意义的标题同样不覆盖
+  const trigger = createConversation("触发：每日巡检", "agent");
+  autoTitleFromFirstMessage(trigger.id, "帮我分析日志");
+  expect(getConversation(trigger.id).conversation?.title).toBe("触发：每日巡检");
+});
+test("forkConversation 复制消息 + agentEvents + tokens/stats + forkedFrom 追踪", () => {
+  const conv = createConversation("原始会话", "agent");
+  const now = Date.now();
+  db.insert(schema.messages)
+    .values({
+      conversationId: conv.id,
+      role: "user",
+      content: "帮我写个函数",
+      createdAt: now,
+    })
+    .run();
+  const msg2 = db
+    .insert(schema.messages)
+    .values({
+      conversationId: conv.id,
+      role: "assistant",
+      content: "好的，这是函数...",
+      reasoning: "让我想想",
+      tokens: 42,
+      stats: JSON.stringify({
+        tokens: 32,
+        inputTokens: 10,
+        outputTokens: 32,
+        tokensPerSec: 50,
+        elapsedMs: 100,
+        source: "usage",
+      }),
+      createdAt: now + 1,
+    })
+    .returning()
+    .get();
+  db.insert(schema.messages)
+    .values({
+      conversationId: conv.id,
+      role: "user",
+      content: "再改一下",
+      createdAt: now + 2,
+    })
+    .run();
+  const msg4 = db
+    .insert(schema.messages)
+    .values({
+      conversationId: conv.id,
+      role: "assistant",
+      content: "改好了",
+      tokens: 10,
+      createdAt: now + 3,
+    })
+    .returning()
+    .get();
+
+  db.insert(schema.agentEvents)
+    .values({
+      conversationId: conv.id,
+      messageId: msg2.id,
+      kind: "tool_start",
+      toolName: "write_file",
+      args: '{"path":"foo.ts"}',
+      output: null,
+      isError: 0,
+      toolCallId: "call-1",
+      createdAt: now,
+    })
+    .run();
+  db.insert(schema.agentEvents)
+    .values({
+      conversationId: conv.id,
+      messageId: msg2.id,
+      kind: "tool_end",
+      toolName: "write_file",
+      args: null,
+      output: "written",
+      isError: 0,
+      toolCallId: "call-1",
+      createdAt: now + 1,
+    })
+    .run();
+  // msg4 的事件（分叉点之后，不应被复制）
+  db.insert(schema.agentEvents)
+    .values({
+      conversationId: conv.id,
+      messageId: msg4.id,
+      kind: "tool_start",
+      toolName: "bash",
+      args: '{"cmd":"ls"}',
+      output: null,
+      isError: 0,
+      toolCallId: "call-2",
+      createdAt: now + 2,
+    })
+    .run();
+
+  // 在 msg2 处分叉
+  const fork = forkConversation(conv.id, msg2.id);
+  expect(fork.ok).toBe(true);
+  expect(fork.conversationId).toBeDefined();
+
+  const forkedId = fork.conversationId!;
+  const { conversation: forkedConv, messages: forkedMsgs } = getConversation(forkedId);
+
+  expect(forkedConv!.title).toBe("原始会话 · 分支");
+  expect(forkedConv!.forkedFromId).toBe(conv.id);
+  expect(forkedConv!.forkedAtMessageId).toBe(msg2.id);
+
+  // 只复制到分叉点的消息（msg1 + msg2）
+  expect(forkedMsgs).toHaveLength(2);
+  expect(forkedMsgs.map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(at(forkedMsgs, 0).content).toBe("帮我写个函数");
+  expect(at(forkedMsgs, 1).content).toBe("好的，这是函数...");
+  expect(at(forkedMsgs, 1).tokens).toBe(42);
+  expect(at(forkedMsgs, 1).reasoning).toBe("让我想想");
+  expect(at(forkedMsgs, 1).stats?.inputTokens).toBe(10);
+
+  // agentEvents 被复制（msg2 的 2 个事件，msg4 的事件不复制）
+  const events = db
+    .select()
+    .from(schema.agentEvents)
+    .where(eq(schema.agentEvents.conversationId, forkedId))
+    .all();
+  expect(events).toHaveLength(2);
+  expect(at(events, 0).toolName).toBe("write_file");
+  expect(at(events, 0).kind).toBe("tool_start");
+  expect(at(events, 0).messageId).toBe(at(forkedMsgs, 1).id);
+  expect(at(events, 1).messageId).toBe(at(forkedMsgs, 1).id);
+  expect(at(events, 0).toolCallId).toBe("call-1");
+});
+
+test("forkConversation 对不存在的会话/消息返回错误", () => {
+  expect(forkConversation(999999, 1)).toEqual({ ok: false, error: "Conversation not found" });
+  const conv = createConversation("test", "agent");
+  expect(forkConversation(conv.id, 999999)).toEqual({ ok: false, error: "Message not found" });
+});

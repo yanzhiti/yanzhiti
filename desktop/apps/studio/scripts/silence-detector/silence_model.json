@@ -1,0 +1,21 @@
+{
+  "model_type": "logistic_regression",
+  "feature_names": ["rms", "zcr", "spectral_flatness", "energy_variance", "crest_factor"],
+  "feature_order": ["rms", "zcr", "spectral_flatness", "energy_variance", "crest_factor"],
+  "weights": [
+    -4.793701171875, 10.271027565002441, 12.517162322998047, -0.012729811482131481,
+    -0.9406507015228271
+  ],
+  "bias": -7.494965076446533,
+  "sample_rate": 16000,
+  "frame_size": 512,
+  "metrics": {
+    "train_accuracy": 0.9780701754385965,
+    "test_accuracy": 0.9736842105263158,
+    "baseline_rms_accuracy": 0.7850877192982456,
+    "baseline_threshold": 0.01,
+    "n_train": 1824,
+    "n_test": 456
+  },
+  "description": "静音/语音分类: 1=静音(跳过whisper), 0=语音(送whisper转写)"
+}

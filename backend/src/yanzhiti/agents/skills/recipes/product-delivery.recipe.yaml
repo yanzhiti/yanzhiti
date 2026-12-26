@@ -1,0 +1,14 @@
+name: product-delivery
+display_name: 产品交付（一句需求到埋点）
+description: pm-skills 移植配方：填一句需求，其余保持默认——调研→竞品→PRD(评审门)→埋点全链跑通。
+engine: pipeline
+target: product-delivery
+goal_template: "{requirement}"
+inputs:
+  requirement:
+    default: ""
+    required: true
+    desc: 一句话需求描述，例如：做一个 iOS 相册清理 App
+schedule:
+  cron: ""
+  enabled: false

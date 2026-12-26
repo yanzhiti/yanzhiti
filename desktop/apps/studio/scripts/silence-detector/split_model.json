@@ -1,0 +1,26 @@
+{
+  "featureNames": [
+    "punct_type",
+    "chars_before",
+    "is_conj_before",
+    "is_conn_after",
+    "current_length",
+    "unclosed_quote",
+    "unclosed_paren",
+    "dist_to_next_punct"
+  ],
+  "weights": [
+    11.130091702181097, 6.064960841751682, -1.5848537579322186, -3.5088791704757973,
+    6.50590877165815, 0.0, 0.0, 2.8062578381169097
+  ],
+  "bias": -1.536141258146158,
+  "metrics": {
+    "trainAccuracy": 0.9025775447793797,
+    "cvAccuracy": 0.8995184084546072,
+    "cvStd": 0.013537616235851856,
+    "cvF1": 0.8779383654374137,
+    "nSamples": 2289,
+    "nPositive": 951,
+    "nNegative": 1338
+  }
+}

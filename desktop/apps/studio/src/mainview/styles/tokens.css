@@ -1,0 +1,123 @@
+/*
+ * 衍智体设计令牌扩展层（YANZHITIDESK06）
+ *
+ * 职责：在 Appica 调色板（唯一颜色来源）之上，补充三类语义令牌：
+ *   1. 表面层级（elevation）—— 用层级而非颜色区分面板深度
+ *   2. 状态语义（state）—— loading / empty / error / success 的统一色板
+ *   3. 工作区强调色（workspace accent）—— 每个工作区一个低饱和强调色
+ *
+ * 规则：
+ * - 本文件不引入任何新色值，只做 color-mix / 别名引用——Appica 仍是唯一颜色来源。
+ * - 业务代码禁止硬编码 hex / oklch / rgb——用语义令牌或 Tailwind 语义类。
+ */
+
+/* ---------- 1. 表面层级 ---------- */
+/*
+ * 四级表面阶梯：画布(0) < 面板(1) < 浮层(2) < 抬升层(3)，用明度差制造深度。
+ * Linear 设计纪律：层级靠「表面阶梯 + 发丝描边」，不靠堆叠阴影；
+ * 第 4 级 --surface-3 供弹出菜单 / 下拉 / 嵌套浮层使用，避免它们与 surface-2 同亮。
+ * 三级描边同样从 Appica 的 --border* 派生（唯一颜色来源），不引入新色值。
+ */
+:root {
+  --surface-0: var(--background);
+  --surface-1: var(--background-subtle);
+  --surface-2: var(--background-muted);
+  --surface-3: var(--background-strong);
+  /* 发丝描边三级：对齐 Linear 的 hairline / hairline-strong / hairline-tertiary。
+   * 业务用 var(--hairline-*) 而非散写 border 色，层级由 token 统一表达。 */
+  --hairline: var(--border);
+  --hairline-strong: var(--border-strong);
+  --hairline-tertiary: var(--border-muted);
+  /* 浮层阴影：低透明度、大模糊，营造「悬浮」而非「描边」感 */
+  --shadow-floating:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 4px 24px -4px color-mix(in oklab, var(--foreground) 12%, transparent),
+    0 8px 48px -8px color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.dark {
+  /* 深色模式：层级差更小，靠阴影和边框区分 */
+  --shadow-floating:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 4px 32px -4px color-mix(in oklab, var(--foreground) 24%, transparent),
+    0 8px 48px -8px color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+/* ---------- 2. 状态语义 ---------- */
+/* 四态色板：从 Appica 的 primary / error 角色变量派生，不引入新色相。 */
+:root {
+  --state-loading-bg: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --state-loading-fg: var(--foreground-muted);
+  --state-empty-bg: var(--background-muted);
+  --state-empty-fg: var(--foreground-muted);
+  --state-error-bg: color-mix(in oklab, var(--error-intense) 10%, transparent);
+  --state-error-fg: var(--error-intense);
+  --state-success-bg: color-mix(in oklab, var(--primary) 10%, transparent);
+  --state-success-fg: var(--primary);
+  /* disabled：从前景色派生，深浅自动跟随；不引入新色相。 */
+  --state-disabled-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --state-disabled-fg: var(--foreground-subtle);
+}
+
+/* ---------- 3. 工作区强调色 ---------- */
+/* 每个工作区一个低饱和强调色，用于导航激活态 / 面包屑 / 空状态图标底色。
+ * 全部从 primary 派生（色相旋转），保证品牌一致性。 */
+:root {
+  --ws-agent-accent: var(--primary);
+  --ws-create-accent: oklch(from var(--primary) calc(l + 0.05) calc(c * 0.8) calc(h + 40));
+  --ws-knowledge-accent: oklch(from var(--primary) calc(l + 0.03) calc(c * 0.7) calc(h - 30));
+  --ws-system-accent: var(--foreground-muted);
+}
+
+/* ---------- 4. 层级刻度（z-index scale） ----------
+ * Appica 自带 z-0/10/40/50 与 toast calc(1000 - n)，本刻度与之对齐并向上延伸。
+ * 业务代码禁止写裸 z-index 数字（曾出现业务代码各写各的裸数字，层级无法统一），
+ * 一律引用本刻度：新增层级先在这里登记语义，再引用 token。
+ */
+:root {
+  --z-base: 0;
+  --z-raised: 10;
+  --z-menu: 40;
+  --z-overlay: 50;
+  --z-floating: 1000;
+  --z-toast: 1100;
+  --z-celebration: 9999;
+}
+
+/* ---------- Tailwind 4 映射 ---------- */
+@theme inline {
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-hairline-tertiary: var(--hairline-tertiary);
+  --color-state-loading-bg: var(--state-loading-bg);
+  --color-state-loading-fg: var(--state-loading-fg);
+  --color-state-empty-bg: var(--state-empty-bg);
+  --color-state-empty-fg: var(--state-empty-fg);
+  --color-state-error-bg: var(--state-error-bg);
+  --color-state-error-fg: var(--state-error-fg);
+  --color-state-success-bg: var(--state-success-bg);
+  --color-state-success-fg: var(--state-success-fg);
+  --color-state-disabled-bg: var(--state-disabled-bg);
+  --color-state-disabled-fg: var(--state-disabled-fg);
+}
+
+/* ---------- 工具类 ---------- */
+@utility shadow-floating {
+  box-shadow: var(--shadow-floating);
+}
+
+@utility surface-1 {
+  background-color: var(--surface-1);
+}
+
+@utility surface-2 {
+  background-color: var(--surface-2);
+}
+
+@utility surface-3 {
+  background-color: var(--surface-3);
+}

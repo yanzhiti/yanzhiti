@@ -1,0 +1,81 @@
+YANZHITI DESK 安全说明
+=======================
+
+发布者：XINGZIER（深圳市行自迩科技有限公司）
+产品：YANZHITI DESK — 本地大模型桌面工作站
+
+为什么杀毒软件可能报警？
+------------------------
+YANZHITI DESK 是本地 AI 桌面应用，会：
+- 启动子进程运行推理引擎（llama.cpp / vLLM / SGLang）
+- 下载模型权重文件（数百 MB ~ 数 GB）
+- 监听本地端口提供推理服务
+- 执行用户授权的 Agent 命令
+
+这些行为与某些恶意软件相似，可能触发杀毒软件的启发式检测。
+本软件不是病毒，所有行为均有明确业务目的。
+
+如何核验官方来源？
+------------------
+1. 仅从官方渠道下载：GitHub Releases / 官方网站
+2. 核验 SHA-256（见发布页 SHA256SUMS.txt）
+3. 签名状态见 signing-manifest.json
+
+如何临时放行？
+--------------
+
+Windows Defender：
+1. 点击开始菜单 → 设置 → 隐私和安全性 → Windows 安全中心
+2. 病毒和威胁防护 → 管理设置 → 排除项
+3. 添加排除项 → 文件 → 选择 YANZHITI-Setup.exe
+4. 或安装后添加安装目录为排除项
+
+360 安全卫士：
+1. 打开 360 → 设置 → 信任与阻止
+2. 信任列表 → 添加信任 → 选择 YANZHITI-Setup.exe
+3. 或安装后添加安装目录到信任区
+
+遇到误报如何反馈？
+------------------
+GitHub Issues：提交「误报反馈」issue（av-false-positive 模板）
+请附：杀软名称、拦截截图、系统版本、产物版本
+
+VirusTotal API key 获取（发布工程师）
+--------------------------------------
+1. 访问 https://www.virustotal.com/gui/my-apikey
+2. 注册免费账户
+3. 复制 API key
+4. 配置到 CI secret：YANZHITI_VT_API_KEY
+5. 免费 tier：4 请求/分钟、500 次/天
+
+Security Notice (English)
+=========================
+
+Publisher: XINGZIER
+Product: YANZHITI DESK — Local LLM Desktop Workstation
+
+Why may antivirus flag this software?
+-------------------------------------
+YANZHITI DESK is a local AI desktop app that:
+- Spawns child processes for inference engines (llama.cpp / vLLM / SGLang)
+- Downloads model weights (hundreds of MB ~ GB)
+- Listens on local ports for inference services
+- Executes user-authorized Agent commands
+
+These behaviors resemble certain malware, triggering heuristic detection.
+This software is NOT malware; all behaviors have clear business purposes.
+
+How to verify official source?
+-----------------------------
+1. Download only from official channels (GitHub Releases / official website)
+2. Verify SHA-256 (see SHA256SUMS.txt on release page)
+3. Check signing-manifest.json for signature status
+
+How to allow?
+-------------
+Windows Defender: Settings → Privacy & Security → Windows Security →
+  Virus & threat protection → Manage settings → Exclusions →
+  Add exclusion → File → select YANZHITI-Setup.exe
+
+360: Settings → Trust & Block → Trust list → Add trust →
+  select YANZHITI-Setup.exe

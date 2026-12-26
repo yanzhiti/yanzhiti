@@ -1,0 +1,935 @@
+﻿/**
+ * `yanzhiti` 命令行手册的唯一数据源（中英双语）。
+ *
+ * 三个出口共用这一份定义，避免文档与实现漂移：
+ * - 设置页「命令行」标签页（`mainview/app/main-layout/cli-tab.tsx`）；
+ * - `yanzhiti guide`（`src/cli/commands/guide.ts`，文本 / Markdown / JSON）；
+ * - `docs/yanzhiti-cli.md`（由 `yanzhiti guide --md` 生成，scripts/yanzhiti-docs-smoke.ts 校验同步）。
+ *
+ * 这里只放纯数据与纯函数，不 import 任何 Node / DOM 模块，主进程与 webview 都能用。
+ */
+
+export type CliLang = "zh" | "en";
+
+export type CliExample = {
+  cmd: string;
+  zh: string;
+  en: string;
+};
+
+export type CliEntry = {
+  /** 主命令：等宽显示并可一键复制。 */
+  cmd: string;
+  zh: string;
+  en: string;
+  /** 补充说明（每行一个要点）。 */
+  notes?: { zh: string; en: string }[];
+  /** 可复制的示例命令。 */
+  examples?: CliExample[];
+};
+
+export type CliSection = {
+  id: string;
+  titleZh: string;
+  titleEn: string;
+  descZh: string;
+  descEn: string;
+  entries: CliEntry[];
+};
+
+export type CliSnippet = {
+  id: string;
+  titleZh: string;
+  titleEn: string;
+  descZh: string;
+  descEn: string;
+  /** 代码块语言（markdown 渲染 / 高亮用）。 */
+  language: "json" | "toml" | "bash";
+  /** 代码正文；`{{GATEWAY_URL}}` / `{{GATEWAY_KEY}}` 由 renderSnippet 替换。 */
+  code: string;
+};
+
+export const GATEWAY_URL_PLACEHOLDER = "{{GATEWAY_URL}}";
+export const GATEWAY_KEY_PLACEHOLDER = "{{GATEWAY_KEY}}";
+
+export type SnippetContext = {
+  gatewayUrl: string;
+  gatewayKey: string;
+};
+
+/** 把片段里的网关占位符换成当前设置里的真实地址 / 密钥。 */
+export function renderSnippet(code: string, ctx: SnippetContext): string {
+  return code
+    .split(GATEWAY_URL_PLACEHOLDER)
+    .join(ctx.gatewayUrl)
+    .split(GATEWAY_KEY_PLACEHOLDER)
+    .join(ctx.gatewayKey);
+}
+
+export const CLI_DOC_TITLE = {
+  zh: "yanzhiti — YANZHITI DESK 命令行工具",
+  en: "yanzhiti — the YANZHITI DESK command line",
+};
+
+export const CLI_DOC_INTRO = {
+  zh:
+    "yanzhiti 把桌面应用的后端能力（模型库、推理服务器、API 网关、共享记忆、编码工具启动器）封装成一条命令行。" +
+    "它和应用共用同一份 SQLite 与设置：应用在运行时走控制 socket 实时读写，应用没运行时直接读库兜底。",
+  en:
+    "yanzhiti exposes the desktop app's backend (model library, inference server, API gateway, shared memory, coding-tool launcher) as a single command line. " +
+    "It shares the same SQLite database and settings as the app: commands talk to the running app over its control socket, and fall back to reading the database directly when it is not running.",
+};
+
+// ---------------------------------------------------------------------------
+// 命令分组
+// ---------------------------------------------------------------------------
+
+export const CLI_SECTIONS: CliSection[] = [
+  {
+    id: "install",
+    titleZh: "安装与启用",
+    titleEn: "Install & enable",
+    descZh: "把 yanzhiti 装进 PATH，并确认它读写的是哪份数据。",
+    descEn: "Put yanzhiti on your PATH and confirm which data directory it uses.",
+    entries: [
+      {
+        cmd: "cd apps/studio && bun link",
+        zh: "在仓库里执行一次，把 yanzhiti 注册到全局（~/.bun/bin/yanzhiti）。",
+        en: "Run once from the repo to register yanzhiti globally (~/.bun/bin/yanzhiti).",
+        notes: [
+          {
+            zh: '终端里提示找不到命令时：export PATH="$HOME/.bun/bin:$PATH"。',
+            en: 'If the shell cannot find it: export PATH="$HOME/.bun/bin:$PATH".',
+          },
+          {
+            zh: "卸载：cd apps/studio && bun unlink。",
+            en: "Uninstall: cd apps/studio && bun unlink.",
+          },
+          {
+            zh: "仓库里另有早期的 yanzhiti 命令（chat / doctor / config 等，在 src/cli/yanzhiti.ts，已冻结）；新能力只进 yanzhiti，两者共用同一份库与设置。",
+            en: "The repo also ships a frozen legacy `yanzhiti` command (`yanzhiti:legacy`, src/cli/yanzhiti.ts; chat / doctor / config …); new features land in the main `yanzhiti` only, and both share the same database and settings.",
+          },
+        ],
+        examples: [
+          {
+            cmd: "yanzhiti --version",
+            zh: "验证安装与当前版本。",
+            en: "Verify the install and current version.",
+          },
+          {
+            cmd: "yanzhiti help",
+            zh: "命令总览；yanzhiti help <命令> 看单命令详情。",
+            en: "Command overview; yanzhiti help <command> for details.",
+          },
+        ],
+      },
+      {
+        cmd: "YANZHITI_DATA_DIR=<数据目录> yanzhiti models",
+        zh:
+          "默认自动探测数据目录：先找正在运行的实例（真的 ping 控制通道，从源码 / build/ 里跑的 dev、canary 包也算），" +
+          "没有则取最近用过的 channel（macOS：~/Library/Application Support/com.xze.yanzhitidesk/<channel>）。" +
+          "无头 / 多份数据时用 YANZHITI_DATA_DIR 指定目录，YANZHITI_DB_PATH 可再单独指定数据库文件。",
+        en:
+          "The data directory is auto-detected: first the running instance (the control channel is actually pinged, so dev/canary builds run from source or build/ count too), " +
+          "otherwise the most recently used channel (macOS: ~/Library/Application Support/com.xze.yanzhitidesk/<channel>). " +
+          "For headless setups or multiple profiles, point YANZHITI_DATA_DIR at a directory; YANZHITI_DB_PATH overrides the database file alone.",
+      },
+    ],
+  },
+  {
+    id: "start",
+    titleZh: "启动应用与推理服务器",
+    titleEn: "Start the app & inference server",
+    descZh: "唤起桌面应用、拉起 / 停止本地推理服务器，并查看状态。",
+    descEn: "Launch the desktop app, start or stop the local inference server, and check status.",
+    entries: [
+      {
+        cmd: "yanzhiti start",
+        zh: "启动 YANZHITI DESK（未运行时自动拉起并等待控制通道就绪）。",
+        en: "Start YANZHITI DESK (launches it if needed and waits for the control channel).",
+        notes: [
+          {
+            zh: "装在非默认位置时加 --app-path /path/to/YANZHITI.app。",
+            en: "Installed elsewhere? Pass --app-path /path/to/YANZHITI.app.",
+          },
+        ],
+        examples: [
+          {
+            cmd: "yanzhiti start --server",
+            zh: "启动应用并同时拉起推理服务器，就绪后打印地址与引擎。",
+            en: "Start the app and the inference server, printing address and engine once ready.",
+          },
+          {
+            cmd: "yanzhiti start --model",
+            zh: "启动后直接在应用里打开模型列表。",
+            en: "Open the model list in the app after starting.",
+          },
+          {
+            cmd: "yanzhiti start --cloud",
+            zh: "启动后打开设置里的云端配置页。",
+            en: "Open the cloud provider settings after starting.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti status",
+        zh: "查看应用 / 推理服务器 / 网关状态（引擎、PID、端口、模式）。应用没运行时改为探测推理端口。",
+        en: "Show app, inference server and gateway status (engine, PID, port, mode). Falls back to probing the inference port when the app is not running.",
+      },
+      {
+        cmd: "yanzhiti stop  ·  yanzhiti restart",
+        zh: "停止 / 重启本地推理服务器（需要应用在运行）。当前只有一台本地服务器，引擎由设置决定，传名字会被忽略。",
+        en: "Stop or restart the local inference server (requires the app to be running). There is one local server whose engine comes from settings, so a name argument is ignored.",
+      },
+      {
+        cmd: "yanzhiti server <list|start|stop|restart|info|logs>",
+        zh: "推理服务器的细粒度管理：列出可用引擎与当前活动引擎、启动、停止、重启、查看详情、打印日志尾部。",
+        en: "Fine-grained server control: list available engines and the active one, start, stop, restart, show details, print the log tail.",
+        examples: [
+          {
+            cmd: "yanzhiti server list",
+            zh: "可用引擎清单（● 为活动引擎）。",
+            en: "Engine list with ● marking the active one.",
+          },
+          {
+            cmd: "yanzhiti server info",
+            zh: "引擎 / 状态 / PID / 地址。",
+            en: "Engine, status, PID and address.",
+          },
+          {
+            cmd: "yanzhiti server logs",
+            zh: "最近 200 行服务器日志，排错先看这里。",
+            en: "Last 200 log lines — the first place to look when debugging.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti logs [--level] [--source] [--search] [-f] [--json]",
+        zh:
+          "查看统一应用日志：生图 / 生视频 / 语音 / OCR / 推理服务器 / 下载 / 网关 / Agent 等子系统的失败" +
+          "与关键事件都记在同一份 logs/app.log 里（逐行 JSONL，2MB 轮转，密钥自动脱敏）。" +
+          "应用在运行时读内存 + 文件；应用没运行或已闪退时直接读磁盘 —— 排查「应用起不来」同样可用。",
+        en:
+          "Read the unified app log: failures and key events from image/video/TTS/ASR/OCR, the inference server, downloads, the gateway and the Agent all land in one logs/app.log (JSONL, 2 MB rotation, secrets redacted). " +
+          "Reads memory + file while the app runs, and the file alone when it is down — so it still works for crash triage.",
+        notes: [
+          {
+            zh: "按子系统过滤：--source image | video | tts | asr | ocr | server | agent | download | gateway | client | app …",
+            en: "Filter by subsystem: --source image | video | tts | asr | ocr | server | agent | download | gateway | client | app …",
+          },
+          {
+            zh: "--verbose 打印结构化上下文（后端、模型、地址、堆栈）；-f 持续跟踪，让用户复现时实时看。",
+            en: "--verbose prints structured context (backend, model, address, stack); -f follows live while the user reproduces.",
+          },
+        ],
+        examples: [
+          {
+            cmd: "yanzhiti logs --level error --limit 50 -v",
+            zh: "最近 50 条错误及完整上下文。",
+            en: "The last 50 errors with full context.",
+          },
+          {
+            cmd: "yanzhiti logs --source image --verbose",
+            zh: "生图失败的原因（后端 / 模型 / 提示词）。",
+            en: "Why image generation failed (backend, model, prompt).",
+          },
+          {
+            cmd: "yanzhiti logs -f --source agent",
+            zh: "跟踪 Agent 运行日志。",
+            en: "Follow the Agent log live.",
+          },
+          {
+            cmd: "yanzhiti logs --json",
+            zh: "输出 JSON，交给脚本或 Agent 分析。",
+            en: "JSON output for scripts or agents.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "serve",
+    titleZh: "无界面常驻运行（serve）",
+    titleEn: "Headless serve",
+    descZh: "不打开 GUI，直接复用同一套运行时把推理服务器跑在前台。",
+    descEn:
+      "Run the inference server in the foreground without the GUI, reusing the same runtimes.",
+    entries: [
+      {
+        cmd: "yanzhiti serve [--port 8080] [--host 127.0.0.1] [--engine llama.cpp] [--model <路径>] [--api-key <key>]",
+        zh: "前台长驻：启动成功后命令不会退出，按 Ctrl+C 优雅停止。参数会写回应用设置（端口 / 监听地址 / 引擎 / 活动模型 / 网关 Key）。",
+        en: "Foreground and long-lived: the command does not exit after a successful start; press Ctrl+C to stop gracefully. Flags are written back to app settings (port, host, engine, active model, gateway key).",
+        notes: [
+          {
+            zh: "后台运行用 tmux 包一层：tmux new -s yanzhiti -d 'yanzhiti serve && read'，之后 tmux kill-session -t yanzhiti。",
+            en: "For background use, wrap it in tmux: tmux new -s yanzhiti -d 'yanzhiti serve && read', then tmux kill-session -t yanzhiti.",
+          },
+          {
+            zh: "--model 传绝对路径，会同时设为活动模型；--engine 可选 llama.cpp / vllm / sglang / mlx。",
+            en: "--model takes an absolute path and also sets it active; --engine accepts llama.cpp / vllm / sglang / mlx.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "models",
+    titleZh: "模型：列出与加载",
+    titleEn: "Models: list & load",
+    descZh: "查看已装模型、切换活动模型、配置云端模型。",
+    descEn: "Inspect installed models, switch the active model, configure cloud models.",
+    entries: [
+      {
+        cmd: "yanzhiti models",
+        zh: "一次列出本地已装模型（名称 / 大小 / 类型 / 是否活动）与云端模型。",
+        en: "List installed local models (name, size, kind, active flag) together with cloud models.",
+        examples: [
+          {
+            cmd: "yanzhiti models",
+            zh: "脚本里取模型名：与 yanzhiti model --list 等价。",
+            en: "Same data as yanzhiti model --list, handy in scripts.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti model",
+        zh: "不带参数时在应用里打开模型列表下载 / 选择；--list 在终端打印；--select 用终端编号菜单选择并设为活动模型（会重启推理服务器）。",
+        en: "With no flags it opens the model list in the app; --list prints in the terminal; --select picks from a numbered terminal menu and sets the model active (restarting the inference server).",
+        examples: [
+          {
+            cmd: "yanzhiti model --list",
+            zh: "终端里列出已装模型。",
+            en: "List installed models in the terminal.",
+          },
+          {
+            cmd: "yanzhiti model --select",
+            zh: "终端选择模型并立即生效。",
+            en: "Pick a model in the terminal and apply it.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti model-info <名称|文件名|slug|路径>",
+        zh: "模型详情：仓库、文件、服务名、路径、大小、类型、是否活动。",
+        en: "Model details: repo, file, served name, path, size, kind, active flag.",
+      },
+      {
+        cmd: "yanzhiti cloud --list  ·  yanzhiti cloud --set <provider> <endpoint> [models...]",
+        zh: "查看 / 写入云端 OpenAI 兼容服务（写入 SERVER_MODE=remote、服务商、端点与模型列表）。不带参数时打开应用里的云端配置页。",
+        en: "Inspect or write the cloud OpenAI-compatible provider (sets SERVER_MODE=remote, provider, endpoint and model list). With no flags it opens the cloud settings page in the app.",
+        examples: [
+          {
+            cmd: "yanzhiti cloud --set deepseek https://api.deepseek.com/v1 deepseek-chat",
+            zh: "接入 DeepSeek 云端模型。",
+            en: "Configure a DeepSeek cloud model.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti serve --model <路径>  ·  yanzhiti launch <工具> --model <名称|路径|云端 id>",
+        zh: "在启动服务器 / 启动编码工具时直接指定模型：已装模型名、文件名、绝对路径或云端模型 id 都可以。省略时会自动选（只有一个模型）或弹出选择。",
+        en: "Pin the model while starting a server or a coding tool: an installed name, file name, absolute path or cloud model id all work. Omitted, yanzhiti auto-selects when there is exactly one model, otherwise it asks.",
+      },
+    ],
+  },
+  {
+    id: "benchmark",
+    titleZh: "基准测速",
+    titleEn: "Benchmark",
+    descZh: "给当前模型（或云端服务商的模型）跑吞吐测速，结果写进应用里的「基准测试」记录。",
+    descEn:
+      "Run a throughput benchmark for the active model (or a cloud provider model); results land in the app's benchmark history.",
+    entries: [
+      {
+        cmd: "yanzhiti benchmark [model] [--contexts 1024,4096] [--gen 128] [--batch 1]",
+        zh: "跑基准测速：默认测当前活动模型，给个模型名 / 服务名换目标；--contexts 选要测的上下文档位，--gen / --batch 调生成长度与并发。应用没运行时在本进程直接跑（结果写同一份库），Ctrl+C 取消本次测试。",
+        en: "Run a benchmark: the active model by default, or the given model / served name; --contexts picks the context sizes, --gen / --batch tune generation length and concurrency. Runs in-process when the app isn't running (same database); Ctrl+C cancels the current run.",
+        examples: [
+          {
+            cmd: "yanzhiti benchmark --contexts 1024,4096,8192 --gen 128",
+            zh: "只测 1K / 4K / 8K 三档，每次生成 128 token。",
+            en: "Benchmark 1K / 4K / 8K only, generating 128 tokens per request.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti benchmark --cloud [provider]",
+        zh: "直接测云端服务商（不带值就用当前配置的那个），用来和本地引擎对比吞吐；配 --json 输出结构化结果，--open 跑完在应用里打开基准测试页。",
+        en: "Benchmark a cloud provider directly (defaults to the configured one) to compare throughput with local engines; add --json for structured output, --open to jump to the in-app benchmark page afterwards.",
+      },
+      {
+        cmd: "yanzhiti benchmark --list",
+        zh: "列出最近 20 条测速记录（ID / 时间 / 模型 / 平均 TPS / 耗时）；应用里的「基准测试」页有完整历史与图表。",
+        en: "List the 20 most recent speed records (id, time, model, average TPS, duration); the in-app Benchmark page has the full history and charts.",
+      },
+    ],
+  },
+  {
+    id: "agent",
+    titleZh: "无头执行：跑一次 Agent 回合",
+    titleEn: "Headless run: one agent turn",
+    descZh:
+      "给脚本、CI、编辑器插件用的入口：跑一个无人值守的 Agent 回合，拿到最终回答或事件流。会话照常落库，跑完可以在界面里打开继续追问。",
+    descEn:
+      "For scripts, CI and editor plugins: run one unattended agent turn and get the final answer or an event stream. The session is persisted, so you can open it in the app afterwards.",
+    entries: [
+      {
+        cmd: "yanzhiti agent run <提示词> [--workspace <目录>] [--mode agent|plan|goal]",
+        zh: '跑一次无头回合并打印最终回答（默认模式 agent）。--workspace 指定工作区，--mode 选模式；--conversation <id> 可以接着已有会话往下跑。提示词也能从管道读进来（`echo "…" | yanzhiti agent run`）。',
+        en: "Run one headless turn and print the final answer (agent mode by default). --workspace picks the workspace, --mode the mode, and --conversation <id> continues an existing session. The prompt can also come from a pipe.",
+        examples: [
+          {
+            cmd: 'yanzhiti agent run "把 README 的安装步骤补全"',
+            zh: "在当前工作区跑一次，打印它最终的回答。",
+            en: "Run once in the current workspace and print the final answer.",
+          },
+          {
+            cmd: 'yanzhiti agent run "继续" --conversation 12 --mode plan',
+            zh: "接着 12 号会话、用 plan 模式再跑一轮。",
+            en: "Continue session 12 in plan mode.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti agent run <提示词> --json [--chunks]",
+        zh: "输出 NDJSON：每行一个 JSON（`start` / `event` 轨迹事件 / `result` 最终结果；加 --chunks 还有正文增量）。给脚本边跑边消费 —— 比如 `jq -r 'select(.type==\"event\") | .event.toolName'` 实时看它在调什么工具。",
+        en: "Emit NDJSON: one JSON per line (start / event / result, plus content deltas with --chunks) so scripts can consume the run as it happens, e.g. watch tool calls with jq.",
+        examples: [
+          {
+            cmd: `yanzhiti agent run "跑测试并总结失败原因" --json | jq -r 'select(.type=="event") | .event.toolName'`,
+            zh: "实时打印这一轮用到的工具名。",
+            en: "Print the tools used during the turn, live.",
+          },
+        ],
+      },
+      {
+        cmd: "  --timeout <毫秒>",
+        zh: "等待上限（默认 600000，即 10 分钟）。到点客户端停止等待并退出非零，应用侧的回合仍会跑完并落库。",
+        en: "Client-side wait limit (default 600000 ms). On timeout the client stops waiting and exits non-zero; the turn still finishes in the app and is persisted.",
+      },
+    ],
+  },
+  {
+    id: "memory",
+    titleZh: "记忆：写入、检索、接入",
+    titleEn: "Memory: save, search, connect",
+    descZh: "同一份长期记忆库的三条调用通道：CLI、MCP、网关 REST。",
+    descEn: "Three ways into the same long-term memory store: CLI, MCP, and the gateway REST API.",
+    entries: [
+      {
+        cmd: 'yanzhiti memory add "记住：我偏好用中文回答" [--category fact|preference|experience|skill|other] [--tags 偏好,中文]',
+        zh: "写入一条记忆。这是外部 Agent 的写回通道，也是手工补录入口；内容重复时会合并（不会堆重复条目）。",
+        en: "Save one memory — the write-back channel for external agents and a manual entry point. Duplicate content is merged instead of piling up.",
+        examples: [
+          {
+            cmd: 'yanzhiti memory add "项目用 bun workspace，不要引入 pnpm" --category preference --tags build',
+            zh: "带分类与标签写入。",
+            en: "Save with a category and tags.",
+          },
+        ],
+      },
+      {
+        cmd: 'yanzhiti memory search "关键词" [--limit 8]',
+        zh: "检索记忆（默认 8 条，上限 20）。结果是排序过的：相关度为主，重要度与新鲜度加权，等价改写也能召回。",
+        en: "Search memories (8 by default, max 20), ranked by relevance with importance and freshness weighting — paraphrases match too.",
+      },
+      {
+        cmd: "yanzhiti memory list [--status active|pending|archived|all] [--limit n]",
+        zh: "列出记忆，带编号、分类、状态、置顶与来源。默认不含「已被取代」的旧事实。",
+        en: "List memories with id, category, status, pinned flag and source. Superseded entries are hidden by default.",
+      },
+      {
+        cmd: "yanzhiti memory stats",
+        zh: "记忆统计：条数分布（可用/待确认/归档/已取代）、分类分布、检索命中率、合并与敏感内容拦截次数、向量化进度。",
+        en: "Memory stats: counts by status and category, search hit rate, merge and secret-block counts, embedding progress.",
+      },
+      {
+        cmd: "yanzhiti memory maintain",
+        zh: "整理记忆：合并历史遗留的近似重复、归档过期或长期未用的低价值记忆（不删除，可恢复）、补齐向量。应用启动时也会自动跑一次。",
+        en: "Tidy the store: merge legacy near-duplicates, archive expired or long-unused low-value memories (never deleted, always restorable), backfill embeddings. Also runs automatically at app start.",
+      },
+      {
+        cmd: "yanzhiti memory forget <id>",
+        zh: "删除一条记忆（编号见 list / search）。用于撤回写错或已过时的内容。",
+        en: "Delete one memory by id (from list / search) — retract wrong or outdated content.",
+      },
+      {
+        cmd: "yanzhiti memory export [--out file.json]  ·  yanzhiti memory import <file.json>",
+        zh: "导出全部记忆为 JSON，或从 JSON 导入：逐条判重合并，可安全重复执行（迁移 / 备份用）。",
+        en: "Export all memories as JSON, or import from JSON with per-entry dedup and merge — safe to re-run (backup / migration).",
+      },
+      {
+        cmd: "yanzhiti memory mcp",
+        zh:
+          "把同一个记忆库作为 stdio MCP 服务器（yanzhiti-desk-memory）暴露给宿主 Agent，提供 memory_search / memory_save / memory_forget / memory_list 四个工具。" +
+          "写入自动判重合并，可用 supersedes 取代过时记忆；应用在不在都能用：直连 SQLite，WAL 并发安全。",
+        en:
+          "Expose the same memory store as a stdio MCP server (yanzhiti-desk-memory) with four tools: memory_search / memory_save / memory_forget / memory_list. " +
+          "Writes are deduplicated and merged automatically, and supersedes retires outdated entries. Works with or without the app running, straight against SQLite (WAL-safe).",
+        notes: [
+          {
+            zh: "yanzhiti launch 启动 Claude Code / Codex / OpenCode 时会自动写绝对路径并挂载它，多数情况下不用手配。",
+            en: "yanzhiti launch writes the absolute-path config and mounts it for Claude Code / Codex / OpenCode automatically, so manual setup is rarely needed.",
+          },
+        ],
+      },
+      {
+        cmd: "MEMORY_ENABLED=0  ·  MEMORY_REVIEW_MODE=1  ·  MEMORY_EMBEDDING_MODEL=<模型>",
+        zh:
+          "记忆开关：MEMORY_ENABLED=0 关闭全部记忆能力（不注入上下文文件、不挂 MCP、内置 Agent 不读写）；" +
+          "MEMORY_REVIEW_MODE=1 让 Agent / CLI / MCP 的写入先落「待确认」，在记忆页批准后才生效；" +
+          "配置 MEMORY_EMBEDDING_MODEL（可加 MEMORY_EMBEDDING_BASE / _API_KEY）后启用向量检索，语义相近的改写也能召回。",
+        en:
+          "Memory switches: MEMORY_ENABLED=0 disables everything (no context injection, no MCP, no agent reads or writes); " +
+          "MEMORY_REVIEW_MODE=1 makes agent / CLI / MCP writes land as pending until approved in the Memory view; " +
+          "set MEMORY_EMBEDDING_MODEL (plus MEMORY_EMBEDDING_BASE / _API_KEY) to enable vector retrieval so paraphrases match.",
+      },
+    ],
+  },
+  {
+    id: "code",
+    titleZh: "启动编码工具（加载 code）",
+    titleEn: "Launch coding tools",
+    descZh: "一条命令把 Claude Code / Codex / OpenCode 等接到当前模型。",
+    descEn:
+      "Point Claude Code, Codex, OpenCode and friends at your current model with one command.",
+    entries: [
+      {
+        cmd: "yanzhiti launch <工具> [--model <名称|路径|云端 id>] [-- 工具参数...]",
+        zh:
+          "启动编码工具并接入当前模型。执行顺序：确认应用在运行 → 选模型 → 需要时启动 / 重启本地推理服务器 → 确保 API 网关在线 → " +
+          "写各工具自己的配置（保留用户原有配置）→ 注入共享记忆 → 前台拉起工具。",
+        en:
+          "Launch a coding tool against the current model. Order of operations: make sure the app runs → pick the model → start or restart the local server if needed → ensure the API gateway is up → " +
+          "write each tool's own config (preserving the user's existing settings) → inject shared memory → hand the terminal over to the tool.",
+        notes: [
+          {
+            zh: "工具参数用 `--` 透传，例如 yanzhiti launch claude -- --resume。",
+            en: "Pass tool arguments after `--`, e.g. yanzhiti launch claude -- --resume.",
+          },
+          {
+            zh: "本地模型走本地推理服务器，云端 id 走云端 API；网关负责 Anthropic ↔ OpenAI 协议翻译。",
+            en: "Local models go to the local server, cloud ids to the cloud API; the gateway translates Anthropic ↔ OpenAI.",
+          },
+        ],
+        examples: [
+          {
+            cmd: "yanzhiti launch --list",
+            zh: "列出支持的工具与各自的协议。",
+            en: "List supported tools and their protocols.",
+          },
+          {
+            cmd: "yanzhiti launch claude",
+            zh: "唯一模型时自动选中并启动 Claude Code。",
+            en: "Auto-select the only model and start Claude Code.",
+          },
+          {
+            cmd: "yanzhiti launch claude --opus <模型> --haiku <模型>",
+            zh: "Claude Code 三个档位分别指定模型。",
+            en: "Give Claude Code's three tiers separate models.",
+          },
+          {
+            cmd: "yanzhiti launch codex --model qwen3-4b-q4_k_m",
+            zh: "按服务名指定模型。",
+            en: "Pick the model by served name.",
+          },
+          {
+            cmd: "yanzhiti launch opencode",
+            zh: "opencode 走内联 provider 配置，不改用户的全局配置。",
+            en: "opencode uses inline provider config, leaving global config untouched.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti launch claude  ·  codex  ·  opencode  ·  openclaw  ·  hermes  ·  pi  ·  copilot  ·  chatgpt",
+        zh:
+          "接入方式各自不同：claude 走环境变量（ANTHROPIC_*）并附带 --mcp-config；codex / chatgpt 写 ~/.codex 的 profile 与模型目录；" +
+          "opencode 用 OPENCODE_CONFIG_CONTENT；openclaw 写 ~/.openclaw/openclaw.json；hermes 写 ~/.hermes/config.yaml；pi 写 ~/.pi/agent/*.json；copilot 走环境变量。",
+        en:
+          "Each tool is wired differently: claude via environment (ANTHROPIC_*) plus --mcp-config; codex / chatgpt write a ~/.codex profile and model catalog; " +
+          "opencode uses OPENCODE_CONFIG_CONTENT; openclaw writes ~/.openclaw/openclaw.json; hermes writes ~/.hermes/config.yaml; pi writes ~/.pi/agent/*.json; copilot uses environment variables.",
+        notes: [
+          {
+            zh: "chatgpt 会改写 ~/.codex/config.toml（首次改写前备份到 ~/.codex/backup-yanzhiti-desk/config.toml），然后打开桌面客户端；请先完全退出 ChatGPT（⌘Q）再让它重读配置。",
+            en: "chatgpt rewrites ~/.codex/config.toml (backed up to ~/.codex/backup-yanzhiti-desk/config.toml on first write) and opens the desktop app; quit ChatGPT fully (⌘Q) so it re-reads the config.",
+          },
+          {
+            zh: "每次启动的模型 / 端点记录在 ~/.yanzhiti-desk/launcher/<工具>.json，方便排查。",
+            en: "Every launch records model and endpoint in ~/.yanzhiti-desk/launcher/<tool>.json for troubleshooting.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "backup",
+    titleZh: "备份与恢复",
+    titleEn: "Backup and restore",
+    descZh:
+      "把设置、云端模型、技能、提示词、聊天、记忆与生成的媒体打包成一个文件，换机或重装后恢复。",
+    descEn:
+      "Pack settings, cloud models, skills, prompts, chats, memory and generated media into one file, then restore it after a move or a reinstall.",
+    entries: [
+      {
+        cmd: "yanzhiti backup create [--scopes a,b] [--out <目录>] [--note <备注>] [--password <密码>] [--upload] [--redact]",
+        zh:
+          "创建备份：数据库走 VACUUM INTO 快照（应用在运行时也是一致副本），选中的文件流式写入 tar + gzip。" +
+          "--password 用 AES-256-GCM 加密（密码不落盘，忘了就解不开，适合放 S3 / 网盘）；" +
+          "--upload 创建后传到已配置的远端存储；--redact 把明文 API Key 抹成空值（要把备份发给别人排错时用）。",
+        en:
+          "Create a backup: the database is snapshotted with VACUUM INTO (consistent even while the app is running) and the selected files stream into tar + gzip. " +
+          "--password encrypts with AES-256-GCM (the password is never stored — if you forget it the backup is unreadable, which is what you want on S3 or a cloud drive); " +
+          "--upload sends it to the configured remote storage; --redact blanks plaintext API keys for sharing a backup when troubleshooting.",
+        notes: [
+          {
+            zh:
+              "模型权重（models/）与推理引擎（engines/）不参与备份：体积大且可重新下载；" +
+              "生成的音频 / 图片 / 视频默认也不备份（显式加 --scopes media 才会带上）。",
+            en:
+              "Model weights (models/) and engine binaries (engines/) are excluded: large and re-downloadable. " +
+              "Generated audio / images / video are off by default too — add --scopes media to include them.",
+          },
+        ],
+        examples: [
+          {
+            cmd: 'yanzhiti backup create --out ~/Backups --note "换机前"',
+            zh: "整机备份到 ~/Backups，带备注。",
+            en: "Full backup into ~/Backups with a note.",
+          },
+          {
+            cmd: "yanzhiti backup create --scopes settings,skills,chats,prompts,memory",
+            zh: "只备份配置、技能、聊天、提示词与记忆（不含大体积媒体）。",
+            en: "Back up only config, skills, chats, prompts and memory (skip bulky media).",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti backup list [--dir <目录>]  ·  yanzhiti backup inspect <file>",
+        zh: "列出备份文件，或预览某份备份的内容、来源机器与警告（不改动任何数据）。",
+        en: "List backup files, or preview a backup's contents, source machine and warnings without touching any data.",
+      },
+      {
+        cmd: "yanzhiti backup remote <list|test|download>",
+        zh:
+          "远端存储（S3 兼容对象存储 / WebDAV 网盘）：list 列出远端备份、test 测试连接、download 把远端备份拉到本地。" +
+          "配置在应用内「设置 → 数据 → 备份与恢复 → 远端存储」填一次（S3: Endpoint/Bucket/Region/AK/SK；" +
+          "WebDAV: 目录 URL/用户名/应用密码，坚果云即 dav.jianguoyun.com）；凭据只存本机，且备份自身会把它们剔除。",
+        en:
+          "Remote storage (S3-compatible object storage / WebDAV): list shows remote backups, test checks the connection, download pulls one to the local backup folder. " +
+          "Configure it once in Settings → Data → Backup & restore → Remote storage (S3: endpoint/bucket/region/keys; " +
+          "WebDAV: folder URL + username + app password, e.g. dav.jianguoyun.com for Nutstore). Credentials stay on this machine and are stripped from backups.",
+        examples: [
+          {
+            cmd: "yanzhiti backup remote test",
+            zh: "验证远端凭据与目录是否可用。",
+            en: "Verify remote credentials and folder access.",
+          },
+          {
+            cmd: "yanzhiti backup create --password-file ~/.yanzhiti-desk-pass --upload",
+            zh: "加密备份并直接上传到远端。",
+            en: "Encrypt a backup and upload it straight to the remote.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti backup restore <file> [--password <密码>] [--scopes a,b] [--yes]",
+        zh:
+          "从备份恢复：默认先自动备份当前数据（pre-restore-*.yanzhibitbackup），再整表替换所选分组。" +
+          "恢复要求应用已退出（需要独占数据库）；应用内「设置 → 数据 → 备份与恢复」支持在线恢复并显示实时进度。",
+        en:
+          "Restore from a backup: current data is backed up first (pre-restore-*.yanzhibitbackup), then the selected groups are replaced table by table. " +
+          "The app must be closed (it needs exclusive access to the database); the in-app Settings → Data → Backup & restore page can restore while running, with live progress.",
+        examples: [
+          {
+            cmd: "yanzhiti backup restore ~/Backups/YANZHITI-DESK-20260912-101500.yanzhibitbackup --scopes settings,skills",
+            zh: "只把设置与技能恢复回来。",
+            en: "Restore only settings and skills.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti backup create|list|inspect  ·  应用内「设置 → 数据 → 备份与恢复」",
+        zh:
+          "备份 / 列表 / 预览不需要应用在运行（内核不依赖应用进程与迁移层，应用起不来时也能先把数据备出来）；" +
+          "界面版另外支持按分组勾选内容、看体积预估、选保存位置、设置密码、配置远端存储并一键上传、" +
+          "远端备份列表直接下载并恢复、剔除密钥、恢复前预览与备份记录管理。",
+        en:
+          "Backup, list and inspect work without the app running (the engine does not depend on the app process or migrations, so you can still get your data out when the app fails to start). " +
+          "The UI additionally offers grouped selection, size estimates, a destination picker, password encryption, remote storage with one-click upload, " +
+          "restoring straight from the remote list, secret redaction, restore preview and backup history management.",
+      },
+    ],
+  },
+  {
+    id: "mount",
+    titleZh: "文件挂载",
+    titleEn: "File mounts",
+    descZh:
+      "管理灵动岛拖入的挂载文件——Agent 通过 /mounts/<mountId>/<filename> 直接读取，无需额外授权。",
+    descEn:
+      "Manage files mounted via the Dynamic Island drag-drop — the Agent reads them through /mounts/<mountId>/<filename> without extra authorization.",
+    entries: [
+      {
+        cmd: "yanzhiti mount list",
+        zh: "列出所有挂载文件：mountId、文件名、大小、类型、虚拟路径与挂载时间。",
+        en: "List all mounted files: mountId, file name, size, type, virtual path and mount time.",
+        examples: [
+          {
+            cmd: "yanzhiti mount list",
+            zh: "查看当前所有挂载文件。",
+            en: "Show all currently mounted files.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti mount unmount <mountId>",
+        zh: "卸载指定挂载项（删除其文件与元数据）。mountId 见 yanzhiti mount list。",
+        en: "Unmount a specific mount (deletes its files and metadata). The mountId is shown by yanzhiti mount list.",
+        examples: [
+          {
+            cmd: "yanzhiti mount unmount m_abc123",
+            zh: "卸载 mountId 为 m_abc123 的挂载项。",
+            en: "Unmount the item with mountId m_abc123.",
+          },
+        ],
+      },
+      {
+        cmd: "yanzhiti mount clear",
+        zh: "清空所有挂载项（一次性删除全部挂载文件与元数据）。",
+        en: "Clear all mounts (delete every mounted file and its metadata in one go).",
+      },
+    ],
+  },
+  {
+    id: "engine",
+    titleZh: "引擎依赖、版本与手册",
+    titleEn: "Engine deps, version, manual",
+    descZh: "排查引擎二进制、检查更新、随时打印完整手册。",
+    descEn: "Check engine binaries, look for updates, print the full manual.",
+    entries: [
+      {
+        cmd: "yanzhiti install",
+        zh: "检查 llama.cpp / vLLM / SGLang / MLX 是否可用，缺失时给出对应安装命令（MLX 只在 macOS 列出）。",
+        en: "Check llama.cpp / vLLM / SGLang / MLX availability and print install commands for what is missing (MLX is macOS-only).",
+      },
+      {
+        cmd: "yanzhiti version  ·  yanzhiti update",
+        zh: "显示版本；检查 GitHub Releases 是否有新版本。",
+        en: "Show the version; check GitHub Releases for updates.",
+      },
+      {
+        cmd: "yanzhiti guide [--md] [--json] [--lang en]",
+        zh: "打印这份完整手册：默认纯文本，--md 输出 Markdown，--json 输出结构化数据，--lang en 输出英文。",
+        en: "Print this manual: plain text by default, --md for Markdown, --json for structured data, --lang en for English.",
+      },
+    ],
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 记忆接入片段（设置页 / 手册共用的可复制配置）
+// ---------------------------------------------------------------------------
+
+export const CLI_MEMORY_SNIPPETS: CliSnippet[] = [
+  {
+    id: "claude",
+    titleZh: "Claude Code",
+    titleEn: "Claude Code",
+    descZh: "写进项目或用户的 MCP 配置即可；用 yanzhiti launch claude 启动时会自动带上等价配置。",
+    descEn:
+      "Drop into your project or user MCP config; yanzhiti launch claude passes the equivalent config automatically.",
+    language: "json",
+    code: `{
+  "mcpServers": {
+    "yanzhiti-desk-memory": {
+      "command": "yanzhiti",
+      "args": ["memory", "mcp"]
+    }
+  }
+}`,
+  },
+  {
+    id: "codex",
+    titleZh: "Codex / ChatGPT",
+    titleEn: "Codex / ChatGPT",
+    descZh:
+      "追加到 ~/.codex/config.toml；yanzhiti launch codex 会把绝对路径写进 yanzhiti-desk-launch profile。",
+    descEn:
+      "Append to ~/.codex/config.toml; yanzhiti launch codex writes the absolute path into the yanzhiti-desk-launch profile.",
+    language: "toml",
+    code: `[mcp_servers.yanzhiti-desk-memory]
+command = "yanzhiti"
+args = ["memory", "mcp"]`,
+  },
+  {
+    id: "opencode",
+    titleZh: "opencode",
+    titleEn: "opencode",
+    descZh: "加入 opencode.json 的顶层 mcp 字段（yanzhiti launch opencode 默认已挂载）。",
+    descEn:
+      "Add to the top-level mcp field of opencode.json (yanzhiti launch opencode mounts it by default).",
+    language: "json",
+    code: `{
+  "mcp": {
+    "yanzhiti-desk-memory": {
+      "type": "local",
+      "command": ["yanzhiti", "memory", "mcp"],
+      "enabled": true
+    }
+  }
+}`,
+  },
+  {
+    id: "http",
+    titleZh: "任意 MCP 客户端（HTTP）",
+    titleEn: "Any MCP client (HTTP)",
+    descZh:
+      "应用在运行时，网关同时提供 Streamable HTTP 的 MCP 服务端（知识库 kb_search / kb_list + 记忆 memory_*）。" +
+      "设置了网关 Key 时需带 Authorization 头；浏览器打开同一地址可进入调试工作台。",
+    descEn:
+      "While the app runs, the gateway also serves MCP over Streamable HTTP (knowledge base kb_search / kb_list plus memory_*). " +
+      "When a gateway key is set, send the Authorization header; opening the same URL in a browser gives you the debug playground.",
+    language: "json",
+    code: `{
+  "mcpServers": {
+    "yanzhiti-desk-gateway": {
+      "type": "http",
+      "url": "{{GATEWAY_URL}}/mcp",
+      "headers": { "Authorization": "Bearer {{GATEWAY_KEY}}" }
+    }
+  }
+}`,
+  },
+  {
+    id: "rest",
+    titleZh: "REST（脚本 / 服务）",
+    titleEn: "REST (scripts & services)",
+    descZh: "网关另有 Mem0 风格的记忆接口，任何程序都能读写同一份记忆库。",
+    descEn:
+      "The gateway also exposes a Mem0-style memory API so any program can read and write the same store.",
+    language: "bash",
+    code: `# 检索
+curl "{{GATEWAY_URL}}/v1/memories?q=关键词&limit=5" \\
+  -H "Authorization: Bearer {{GATEWAY_KEY}}"
+
+# 写入
+curl -X POST "{{GATEWAY_URL}}/v1/memories" \\
+  -H "Authorization: Bearer {{GATEWAY_KEY}}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"content":"偏好用中文回答","category":"preference","tags":["偏好"]}'`,
+  },
+];
+
+/** 手册用到的服务地址默认值（与设置键一致）。 */
+export const CLI_DEFAULT_GATEWAY_URL = "http://127.0.0.1:10000";
+export const CLI_DEFAULT_SERVER_URL = "http://127.0.0.1:8080";
+
+// ---------------------------------------------------------------------------
+// 渲染
+// ---------------------------------------------------------------------------
+
+/** `yanzhiti guide` 的纯文本输出。 */
+export function cliDocText(lang: CliLang = "zh"): string {
+  const L = (zh: string, en: string) => (lang === "zh" ? zh : en);
+  const out: string[] = [];
+  out.push(L(CLI_DOC_TITLE.zh, CLI_DOC_TITLE.en));
+  out.push("");
+  out.push(L(CLI_DOC_INTRO.zh, CLI_DOC_INTRO.en));
+  for (const section of CLI_SECTIONS) {
+    out.push("");
+    out.push(`── ${L(section.titleZh, section.titleEn)} ${"─".repeat(2)}`);
+    out.push(`   ${L(section.descZh, section.descEn)}`);
+    for (const entry of section.entries) {
+      out.push("");
+      out.push(`  ${entry.cmd}`);
+      out.push(`      ${L(entry.zh, entry.en)}`);
+      for (const note of entry.notes ?? []) out.push(`      · ${L(note.zh, note.en)}`);
+      for (const example of entry.examples ?? []) {
+        out.push(`      $ ${example.cmd}`);
+        out.push(`        ${L(example.zh, example.en)}`);
+      }
+    }
+  }
+  out.push("");
+  out.push(`── ${L("记忆接入片段", "Memory wiring snippets")}`);
+  for (const snippet of CLI_MEMORY_SNIPPETS) {
+    out.push("");
+    out.push(`  ${L(snippet.titleZh, snippet.titleEn)} — ${L(snippet.descZh, snippet.descEn)}`);
+    for (const line of snippet.code.split("\n")) out.push(`      ${line}`);
+  }
+  out.push("");
+  out.push(
+    L(
+      "更多：yanzhiti help <命令> 看单命令用法；文档 docs/yanzhiti-cli.md（本手册由 `yanzhiti guide --md` 生成）。",
+      "More: yanzhiti help <command> for a single command; docs at docs/yanzhiti-cli.md (generated by `yanzhiti guide --md`).",
+    ),
+  );
+  return out.join("\n");
+}
+
+/** `yanzhiti guide --md` 的 Markdown 输出，同时是 docs/yanzhiti-cli.md 的正文。 */
+export function cliDocMarkdown(lang: CliLang = "zh"): string {
+  const L = (zh: string, en: string) => (lang === "zh" ? zh : en);
+  const out: string[] = [];
+  out.push(`# ${L(CLI_DOC_TITLE.zh, CLI_DOC_TITLE.en)}`);
+  out.push("");
+  out.push(L(CLI_DOC_INTRO.zh, CLI_DOC_INTRO.en));
+  for (const section of CLI_SECTIONS) {
+    out.push("");
+    out.push(`## ${L(section.titleZh, section.titleEn)}`);
+    out.push("");
+    out.push(L(section.descZh, section.descEn));
+    for (const entry of section.entries) {
+      out.push("");
+      out.push("```bash");
+      out.push(entry.cmd);
+      out.push("```");
+      out.push("");
+      out.push(L(entry.zh, entry.en));
+      for (const note of entry.notes ?? []) out.push(`- ${L(note.zh, note.en)}`);
+      if (entry.examples?.length) {
+        out.push("");
+        for (const example of entry.examples) {
+          out.push(`\`${example.cmd}\` — ${L(example.zh, example.en)}`);
+        }
+      }
+    }
+  }
+  out.push("");
+  out.push(`## ${L("记忆接入片段", "Memory wiring snippets")}`);
+  for (const snippet of CLI_MEMORY_SNIPPETS) {
+    out.push("");
+    out.push(`### ${L(snippet.titleZh, snippet.titleEn)}`);
+    out.push("");
+    out.push(L(snippet.descZh, snippet.descEn));
+    out.push("");
+    out.push(`\`\`\`${snippet.language}`);
+    out.push(snippet.code);
+    out.push("```");
+  }
+  out.push("");
+  out.push("---");
+  out.push("");
+  out.push(
+    L(
+      "本手册由 `yanzhiti guide --md` 生成（源数据：`apps/studio/src/shared/cli-docs.ts`）；设置页「工具 → 命令行」有同内容的可视化版本。",
+      "Generated by `yanzhiti guide --md` (source: `apps/studio/src/shared/cli-docs.ts`); the in-app Settings → Tools → Command line page renders the same data.",
+    ),
+  );
+  out.push("");
+  return out.join("\n");
+}
+
+/** `yanzhiti guide --json`：给脚本 / 后续工具用的结构化数据。 */
+export function cliDocJson() {
+  return JSON.stringify(
+    {
+      title: CLI_DOC_TITLE,
+      intro: CLI_DOC_INTRO,
+      sections: CLI_SECTIONS,
+      snippets: CLI_MEMORY_SNIPPETS,
+    },
+    null,
+    2,
+  );
+}

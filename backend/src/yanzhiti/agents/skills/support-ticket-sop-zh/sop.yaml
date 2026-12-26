@@ -1,0 +1,17 @@
+name: support-ticket-sop
+display_name: 客服工单流
+industry: support
+description: 从钉钉收取工单，多 Agent 协作诊断，人工复核后通过微信回复客户。
+stages:
+  - id: intake
+    skill: dingtalk_channel-zh
+    human_review: false
+  - id: diagnose
+    skill: multi_agent_collaboration-zh
+    human_review: false
+  - id: review
+    skill: human_review_only
+    human_review: true
+  - id: reply
+    skill: wechat_mcp_real_backend
+    human_review: false

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YANZHITI Island</title>
+    <style>
+      html,
+      body,
+      #root {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+    </style>
+    <!-- 主题三轴预判：岛是透明窗口，只挂 data-* 让 island.css 的语义色随主题走，不铺背景。 -->
+    <script>
+      (function () {
+        var PACKS = ["azure", "violet", "teal", "rose", "amber", "graphite"];
+        var SURFACES = ["default", "ink", "slate", "linen"];
+        var STYLES = ["standard", "compact", "soft"];
+        function read(k) {
+          try {
+            return localStorage.getItem(k);
+          } catch (e) {
+            return null;
+          }
+        }
+        function pick(v, list, fallback) {
+          return v && list.indexOf(v) >= 0 ? v : fallback;
+        }
+        var root = document.documentElement;
+        root.setAttribute("data-pack", pick(read("yz-theme-pack"), PACKS, "azure"));
+        root.setAttribute("data-surface", pick(read("yz-theme-surface"), SURFACES, "default"));
+        root.setAttribute("data-style", pick(read("yz-theme-style"), STYLES, "standard"));
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/island/main.tsx"></script>
+  </body>
+</html>

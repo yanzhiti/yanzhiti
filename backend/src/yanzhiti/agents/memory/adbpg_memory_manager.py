@@ -1,0 +1,470 @@
+# -*- coding: utf-8 -*-
+"""ADBPG Memory Manager for YanZhiTi agents.
+
+Provides long-term memory backed by AnalyticDB for PostgreSQL (ADBPG).
+Context compaction is handled natively by YanZhiTi's
+``Agent.compress_context()``; tool result pruning is handled by
+``ToolResultPruningMiddleware``. This class only manages long-term
+memory storage and retrieval.
+"""
+import asyncio
+import logging
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from yanzhiticore.message import Msg, TextBlock
+from yanzhiticore.tool import ToolChunk
+from yanzhiticore.message import ToolResultState
+
+from .adbpg_client import (
+    ADBPGConfig,
+    ADBPGMemoryClient,
+    ConfigurationError,
+    reset_configured_connections,
+)
+from .adbpg_prompts import ADBPG_MEMORY_GUIDANCE_EN, ADBPG_MEMORY_GUIDANCE_ZH
+from .base_memory_manager import BaseMemoryManager, memory_registry
+from ...config.config import load_agent_config
+
+logger = logging.getLogger(__name__)
+
+
+@memory_registry.register("adbpg")
+class ADBPGMemoryManager(BaseMemoryManager):
+    """ADBPG-backed long-term memory manager.
+
+    Delegates storage and retrieval to AnalyticDB for PostgreSQL.
+    Context compaction and tool result pruning are handled by the
+    agent's native compression and ``ToolResultPruningMiddleware``.
+    """
+
+    def __init__(self, working_dir: str, agent_id: str) -> None:
+        super().__init__(working_dir=working_dir, agent_id=agent_id)
+        self._adbpg_config = None
+        self._client: ADBPGMemoryClient | None = None
+        self._effective_agent_id: str = "shared"
+        self._effective_user_id: str = "shared"
+        self._effective_run_id: str = "shared"
+        self._persisted_msg_ids: set[str] = set()
+
+    # ------------------------------------------------------------------
+    # Abstract methods (required)
+    # ------------------------------------------------------------------
+
+    async def start(self) -> None:
+        """Initialize ADBPGMemoryClient from agent config."""
+        agent_config = load_agent_config(self.agent_id)
+        self._adbpg_config = getattr(
+            agent_config.running,
+            "adbpg_memory_config",
+            None,
+        )
+
+        if not self._adbpg_config:
+            logger.warning(
+                "No adbpg_memory_config for agent '%s'. "
+                "Long-term memory DISABLED.",
+                self.agent_id,
+            )
+            self._client = None
+            return
+
+        # Resolve isolation modes
+        cfg = self._adbpg_config
+        self._effective_agent_id = (
+            self.agent_id if cfg.memory_isolation else "shared"
+        )
+
+        try:
+            api_mode = getattr(cfg, "api_mode", "sql")
+            if api_mode == "rest":
+                if not cfg.rest_api_key:
+                    raise ConfigurationError(
+                        "ADBPG REST API key not configured.",
+                    )
+            else:
+                if not cfg.host:
+                    raise ConfigurationError("ADBPG host not configured.")
+
+            config = ADBPGConfig(
+                host=cfg.host,
+                port=cfg.port,
+                user=cfg.user,
+                password=cfg.password,
+                dbname=cfg.dbname,
+                llm_model=cfg.llm_model,
+                llm_api_key=cfg.llm_api_key,
+                llm_base_url=cfg.llm_base_url,
+                embedding_model=cfg.embedding_model,
+                embedding_api_key=cfg.embedding_api_key,
+                embedding_base_url=cfg.embedding_base_url,
+                embedding_dims=cfg.embedding_dims,
+                search_timeout=cfg.search_timeout,
+                pool_minconn=cfg.pool_minconn,
+                pool_maxconn=cfg.pool_maxconn,
+                memory_isolation=cfg.memory_isolation,
+                api_mode=api_mode,
+                rest_api_key=cfg.rest_api_key,
+                rest_base_url=cfg.rest_base_url,
+            )
+        except Exception as e:
+            logger.warning(
+                "ADBPG config incomplete for agent '%s': %s. "
+                "Long-term memory DISABLED.",
+                self.agent_id,
+                e,
+            )
+            self._client = None
+            return
+
+        try:
+            reset_configured_connections()
+            client = ADBPGMemoryClient(config)
+            client.configure()
+            self._client = client
+            logger.info(
+                "ADBPGMemoryManager started for agent '%s'.",
+                self.agent_id,
+            )
+        except Exception as e:
+            logger.warning(
+                "Failed to connect to ADBPG for agent '%s': %s. "
+                "Long-term memory DISABLED.",
+                self.agent_id,
+                e,
+            )
+            self._client = None
+
+    async def close(self) -> bool:
+        """Clean up resources."""
+        self._client = None
+        return True
+
+    def get_memory_prompt(self) -> str:
+        """Return ADBPG memory guidance prompt."""
+        agent_config = load_agent_config(self.agent_id)
+        language = getattr(agent_config, "language", "zh") or "zh"
+        prompts = {
+            "zh": ADBPG_MEMORY_GUIDANCE_ZH,
+            "en": ADBPG_MEMORY_GUIDANCE_EN,
+        }
+        return prompts.get(language, ADBPG_MEMORY_GUIDANCE_EN)
+
+    def list_memory_tools(self) -> list[Callable[..., ToolChunk]]:
+        """Return memory tools exposed to the agent."""
+        return [self.memory_search]
+
+    def get_auto_memory_interval(self) -> int:
+        """Persist ADBPG user messages every turn."""
+        return 1
+
+    # ------------------------------------------------------------------
+    # Optional methods (override)
+    # ------------------------------------------------------------------
+
+    async def summarize(self, messages: list[Msg], **_kwargs) -> str:
+        """Persist user messages to ADBPG via fire-and-forget."""
+        if self._client is None:
+            return ""
+        user_messages = self._filter_user_messages(messages)
+        if not user_messages:
+            return ""
+        for single in user_messages:
+            self._fire_and_forget_add([single])
+        return (
+            f"Persisted {len(user_messages)} user message(s) "
+            f"to ADBPG for agent '{self.agent_id}'."
+        )
+
+    async def auto_memory_search(
+        self,
+        messages: list[Msg] | Msg,
+        agent_name: str = "",
+        **kwargs,
+    ) -> dict | None:
+        """ADBPG memory is available through the explicit search tool."""
+        del messages, agent_name, kwargs
+        return None
+
+    async def auto_memory(
+        self,
+        all_messages: list[Msg],
+        **kwargs,
+    ) -> None:
+        """Persist new user messages to ADBPG every turn.
+
+        ADBPG server-side handles fact extraction, so we persist on every
+        turn (interval=1) without filtering by interval config.
+        """
+        if self._client is None:
+            return
+
+        # Only persist messages not already sent
+        new_messages = [
+            msg
+            for msg in all_messages
+            if msg.role == "user" and msg.id not in self._persisted_msg_ids
+        ]
+        if not new_messages:
+            return
+
+        user_messages = self._filter_user_messages(new_messages)
+        for single in user_messages:
+            self._fire_and_forget_add([single])
+
+        # Track persisted message IDs
+        for msg in new_messages:
+            self._persisted_msg_ids.add(msg.id)
+
+    # ------------------------------------------------------------------
+    # Tool function
+    # ------------------------------------------------------------------
+
+    async def memory_search(
+        self,
+        query: str,
+        max_results: int = 5,
+        min_score: float = 0.1,
+    ) -> ToolChunk:
+        """Search memories from both ADBPG and local memory files.
+
+        Combines results from two sources:
+        1. ADBPG database (semantic search)
+        2. Local MEMORY.md and memory/*.md files (keyword matching)
+
+        Args:
+            query (`str`):
+                The semantic search query.
+            max_results (`int`, optional):
+                Maximum number of results. Defaults to 5.
+            min_score (`float`, optional):
+                Minimum relevance score. Defaults to 0.1.
+
+        Returns:
+            `ToolChunk`:
+                Search results with source and content.
+        """
+        parts: list[str] = []
+
+        # Source 1: ADBPG semantic search
+        if self._client is not None:
+            try:
+                loop = asyncio.get_event_loop()
+                results = await loop.run_in_executor(
+                    None,
+                    lambda: self._client.search_memory(
+                        query=query,
+                        user_id=self._effective_user_id,
+                        agent_id=self._effective_agent_id,
+                        limit=max_results,
+                    ),
+                )
+                for item in results or []:
+                    content = item.get("content", item.get("memory", ""))
+                    score = item.get("score", 0)
+                    if score < min_score or not content:
+                        continue
+                    idx = len(parts) + 1
+                    parts.append(
+                        f"[{idx}] (adbpg, score: {score:.2f})\n{content}",
+                    )
+            except Exception as e:
+                logger.warning("ADBPG memory search failed: %s", e)
+
+        # Source 2: Local memory files (keyword match)
+        try:
+            local_hits = self._search_local_memory_files(
+                query,
+                max_results=max(max_results - len(parts), 3),
+            )
+            for filepath, snippet in local_hits:
+                idx = len(parts) + 1
+                parts.append(f"[{idx}] (file: {filepath})\n{snippet}")
+        except Exception as e:
+            logger.warning("Local memory file search failed: %s", e)
+
+        if not parts:
+            return ToolChunk(
+                is_last=True,
+                state=ToolResultState.SUCCESS,
+                content=[
+                    TextBlock(type="text", text="No relevant memories found."),
+                ],
+            )
+
+        return ToolChunk(
+            is_last=True,
+            state=ToolResultState.SUCCESS,
+            content=[
+                TextBlock(type="text", text="\n\n".join(parts[:max_results])),
+            ],
+        )
+
+    async def search(
+        self,
+        query: str,
+        top_k: int = 3,
+        use_llm: bool = False,
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        """Structured search used by ``search_combined`` fusion.
+
+        ADBPG already indexes memories per ``user_id`` (portable across
+        agents of the same user), so this returns those hits as dicts.
+        """
+        results: list[dict[str, Any]] = []
+        if self._client is not None:
+            try:
+                loop = asyncio.get_event_loop()
+                hits = await loop.run_in_executor(
+                    None,
+                    lambda: self._client.search_memory(
+                        query=query,
+                        user_id=self._effective_user_id,
+                        agent_id=self._effective_agent_id,
+                        limit=top_k,
+                    ),
+                )
+                for item in hits or []:
+                    results.append(
+                        {
+                            "memory": item.get("content", item.get("memory", "")),
+                            "score": item.get("score", 0.5),
+                            "metadata": {
+                                "backend": "adbpg",
+                                "memory_id": item.get("id"),
+                                "user_id": self._effective_user_id,
+                            },
+                        }
+                    )
+            except Exception as e:
+                logger.warning("ADBPG structured search failed: %s", e)
+        return results
+
+    async def correct_memory(
+        self,
+        memory_id: str,
+        corrected_content: str | None = None,
+        feedback: str | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Correct an ADBPG memory (rewrite or append feedback)."""
+        if self._client is None:
+            return {"status": "disabled", "memory_id": memory_id}
+        try:
+            ok = self._client.update_memory(
+                memory_id=memory_id,
+                content=corrected_content,
+                feedback=feedback,
+            )
+            return {"status": "ok" if ok else "failed", "memory_id": memory_id}
+        except Exception as e:
+            logger.warning("ADBPG correct failed: %s", e)
+            return {"status": "error", "memory_id": memory_id, "error": str(e)}
+
+    async def feedback(
+        self,
+        query: str,
+        memory_id: str | None = None,
+        rating: float | None = None,
+        comment: str | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        if memory_id and self._client is not None:
+            try:
+                self._client.update_memory(
+                    memory_id=memory_id, feedback=comment
+                )
+                return {"status": "ok", "memory_id": memory_id}
+            except Exception as e:
+                return {"status": "error", "error": str(e)}
+        return {"status": "ok", "noted": True}
+
+    # ------------------------------------------------------------------
+    # Private helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _filter_user_messages(messages: list[Msg]) -> list[dict]:
+        """Extract role=user messages for ADBPG storage."""
+        return [
+            {
+                "role": "user",
+                "content": (
+                    msg.get_text_content()
+                    if hasattr(msg, "get_text_content")
+                    else str(msg.content)
+                ),
+            }
+            for msg in messages
+            if msg.role == "user"
+        ]
+
+    def _fire_and_forget_add(self, user_messages: list[dict]) -> None:
+        """Store messages to ADBPG in a background daemon thread."""
+        if self._client is None:
+            return
+        agent_id = self._effective_agent_id
+        user_id = self._effective_user_id
+        run_id = self._effective_run_id
+        client = self._client
+
+        def _do_add() -> None:
+            try:
+                client.add_memory(
+                    messages=user_messages,
+                    user_id=user_id,
+                    run_id=run_id,
+                    agent_id=agent_id,
+                )
+            except Exception as e:
+                logger.error(f"Background memory add failed: {e}")
+
+        thread = threading.Thread(target=_do_add, daemon=True)
+        thread.start()
+
+    def _search_local_memory_files(
+        self,
+        query: str,
+        max_results: int = 3,
+    ) -> list[tuple[str, str]]:
+        """Keyword-search MEMORY.md and memory/*.md files."""
+        workspace = Path(self.working_dir).expanduser()
+        candidates: list[Path] = []
+
+        memory_md = workspace / "MEMORY.md"
+        if memory_md.is_file():
+            candidates.append(memory_md)
+
+        memory_dir = workspace / "memory"
+        if memory_dir.is_dir():
+            candidates.extend(sorted(memory_dir.glob("*.md")))
+
+        if not candidates:
+            return []
+
+        tokens = {t for t in query.lower().split() if len(t) >= 2}
+        if not tokens:
+            return []
+
+        scored: list[tuple[float, str, str]] = []
+        for filepath in candidates:
+            try:
+                text = filepath.read_text(encoding="utf-8")
+            except Exception:
+                continue
+            paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+            for para in paragraphs:
+                lower = para.lower()
+                hits = sum(1 for t in tokens if t in lower)
+                if hits == 0:
+                    continue
+                score = hits / len(tokens)
+                rel_path = str(filepath.relative_to(workspace))
+                snippet = para if len(para) <= 500 else para[:500] + "..."
+                scored.append((score, rel_path, snippet))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [(path, snippet) for _, path, snippet in scored[:max_results]]

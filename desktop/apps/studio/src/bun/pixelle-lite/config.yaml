@@ -1,0 +1,18 @@
+# Pixelle-Video Lite configuration
+# All schema fields have defaults; this file only overrides what's needed.
+
+project_name: "Pixelle-Video-Lite"
+
+# LLM (placeholder for smoke test; worker.py injects real/mock config via init)
+llm:
+  api_key: "sk-placeholder"
+  base_url: "http://localhost:9999/v1"
+  model: "mock-llm"
+
+# TTS defaults (schema path: comfyui.tts.local)
+comfyui:
+  tts:
+    inference_mode: "local"
+    local:
+      voice: "zh-CN-YunjianNeural"
+      speed: 1.2

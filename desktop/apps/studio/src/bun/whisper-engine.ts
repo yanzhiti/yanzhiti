@@ -1,0 +1,423 @@
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "fs";
+import path from "path";
+import { WHISPER_CPP_RELEASE_TAG, WHISPER_CPP_REPO } from "../shared/whispercpp";
+import { beginEngineDownload, endEngineDownload, reportEngineDownload } from "./engine-progress";
+import {
+  fetchAssetFromSources,
+  extractArchiveSafe,
+  githubReleaseUrls,
+  officialWithMirrors,
+} from "./mirror-download";
+import { getDataDir } from "./paths";
+import { spawnSync } from "./proc";
+
+/**
+ * whisper.cpp 本地识别引擎（whisper-cli / whisper-server）的一键安装。
+ *
+ * 上游新版 Release 不再发布 macOS CLI 二进制（只有 Linux/Windows 资产），
+ * macOS 因此走 conda-forge 官方预编译包（whisper.cpp + 依赖 llvm-openmp / libcxx，
+ * 自带 @rpath 可迁移布局），其余平台走 GitHub Release 资产。统一解压到
+ * userData/engines/whispercpp/current/，识别时优先于 PATH（brew 等）使用。
+ */
+
+export type WhisperEngineInfo = {
+  installed: boolean;
+  version: string | null;
+  binaryPath: string | null;
+  /** 当前平台是否支持一键安装。 */
+  supported: boolean;
+};
+
+function getEnginesDir(): string {
+  return getDataDir("engines", "whispercpp");
+}
+
+/** 引擎安装根目录：conda 布局为 bin/ + lib/；Linux/Windows 资产直接在根下。 */
+function getEngineRoot(): string {
+  return path.join(getEnginesDir(), "current");
+}
+
+function getSearchPath(): string {
+  const home = process.env.HOME ?? "";
+  const extra = [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    home ? `${home}/.local/bin` : "",
+    home ? `${home}/bin` : "",
+  ];
+  const current = process.env.PATH ?? "";
+  return [...extra, current].join(path.delimiter);
+}
+
+async function findOnPath(name: string): Promise<string | null> {
+  const p = Bun.which(name, { PATH: getSearchPath() });
+  return p ?? null;
+}
+
+/** 应用内置的 whisper 二进制（userData/engines/whispercpp/current/bin 或根目录）。 */
+function bundledBinary(name: "whisper-cli" | "whisper-server"): string | null {
+  // Windows Release 资产里的文件名带 .exe（whisper-cli.exe），macOS conda 包不带。
+  const candidates = process.platform === "win32" ? [`${name}.exe`, name] : [name];
+  for (const dir of [path.join(getEngineRoot(), "bin"), getEngineRoot()]) {
+    for (const candidate of candidates) {
+      const p = path.join(dir, candidate);
+      if (existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+/** 找到 whisper 二进制：优先应用内置引擎，其次 PATH（brew 等）。 */
+export async function resolveWhisperBinary(
+  name: "whisper-cli" | "whisper-server",
+): Promise<string | null> {
+  try {
+    const bundled = bundledBinary(name);
+    if (bundled) return bundled;
+  } catch {}
+  return await findOnPath(name);
+}
+
+export async function getWhisperEngineInfo(): Promise<WhisperEngineInfo> {
+  const [cli, server] = await Promise.all([
+    resolveWhisperBinary("whisper-cli"),
+    resolveWhisperBinary("whisper-server"),
+  ]);
+  let version: string | null = null;
+  try {
+    const marker = path.join(getEngineRoot(), "VERSION");
+    if (existsSync(marker)) version = (await Bun.file(marker).text()).trim() || null;
+  } catch {
+    // ignore
+  }
+  return {
+    installed: !!cli || !!server,
+    version,
+    binaryPath: cli ?? server ?? null,
+    supported: process.platform === "darwin" || releaseAssetName() !== null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 安装收尾
+// ---------------------------------------------------------------------------
+
+/** 保证二进制可执行并写入版本标记。 */
+async function finalize(engineRoot: string, version: string): Promise<void> {
+  for (const name of ["whisper-cli", "whisper-server"] as const) {
+    const p = bundledBinary(name);
+    if (p) {
+      try {
+        chmodSync(p, 0o755);
+      } catch {
+        // Windows 无 POSIX 权限
+      }
+    }
+  }
+  try {
+    await Bun.write(path.join(engineRoot, "VERSION"), version);
+  } catch {
+    // ignore
+  }
+}
+
+function cleanupStaging(staging: string): void {
+  rmSync(staging, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------------------
+// macOS：conda-forge 官方预编译包
+// ---------------------------------------------------------------------------
+
+type CondaFile = { pkg: string; version: string; basename: string } | null;
+
+/** 锚定 conda-forge 的 whisper.cpp 及其依赖（llvm-openmp / libcxx），取当前平台最新。 */
+async function fetchCondaFile(pkg: string): Promise<CondaFile> {
+  try {
+    const res = await fetch(`https://api.anaconda.org/package/conda-forge/${pkg}`, {
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      latest_version?: string;
+      files?: { basename?: string; version?: string }[];
+    };
+    const version = json.latest_version;
+    if (!version || !Array.isArray(json.files)) return null;
+    const subdir =
+      process.platform === "darwin" ? (process.arch === "arm64" ? "osx-arm64" : "osx-64") : "";
+    const file = json.files.find(
+      (f) =>
+        f.version === version &&
+        f.basename?.startsWith(`${subdir}/`) &&
+        f.basename.endsWith(".conda"),
+    );
+    if (!file?.basename) return null;
+    return { pkg, version, basename: file.basename };
+  } catch {
+    return null;
+  }
+}
+
+/** conda 包下载地址（官方 + 国内镜像回退）。 */
+function condaUrls(f: NonNullable<CondaFile>): string[] {
+  const { pkg, version, basename } = f;
+  const rel = `${pkg}/${version}/${basename}`;
+  return [
+    `https://api.anaconda.org/download/conda-forge/${rel}`,
+    `https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/${rel}`,
+    `https://mirrors.sjtug.sjtu.edu.cn/anaconda/cloud/conda-forge/${rel}`,
+  ];
+}
+
+/** 解压 .conda（zip 内含 pkg-*.tar.zst 数据包）到 staging。 */
+async function extractCondaArchive(tmp: string, staging: string): Promise<void> {
+  const unzip = spawnSync(["unzip", "-q", "-o", tmp, "-d", staging], {
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 120_000,
+  });
+  if (unzip.exitCode !== 0) {
+    throw new Error(`conda 解压失败：${unzip.stderr.toString().slice(-200)}`);
+  }
+  const data = readdirSync(staging).find((n) => n.startsWith("pkg-") && n.endsWith(".tar.zst"));
+  if (!data) throw new Error("conda 包内缺少 pkg 数据");
+  // bsdtar 可自动识别 zstd；个别系统不支持时再显式加 --zstd。
+  let tar = spawnSync(["tar", "-xf", path.join(staging, data), "-C", staging], {
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 120_000,
+  });
+  if (tar.exitCode !== 0) {
+    tar = spawnSync(["tar", "--zstd", "-xf", path.join(staging, data), "-C", staging], {
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 120_000,
+    });
+  }
+  if (tar.exitCode !== 0) {
+    throw new Error(`conda 数据解压失败：${tar.stderr.toString().slice(-200)}`);
+  }
+  for (const n of readdirSync(staging)) {
+    if (n.endsWith(".tar.zst") || n === "metadata.json") {
+      rmSync(path.join(staging, n), { force: true });
+    }
+  }
+}
+
+/**
+ * 下载并合并 whisper.cpp + llvm-openmp + libcxx 三个 conda 包到引擎目录。
+ * （libomp / libc++ 是 whisper.cpp 的运行依赖，合并后即可脱离 conda 使用。）
+ */
+async function downloadCondaEngine(): Promise<{ ok: boolean; error?: string; version?: string }> {
+  const [whisper, omp, cxx] = await Promise.all([
+    fetchCondaFile("whisper.cpp"),
+    fetchCondaFile("llvm-openmp"),
+    fetchCondaFile("libcxx"),
+  ]);
+  for (const f of [whisper, omp, cxx]) {
+    if (!f) {
+      return { ok: false, error: "无法获取 whisper.cpp 的 macOS 预编译包（conda-forge 不可达）" };
+    }
+  }
+  const cfgs = [whisper!, omp!, cxx!];
+  const version = whisper!.version;
+
+  mkdirSync(getEnginesDir(), { recursive: true });
+  const staging = path.join(getEnginesDir(), `.staging-${process.pid}`);
+  cleanupStaging(staging);
+  mkdirSync(staging, { recursive: true });
+
+  for (const f of cfgs) {
+    const basename = f.basename.split("/").pop()!;
+    const tmp = path.join(getEnginesDir(), `.${basename}`);
+    const condaAll = condaUrls(f);
+    const label = `whisper.cpp 依赖包 ${f.pkg}`;
+    // 三个 conda 包串行下载，逐包 begin（进度按当前包的总量走，不跨包累加）。
+    beginEngineDownload("whisper.cpp", label);
+    try {
+      const res = await fetchAssetFromSources({
+        urls: await officialWithMirrors(condaAll[0]!, condaAll.slice(1)),
+        dest: tmp,
+        what: label,
+        source: "asr",
+        onProgress: (p) => reportEngineDownload("whisper.cpp", p.received, p.total),
+        accept: async (file) => {
+          try {
+            await extractCondaArchive(file, staging);
+            return null;
+          } catch (e) {
+            // 解压失败：铺白 staging，别让下一个源读到上一个源的脏数据。
+            rmSync(staging, { recursive: true, force: true });
+            mkdirSync(staging, { recursive: true });
+            return e instanceof Error ? e.message : String(e);
+          }
+        },
+      });
+      rmSync(tmp, { force: true });
+      if (!res.ok) {
+        cleanupStaging(staging);
+        return { ok: false, error: `whisper.cpp 引擎安装失败（${f.pkg}）：${res.error}` };
+      }
+    } finally {
+      endEngineDownload("whisper.cpp");
+    }
+  }
+
+  const engineRoot = getEngineRoot();
+  rmSync(engineRoot, { recursive: true, force: true });
+  try {
+    renameSync(staging, engineRoot);
+  } catch (e) {
+    cleanupStaging(staging);
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  await finalize(engineRoot, version);
+  return bundledBinary("whisper-cli")
+    ? { ok: true, version }
+    : { ok: false, error: "安装后未找到 whisper-cli" };
+}
+
+// ---------------------------------------------------------------------------
+// Linux / Windows：GitHub Release 资产
+// ---------------------------------------------------------------------------
+
+/** GitHub Release 资产文件名（Linux / Windows）。 */
+function releaseAssetName(): string | null {
+  if (process.platform === "linux" && process.arch === "x64")
+    return "whisper-bin-ubuntu-x64.tar.gz";
+  if (process.platform === "linux" && process.arch === "arm64")
+    return "whisper-bin-ubuntu-arm64.tar.gz";
+  if (process.platform === "win32" && process.arch === "x64") return "whisper-bin-x64.zip";
+  return null;
+}
+
+/** 在解压目录里定位“内容根”（Linux / Windows 资产顶层即含 whisper-cli 的目录）。 */
+function findContentRoot(root: string): string | null {
+  const stack = [{ dir: root, depth: 0 }];
+  // Windows zip 资产里的名字带 .exe（llama-engine 同款处理）。
+  const wanted =
+    process.platform === "win32" ? ["whisper-cli.exe", "whisper-cli"] : ["whisper-cli"];
+  while (stack.length > 0) {
+    const { dir, depth } = stack.pop()!;
+    try {
+      const entries = readdirSync(dir, { withFileTypes: true });
+      if (entries.some((e) => e.isFile() && wanted.includes(e.name))) return dir;
+      if (depth < 4) {
+        for (const e of entries) {
+          if (e.isDirectory()) stack.push({ dir: path.join(dir, e.name), depth: depth + 1 });
+        }
+      }
+    } catch {
+      // unreadable entry — skip
+    }
+  }
+  return null;
+}
+
+async function installGitHubRelease(
+  tmp: string,
+  version: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const engineRoot = getEngineRoot();
+  rmSync(engineRoot, { recursive: true, force: true });
+  // 注意：不能预创建 engineRoot —— Windows 上 rename 到已存在目录会 EPERM，
+  // 一键安装会在最后一步失败并留下空 current（与 llama-engine 同一个坑）。
+
+  const staging = path.join(getEnginesDir(), `.staging-${process.pid}`);
+  cleanupStaging(staging);
+  mkdirSync(staging, { recursive: true });
+  try {
+    // bsdtar 自动嗅探 gzip / zip；Windows 下 PATH 的 GNU tar 读不了 .zip 且把
+    // 盘符当远程主机 —— extractArchiveSafe 统一处理（学 llama-engine 的教训）。
+    const tar = extractArchiveSafe(tmp, staging);
+    if (tar.exitCode !== 0) throw new Error(tar.stderr.slice(-200));
+  } catch (e) {
+    cleanupStaging(staging);
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+
+  const contentRoot = findContentRoot(staging);
+  if (!contentRoot) {
+    cleanupStaging(staging);
+    return { ok: false, error: "解压后未找到 whisper-cli" };
+  }
+
+  try {
+    renameSync(contentRoot, engineRoot);
+  } catch {
+    // 兜底：rename 失败（占用/跨卷）时退回复制。
+    rmSync(engineRoot, { recursive: true, force: true });
+    try {
+      cpSync(contentRoot, engineRoot, { recursive: true });
+    } catch (e2) {
+      cleanupStaging(staging);
+      return { ok: false, error: e2 instanceof Error ? e2.message : String(e2) };
+    }
+  }
+  cleanupStaging(staging);
+  await finalize(engineRoot, version);
+  return bundledBinary("whisper-cli")
+    ? { ok: true }
+    : { ok: false, error: "安装后未找到 whisper-cli" };
+}
+
+// ---------------------------------------------------------------------------
+// 入口
+// ---------------------------------------------------------------------------
+
+/**
+ * 一键安装 whisper.cpp 引擎（whisper-cli / whisper-server 均含）：
+ * - macOS：conda-forge 预编译包（whisper.cpp + llvm-openmp + libcxx，多镜像回退）
+ * - Linux / Windows：GitHub Release 资产（多镜像回退）
+ * 已安装（应用内置或 PATH 已有）时直接返回成功。
+ */
+export async function downloadWhisperEngine(): Promise<{
+  ok: boolean;
+  error?: string;
+  version?: string;
+}> {
+  const installed = await resolveWhisperBinary("whisper-cli");
+  if (installed) {
+    return { ok: true, version: (await getWhisperEngineInfo()).version ?? undefined };
+  }
+
+  if (process.platform === "darwin") {
+    return await downloadCondaEngine();
+  }
+
+  const asset = releaseAssetName();
+  if (!asset) {
+    return {
+      ok: false,
+      error: `当前平台（${process.platform}/${process.arch}）暂不支持自动安装 whisper.cpp，请手动安装 whisper-cli / whisper-server 并加入 PATH`,
+    };
+  }
+
+  mkdirSync(getEnginesDir(), { recursive: true });
+  const tmp = path.join(getEnginesDir(), `.engine-${asset}`);
+  beginEngineDownload("whisper.cpp", "whisper.cpp 引擎");
+  try {
+    const res = await fetchAssetFromSources({
+      urls: await githubReleaseUrls(WHISPER_CPP_REPO, WHISPER_CPP_RELEASE_TAG, asset),
+      dest: tmp,
+      what: "whisper.cpp 引擎",
+      source: "asr",
+      onProgress: (p) => reportEngineDownload("whisper.cpp", p.received, p.total),
+      accept: async (file) => {
+        const r = await installGitHubRelease(file, WHISPER_CPP_RELEASE_TAG);
+        return r.ok ? null : (r.error ?? "安装失败");
+      },
+    });
+    rmSync(tmp, { force: true });
+    if (!res.ok) return { ok: false, error: res.error };
+  } finally {
+    endEngineDownload("whisper.cpp");
+  }
+  return { ok: true, version: WHISPER_CPP_RELEASE_TAG };
+}
+
+/** 删除应用内置的引擎（PATH 上的不受影响）。 */
+export function deleteWhisperEngine(): void {
+  rmSync(getEngineRoot(), { recursive: true, force: true });
+}

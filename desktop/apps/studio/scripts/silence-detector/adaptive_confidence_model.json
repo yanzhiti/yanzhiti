@@ -1,0 +1,24 @@
+{
+  "featureNames": [
+    "tool_success_rate",
+    "user_rating_rate",
+    "failure_density",
+    "sample_size_norm",
+    "tool_x_rating",
+    "failure_x_sample",
+    "has_enough_samples",
+    "one_minus_failure"
+  ],
+  "weights": [
+    -6.421904270676734, -5.500797871993254, 2.731143163033031, -0.06702290638777458,
+    -1.4563854068121855, 1.4420298412687778, 1.6403717418940622, -0.8818247323884426
+  ],
+  "bias": -0.006884313558657855,
+  "metrics": {
+    "trainAccuracy": 0.945,
+    "cvAccuracy": 0.9412500000000001,
+    "cvStd": 0.004999999999999994,
+    "cvF1": 0.796445417888717,
+    "nSamples": 1600
+  }
+}

@@ -1,0 +1,424 @@
+/*
+ * 主题系统 · 三轴派生层（配色包 × 底色 × 风格）
+ *
+ * 设计依据：docs/theme-system-plan.md（含 WorkBuddy 皮肤机制调研）。
+ * 硬规则：本文件不写字面 hex/oklch 色值，全部从 Appica 的 --secondary-emphasis
+ *        与 --background/--foreground 派生（oklch(from ...) + color-mix）。
+ *
+ * 为什么选择器用 html[data-*] 而不是 :root：
+ *   index.css 的 :root/.dark 会把前景色加深一档；三轴覆盖必须与其分层互不踩踏。
+ *   把三轴挂在 html 的属性上，明暗（.dark）仍是独立的一维，正交不打架。
+ *
+ * 加载顺序：index.css 里放在 tokens.css 之后 —— brand 色阶要用到 --surface-0。
+ */
+
+/* ------------------------------------------------------------------ */
+/* 1. 品牌色阶锚点 + 9 槽位                                             */
+/* ------------------------------------------------------------------ */
+/*
+ * 两种锚点策略：
+ *  - azure（默认）：锚点直接取 Appica 的 --foreground-intense（浅色墨黑 / 深色近白），
+ *    不做任何色相旋转 —— 这样默认强调色与接入主题系统前的近黑 accent 完全一致，零回归。
+ *  - 其余包：锚点取 Appica 高饱和角色 --secondary-emphasis（浅深同值），旋转色相换色。
+ *    primary 不能用（浅色近无彩墨、深色纯白，旋转看不出变化）。
+ *
+ * 每个配色包只改三个参数：--brand-anchor / --brand-h（色相角）/ --brand-c（饱和度倍率）。
+ * 槽位对齐 WorkBuddy 皮肤的"主色 + 10%/14%/24% alpha"完整链条。
+ *
+ * ⚠️ --brand-h / --swatch-h 必须是【无单位数值】。相对颜色 oklch(from ...) 里的 h
+ * 关键字是 number（度数值），calc(h + 40deg) 属于 number+angle 类型错误，会让整条
+ * oklch() 计算无效、背景变透明（曾导致设置页 6 个色块只剩一个白圈）。要写 40，不要写 40deg。
+ */
+html {
+  /*
+   * 固化锚点基准：这是 Appica --secondary-emphasis 的字面快照 oklch(0.623 0.214 259.815)。
+   * 必须写成字面值而非 var(--secondary-emphasis)：下方"主色重绑"会把 secondary-emphasis
+   * 改写为 brand-solid，而 brand-solid 派生自 brand-anchor → brand-anchor-base，
+   * 若这里再引用 secondary-emphasis 就构成循环依赖 → 整条 oklch() 失效变透明（已实证）。
+   * Appica 换色板时需同步此值；E2E 有门禁比对它与 secondary-emphasis。
+   */
+  --brand-anchor-base: oklch(0.623 0.214 259.815);
+  /* 默认 azure = 中性锚点 */
+  --brand-anchor: var(--foreground-intense);
+  --brand-h: 0;
+  --brand-c: 1;
+  --brand-l: 0.42;
+
+  --brand-solid: oklch(
+    from var(--brand-anchor) var(--brand-l) calc(c * var(--brand-c)) calc(h + var(--brand-h))
+  );
+  --brand-text: oklch(
+    from var(--brand-anchor) 0.38 calc(c * var(--brand-c)) calc(h + var(--brand-h))
+  );
+  --brand-hover: oklch(from var(--brand-solid) calc(l - 0.05) c h);
+  --brand-soft: oklch(from var(--brand-anchor) l c calc(h + var(--brand-h)) / 0.08);
+  --brand-muted: oklch(from var(--brand-anchor) l c calc(h + var(--brand-h)) / 0.14);
+  --brand-active: oklch(from var(--brand-anchor) l c calc(h + var(--brand-h)) / 0.24);
+  --brand-border: oklch(from var(--brand-anchor) l c calc(h + var(--brand-h)) / 0.28);
+  --brand-skeleton: oklch(from var(--brand-anchor) l c calc(h + var(--brand-h)) / 0.1);
+  --brand-tint: color-mix(in oklab, var(--brand-solid) 12%, var(--surface-0));
+  --brand-on-color: var(--foreground-inverse);
+}
+
+/*
+ * azure 特殊：锚点已是前景色本身，直接用锚点原值（不锁明度、不缩放），
+ * 保证浅色 = 墨黑 / 深色 = 近白，与现状逐像素一致。
+ */
+html[data-pack="azure"] {
+  --brand-solid: var(--foreground-intense);
+  --brand-text: var(--foreground);
+  --brand-hover: var(--foreground-strong);
+  --brand-on-color: var(--foreground-inverse);
+}
+
+/*
+ * 深色档：彩色包提亮到 0.72，文字换深墨（--foreground-inverse 在深色 = 墨黑），
+ * 保证亮彩色底上 ≥4.5:1；azure 由上面的锚点规则自动跟随（白底 + 深墨字），无需覆盖。
+ */
+.dark:not([data-pack="azure"]) {
+  --brand-l: 0.72;
+  --brand-text: oklch(
+    from var(--brand-anchor) 0.82 calc(c * var(--brand-c)) calc(h + var(--brand-h))
+  );
+  --brand-hover: oklch(from var(--brand-solid) calc(l + 0.05) c h);
+  --brand-on-color: var(--foreground-inverse);
+}
+
+/* ---- 配色包：高饱和包切到彩色锚点 + 旋转色相 ---- */
+html[data-pack="violet"] {
+  --brand-anchor: var(--brand-anchor-base);
+  --brand-h: 40;
+  --brand-c: 1;
+}
+html[data-pack="teal"] {
+  --brand-anchor: var(--brand-anchor-base);
+  --brand-h: -75;
+  --brand-c: 0.95;
+}
+html[data-pack="rose"] {
+  --brand-anchor: var(--brand-anchor-base);
+  --brand-h: -245;
+  --brand-c: 1;
+}
+html[data-pack="amber"] {
+  --brand-anchor: var(--brand-anchor-base);
+  --brand-h: -185;
+  --brand-c: 0.9;
+}
+html[data-pack="graphite"] {
+  --brand-anchor: var(--brand-anchor-base);
+  --brand-h: 0;
+  --brand-c: 0.08;
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. 底色轴：背景三阶 + 边框明度                                       */
+/* ------------------------------------------------------------------ */
+/*
+ * default 不覆盖任何变量 —— 直接用 tokens.css 的 --surface-0/1/2（源自 Appica），
+ * 这保证默认零回归。其余三档从 --background 派生明度/色度，不引入新色值。
+ * 同时调整前景色阶，保证深浅搭配可读（ink/slate 一定会是深底浅字，
+ * linen 一定是浅底深字，与 UI_THEME 的明暗正交）——
+ * 但前景覆盖只在对应 data-surface 下生效，且用相对于 --background 的派生值。
+ */
+
+/* 纯黑底：Linear 式近黑画布 —— 表面压到 ~#0a0a0f（微蓝非纯黑），
+ * 四级阶梯靠明度差而非堆叠阴影；前景维持高对比、不随底色变暗。 */
+html[data-surface="ink"] {
+  --surface-0: oklch(0.08 0.016 264);
+  --surface-1: oklch(0.12 0.018 264);
+  --surface-2: oklch(0.17 0.02 264);
+  --surface-3: oklch(0.22 0.02 264);
+  --foreground: oklch(0.93 0.01 258.338);
+  --foreground-muted: oklch(0.8 0.022 261.325);
+  --foreground-subtle: oklch(0.68 0.027 264.364);
+  --foreground-strong: oklch(0.96 0.006 264.531);
+  --foreground-intense: oklch(1 0 0);
+  --foreground-inverse: oklch(0.16 0.034 264.665);
+}
+
+/* 深灰底：比 ink 略亮的冷灰 */
+html[data-surface="slate"] {
+  --surface-0: oklch(from var(--background) 0.21 0.018 h);
+  --surface-1: oklch(from var(--background) 0.26 0.018 h);
+  --surface-2: oklch(from var(--background) 0.31 0.017 h);
+  --surface-3: oklch(from var(--background) 0.36 0.016 h);
+  --foreground: oklch(0.93 0.01 258.338);
+  --foreground-muted: oklch(0.8 0.022 261.325);
+  --foreground-subtle: oklch(0.68 0.027 264.364);
+  --foreground-strong: oklch(0.96 0.006 264.531);
+  --foreground-intense: oklch(1 0 0);
+  --foreground-inverse: oklch(0.16 0.034 264.665);
+}
+
+/* 暖白底：浅暖色表面 + 深墨前景 */
+html[data-surface="linen"] {
+  --surface-0: oklch(0.97 0.012 85);
+  --surface-1: oklch(0.94 0.016 82);
+  --surface-2: oklch(0.9 0.02 80);
+  --surface-3: oklch(0.86 0.022 78);
+  --foreground: oklch(0.34 0.03 256.802);
+  --foreground-muted: oklch(0.44 0.027 264.364);
+  --foreground-subtle: oklch(0.58 0.022 261.325);
+  --foreground-strong: oklch(0.28 0.034 259.733);
+  --foreground-intense: oklch(0.16 0.034 264.665);
+  --foreground-inverse: oklch(1 0 0);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. 风格轴：圆角倍率 / 描边 / 阴影强度 / 密度                          */
+/* ------------------------------------------------------------------ */
+/*
+ * Appica 的 --radius-sm/md/lg 全部 calc 自 --radius，所以覆盖 --radius 一处
+ * 就能整链传导。style-radius-scale 供 Agent 工作台（--pi-* 圆角）独立引用。
+ *
+ * 密度轴接在 Tailwind 的 --spacing 基准上：所有间距工具类都是
+ * calc(var(--spacing) * N)，改一处即可让全应用间距同步收紧/放松，
+ * 不必逐类改写。standard=1 时 --spacing 等于 Tailwind 默认 0.25rem（零回归）；
+ * compact 收紧间距；soft 只放大圆角、密度维持标准。
+ * 工作台 .pi-agent 内部那套 calc(Npx * ui-scale) 是独立像素节奏，不受密度影响。
+ */
+html {
+  --style-radius-scale: 1;
+  --style-density: 1;
+  /* Tailwind 4 间距基准：所有 p/m/gap/space 工具类都 calc 自它。
+     乘密度后全应用间距随风格轴联动；standard=1 时与默认值逐像素一致。 */
+  --spacing: calc(0.25rem * var(--style-density));
+}
+html[data-style="compact"] {
+  --style-radius-scale: 0.7;
+  --style-density: 0.85;
+  --radius: 0.6rem;
+}
+html[data-style="soft"] {
+  --style-radius-scale: 1.4;
+  --radius: 1.15rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. 语义别名：把主界面的强调元素从近无彩的 primary 换成 brand          */
+/* ------------------------------------------------------------------ */
+/*
+ * 只有"强调"元素换色：选中态 / 链接 / 进度 / 图表主色 / 焦点圈。
+ * 保留 primary 原样供中性按钮与正文使用；这些别名以 --brand 命名，
+ * 业务代码按需引用（P0 仅提供变量，不批量改写所有 class）。
+ */
+html {
+  --color-brand-solid: var(--brand-solid);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-tint: var(--brand-tint);
+  --focus-ring: var(--brand-border);
+}
+
+/*
+ * 让配色包真正"整体生效"：把 Appica 的主色角色绑定到 brand 色阶。
+ * Appica 组件（主按钮 / 选中态 / 链接 / 开关 / Tabs）一律读 --primary*，
+ * 只派生 --brand-* 而不接回 --primary 的话，界面除焦点圈外几乎不变 ——
+ * 这正是"选了配色包却看不出变化"的根因。
+ *
+ * 只对非 azure 包重绑（azure 保持 Appica 中性墨/白，零回归）。
+ * · --primary        = brand-solid：实心主按钮，对比度已按明暗两档验证 ≥6:1
+ * · --primary-foreground = brand-on-color：按钮上的反色文字（浅色白 / 深色墨）
+ * · subtle/soft/muted/strong = 品牌色阶的 tint/soft/text/solid，覆盖 hover 与次级态
+ * · --secondary-emphasis 也旋转，让进度条 / 链接等走 secondary 的组件一并跟上
+ *
+ * specificity：html[data-pack] (0,1,1) > Appica :root/.dark (0,1,0)，
+ * 且本文件在 index.css 的 @import 链末尾加载，故能稳定覆盖。
+ */
+html[data-pack]:not([data-pack="azure"]) {
+  --primary: var(--brand-solid);
+  --primary-foreground: var(--brand-on-color);
+  --primary-subtle: var(--brand-tint);
+  --primary-soft: var(--brand-soft);
+  --primary-muted: var(--brand-text);
+  --primary-strong: var(--brand-solid);
+  --secondary: var(--brand-solid);
+  --secondary-emphasis: var(--brand-solid);
+  --secondary-foreground: var(--brand-on-color);
+  --secondary-soft: var(--brand-muted);
+  --secondary-subtle: var(--brand-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. 设置页配色包色块预览                                              */
+/* ------------------------------------------------------------------ */
+/*
+ * 每个色块按钮只带 data-swatch 属性，色值同样从 --secondary-emphasis 派生
+ * （与色阶同一锚点），业务代码不出现任何硬编码色。L 固定 0.55 让六档色块
+ * 在浅/深底下都清晰可辨。
+ */
+[data-swatch] {
+  --swatch: oklch(
+    from var(--brand-anchor-base) 0.55 calc(c * var(--swatch-c, 1)) calc(h + var(--swatch-h, 0))
+  );
+}
+[data-swatch="azure"] {
+  --swatch-c: 0.18;
+  --swatch-h: 0;
+}
+[data-swatch="violet"] {
+  --swatch-c: 1;
+  --swatch-h: 40;
+}
+[data-swatch="teal"] {
+  --swatch-c: 0.95;
+  --swatch-h: -75;
+}
+[data-swatch="rose"] {
+  --swatch-c: 1;
+  --swatch-h: -245;
+}
+[data-swatch="amber"] {
+  --swatch-c: 0.9;
+  --swatch-h: -185;
+}
+[data-swatch="graphite"] {
+  --swatch-c: 0.08;
+  --swatch-h: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. 视觉皮肤：主内容区渐变壁纸                                        */
+/* ------------------------------------------------------------------ */
+/*
+ * 为什么需要这一层：只把 --primary 换成彩色，界面上只有按钮/链接/文字变色，
+ * 大块画布仍是同一片灰 —— 用户看到的就是"主题只是字变色"。WorkBuddy 的皮肤
+ * 差异主要来自整块背景。这里用【纯 CSS 渐变】做一层低对比壁纸，铺在主内容区
+ * （.pi-main 与 sidebar-inset），不动左侧导航和顶栏；颜色仍从单一锚点派生，
+ * 不写死任何 hex/oklch 字面色。
+ *
+ * 双层选择器设计：
+ *  - html[data-pack=...] 给真实画布设 --skin-h/--skin-c，--skin-image 在 html 上
+ *    以该色相算一次并继承给主内容区；
+ *  - [data-skin-preview=...] 给主题选择卡单独设同样的参数，并在卡片元素上
+ *    重新计算 --skin-image（自定义属性在声明元素上求值），这样卡片缩略图能
+ *    预览任意主题，不受当前激活主题影响。
+ * 色相偏移复用 --swatch-h 的数值（见第 5 节），改色相时两处同步、E2E 有门禁。
+ */
+html,
+[data-skin-preview] {
+  --skin-h: 0;
+  --skin-c: 1;
+  /*
+   * 壁纸强度乘数（Linear 纪律：壁纸克制、不抢内容）：
+   * 默认 / 浅色底 = 0.7（由 1 收敛约三成：整片 65% 光晕盖住主内容区时，
+   * 卡片与边框会被底色染上色相、对比度更弱，收敛后主区回到中性）；
+   * 深色底色轴覆盖为 0.32，让近黑底上的光晕收敛成极淡冷光，不干扰正文。
+   * 预览卡不在此处定值：它的缩略图只有 40~64px（见第 6 节末尾），
+   * 由 [data-skin-preview] 单独放大到 1.7 才能辨识色相。
+   */
+  --skin-strength: 0.7;
+  /*
+   * 两层叠加：左上主光晕 + 右下辅光晕。
+   * 圆心必须落在画布【内侧】（22% 14% / 82% 86%），透明点推到 80%+：
+   * 旧版圆心在 10% 4% / 96% 100%（画布外角）+ 透明点 64%，有色区大部分落在
+   * 画布外，浅色底上几乎看不见（真浏览器截图实证），与「整块背景有氛围」的目标相悖。
+   * 删掉原第三层 repeating-radial-gradient 同心涟漪：alpha 0.035 肉眼不可见，
+   * 却让每帧多算一层渐变——无视觉收益的纯开销。
+   * 明度 0.56~0.6、基准 alpha ≤ 0.28（深色再乘 --skin-strength 收敛），
+   * 深浅两底正文对比度都充足。
+   */
+  --skin-image:
+    radial-gradient(
+      65% 65% at 22% 14%,
+      oklch(
+        from var(--brand-anchor-base) 0.6 calc(c * var(--skin-c)) calc(h + var(--skin-h)) /
+          calc(0.28 * var(--skin-strength))
+      ),
+      transparent 82%
+    ),
+    radial-gradient(
+      60% 60% at 82% 86%,
+      oklch(
+        from var(--brand-anchor-base) 0.56 calc(c * var(--skin-c)) calc(h + var(--skin-h)) /
+          calc(0.18 * var(--skin-strength))
+      ),
+      transparent 80%
+    );
+}
+/* 深色底色轴：壁纸收敛为极淡冷光（乘数 0.32，不删结构、不改色相）。 */
+html[data-surface="ink"],
+html[data-surface="slate"] {
+  --skin-strength: 0.32;
+}
+html[data-pack="azure"],
+[data-skin-preview="azure"] {
+  --skin-h: 0;
+  --skin-c: 0.06;
+}
+html[data-pack="violet"],
+[data-skin-preview="violet"] {
+  --skin-h: 40;
+  --skin-c: 1;
+}
+html[data-pack="teal"],
+[data-skin-preview="teal"] {
+  --skin-h: -75;
+  --skin-c: 0.95;
+}
+html[data-pack="rose"],
+[data-skin-preview="rose"] {
+  --skin-h: -245;
+  --skin-c: 1;
+}
+html[data-pack="amber"],
+[data-skin-preview="amber"] {
+  --skin-h: -185;
+  --skin-c: 0.9;
+}
+html[data-pack="graphite"],
+[data-skin-preview="graphite"] {
+  --skin-h: 0;
+  --skin-c: 0.1;
+}
+
+/*
+ * 只给彩色包铺壁纸：azure（跟随系统 / 浅色 / 深色）保持零回归的纯色底。
+ * background-attachment: fixed 让两层光晕都以视口为基准，.pi-main 与其父级
+ * sidebar-inset 出现两层时坐标一致、无接缝；.pi-main 自带 background-color，
+ * 渐变以半透明叠加其上，正文区可读。
+ */
+html[data-pack]:not([data-pack="azure"]) .pi-main,
+html[data-pack]:not([data-pack="azure"]) [data-slot="sidebar-inset"] {
+  background-image: var(--skin-image);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/*
+ * 主题选择卡缩略图：直接复用同一段渐变配方。
+ */
+[data-skin-preview] {
+  background-image: var(--skin-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /*
+   * 缩略图只有 40~64px 高，主画布那套 alpha 0.28/0.18 是为整屏设计的，
+   * 在这么小的面积上光晕被稀释到看不见。预览卡单独放大强度让色相可辨，
+   * 只影响缩略图，不动真实画布。
+   */
+  --skin-strength: 1.7;
+}
+
+/*
+ * 每张卡的缩略图必须展示【该预设自己的明暗】，而不是继承当前激活主题——
+ * 后者会让「深色」卡在浅色界面下显示成白底，8 张卡几乎一样、预览失去意义
+ * （真浏览器截图实证）。data-preview-mode 由 THEME_PRESETS.preview 提供：
+ *  - dark：固定深底浅字，半透明彩色光晕在深底上也更醒目
+ *  - light：固定浅底深字
+ *  - auto（跟随系统）：不覆盖，沿用当前 --background/--foreground 即可
+ * 覆盖这两个变量后，卡内 bg-background / text-foreground / bg-foreground/25
+ * 的骨架会一并跟随，无需改组件里的 Tailwind 类。
+ */
+[data-skin-preview][data-preview-mode="dark"] {
+  --background: oklch(0.17 0.018 260);
+  --foreground: oklch(0.93 0.01 258);
+}
+[data-skin-preview][data-preview-mode="light"] {
+  --background: oklch(0.985 0.008 85);
+  --foreground: oklch(0.32 0.03 256);
+}

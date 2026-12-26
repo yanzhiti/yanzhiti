@@ -1,0 +1,14 @@
+name: daily-news-digest
+display_name: 每日资讯摘要
+description: 每天定时把指定主题的热点整理成摘要推送到频道；可单独执行，也可交给 cron 技能实例化为周期任务。
+engine: skill
+target: news-zh
+goal_template: "请整理关于 {topic} 的今日热点（不超过 10 条），每条给出标题、要点与来源链接，最后附一段 100 字总览。"
+inputs:
+  topic:
+    default: AI 与科技
+    required: false
+    desc: 关注主题
+schedule:
+  cron: "0 8 * * *"
+  enabled: false

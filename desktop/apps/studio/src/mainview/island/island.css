@@ -1,0 +1,1885 @@
+/* 灵动岛：轮廓与命中区域由主进程 SetWindowRgn 按同一份 polygon 裁出
+   （shared/island.ts → islandOutline）。这里不画圆角：任何 CSS 圆角都会和裁形
+   区域错位，出现「看着圆的、点着方的」。
+
+   视觉上不再复刻参考项目皮肤：色板 / 字体 / 图标全部对齐 YANZHITI DESK 的
+   Appica 语义令牌（深色基底 oklch(0.13 0.028 261.692) + 系统字体栈 +
+   Lucide）。收敛尺寸见 shared/island.ts：收起 168×32、展开 420×240
+   （B17 左厢宠物：左厢世界竖条 132px 整高，右厢内容区）。 */
+
+:root {
+  --island-bg: oklch(0.13 0.028 261.692);
+  --island-surface: oklch(0.18 0.024 261.692);
+  --island-surface-hover: oklch(0.22 0.024 261.692);
+  --white: oklch(0.985 0 0);
+  --gray: oklch(0.78 0.012 261.692);
+  --dim: oklch(0.63 0.015 261.692);
+  /*
+   * 强调色锚点（浅深通用的高饱和蓝）。岛是独立 CSS 入口，不加载主窗 theme.css，
+   * 所以在这里按 html[data-pack] 旋转同一锚点复现色包 —— 与主窗色阶同源观感。
+   */
+  --accent-anchor: oklch(0.68 0.13 250);
+  /* 与 theme.css 同理：h 关键字是无单位数值，--accent-h 绝不能带 deg。 */
+  --accent-h: 0;
+  --accent: oklch(from var(--accent-anchor) l c calc(h + var(--accent-h)));
+  --accent-soft: oklch(from var(--accent-anchor) l c calc(h + var(--accent-h)) / 0.14);
+  --ok: oklch(0.74 0.15 155);
+  --warn: oklch(0.78 0.16 80);
+  --err: oklch(0.62 0.21 25);
+  /* 危险色锚点：此前文件末尾引用 --island-error 却从未定义，一直回退到写死的
+     红色值（不跟随主题/配色包）。改为显式别名，末尾三处红色从它派生。 */
+  --island-error: var(--err);
+  --stroke: oklch(1 0 0 / 0.08);
+  /* 进度槽是「未完成的进度」= 可读的界面元素：8% 白只有 1.22:1，实测几乎看不见，
+     提到 14%（约 1.45:1）后空槽和填充同时可辨，仍不会变成亮条。 */
+  --track: oklch(1 0 0 / 0.14);
+  /* 失败态的底面：在 surface 上叠一点红，保持 L 不变（标题仍是白字，对比度不受影响）。 */
+  --island-surface-error: oklch(0.225 0.045 25);
+}
+
+/* 配色包：旋转强调色色相（与主窗 THEME_PACK_SPECS 同一组偏移，无单位） */
+html[data-pack="violet"] {
+  --accent-h: 40;
+}
+html[data-pack="teal"] {
+  --accent-h: -75;
+}
+html[data-pack="rose"] {
+  --accent-h: -245;
+}
+html[data-pack="amber"] {
+  --accent-h: -185;
+}
+html[data-pack="graphite"] {
+  --accent-h: 0;
+  --accent-anchor: oklch(0.68 0.02 250);
+}
+
+/* 底色变体：岛是深色挂件，ink/slate 只调深浅，linen/default 保持原深色基底
+   （岛不做浅色底——它是贴在桌面顶部的常驻条，浅底会失去"浮层"感）。 */
+html[data-surface="ink"] {
+  --island-bg: oklch(0.09 0.02 261.692);
+  --island-surface: oklch(0.14 0.02 261.692);
+  --island-surface-hover: oklch(0.18 0.02 261.692);
+}
+html[data-surface="slate"] {
+  --island-bg: oklch(0.19 0.018 261.692);
+  --island-surface: oklch(0.24 0.018 261.692);
+  --island-surface-hover: oklch(0.28 0.018 261.692);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  font-family:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  color: var(--white);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+/* 窗口 = 轮廓包围盒；肩宽部分的空白靠系统区域裁掉。岛体只铺在 clip-path 轮廓内
+   （clip-path 与 SetWindowRgn 由 shared/island.ts 的同一份点生成）。 */
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* B30d：背景必须不透明并铺满整个窗口矩形——岛形完全由 SetWindowRgn 裁。
+     严禁再给 stage/island 加 CSS clip-path 或圆角：WebView2 背景是白，
+     任何 0<alpha<255 的页面像素（clip/圆角的 AA 边缘）都会被渲成纯白，
+     即岛外缘白线/白环的根因；region 外 alpha 无关紧要（直接被裁掉），
+     region 内只要保持不透明就不会有白边。 */
+  background: var(--island-bg);
+}
+
+.island {
+  position: absolute;
+  background: var(--island-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* 内描边 + 顶部高光；外投影要扩大窗口包围盒，按清单放到二期。 */
+  box-shadow:
+    inset 0 0 0 1px var(--stroke),
+    inset 0 1px 0 oklch(1 0 0 / 0.06);
+}
+
+/* ---------------- 收起态 / 公共头部 ---------------- */
+
+.header {
+  height: 32px;
+  min-height: 32px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  /* B15 拖岛：头带 = 拖拽把手（grab）兼「点岛回主窗」（pointer 语义由行为决定）。
+     user-select 防拖动选中文字；touch-action 关掉触摸滚动语义让 pointer 事件
+     不被浏览器手势打断。 */
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+/* 按住未越过死区：轻微按压感（预告「抓手了」），越死区后由 .dragging 接管。 */
+.header:active {
+  filter: brightness(1.14);
+}
+
+/* 收起态整条岛都是拖拽把手（B15：左右竖条的条身也捏得住），头带同款反馈。 */
+.island:not(.open) {
+  cursor: grab;
+}
+.island:not(.open) .header:active {
+  filter: brightness(1.14);
+}
+
+/* 拖拽中：整岛轻微提亮，与松手后的弹簧落位形成「拿起 → 放下」的物理感。 */
+.island.dragging {
+  filter: brightness(1.07);
+}
+
+.brand-mark {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--white);
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
+.pill-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+/* ---------------- 展开态内容 ---------------- */
+
+/* 左右 12px = 与 header 内边距同一条竖线：收起的品牌字、展开的页头图标、行卡片的
+   左边缘全部落在 12px 上（此前行卡片用 10px，比页头多出 2px，看着「挂」在外面）。 */
+.detail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 12px 6px;
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* 左侧 6px：行内文字（6 + 点 6 + 间距 6）正好落在页头标题的 30px 竖线上。 */
+  padding: 6px 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--island-surface);
+  flex: 0 0 auto;
+}
+
+.row.tone-error {
+  background: var(--island-surface-error);
+}
+
+/* 下载行压成单行（152px 的面板里一屏要放得下两条；原来「标题 + 百分比 + 进度条」
+   两行半的结构只能塞 1.6 条，第二条永远被切一半）。进度条改成行底的一条 2px 线。 */
+.row.download {
+  position: relative;
+  padding: 6px 8px 7px 6px;
+}
+
+.download-status {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.row.download .track {
+  position: absolute;
+  left: 6px;
+  right: 8px;
+  bottom: 3px;
+  height: 2px;
+  margin-top: 0;
+}
+
+.row.clickable {
+  cursor: pointer;
+}
+
+.row.clickable:hover {
+  background: var(--island-surface-hover);
+}
+
+/* B19b 灵宠选择移到主窗设置页：岛上灵宠页与其 .pet-avatar/.active-pet 样式退场。 */
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.row-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-sub {
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* HITL 行标题尾部的风险标签：小号灰字，不与类型文案争层级。 */
+.row-risk {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+/* 可点行的尾部箭头：暗示「点进去能到具体页面」，不放按钮以免挤压文字。 */
+.row-arrow {
+  color: var(--dim);
+  flex: 0 0 auto;
+}
+
+.track {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.track > i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 180ms linear;
+}
+
+/* 数据源没有百分比（技能安装只有阶段）时的不确定进度条：
+   不能编一个数字，但也不能让行看起来停住了。 */
+.track.indeterminate > i {
+  width: 32%;
+  animation: island-track-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes island-track-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+/* 空态不是一句灰字：图标定调 + 一句说明 + 一句「去哪才能有内容」。
+   B16 后正文区 ~102px，18 + 14 + 13 只占 45px，不挤。 */
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  padding: 0 12px;
+}
+
+.empty-icon {
+  color: var(--dim);
+  margin-bottom: 1px;
+}
+
+.empty-title {
+  font-size: 11px;
+  color: var(--gray);
+  line-height: 1.3;
+}
+
+.empty-hint {
+  font-size: 11px;
+  color: var(--dim);
+  line-height: 1.35;
+  max-width: 280px;
+}
+
+/* ---------------- 状态点 ---------------- */
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--dim);
+}
+
+.dot.dim {
+  background: oklch(1 0 0 / 0.28);
+}
+
+.dot.green {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px oklch(0.74 0.15 155 / 0.14);
+}
+
+.dot.blue {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px oklch(0.68 0.13 250 / 0.14);
+}
+
+.dot.amber {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px oklch(0.78 0.16 80 / 0.14);
+}
+
+.dot.red {
+  background: var(--err);
+  box-shadow: 0 0 0 3px oklch(0.62 0.21 25 / 0.16);
+}
+
+.dot.pulse {
+  animation: island-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes island-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------------- 按钮：深色主按钮用 Appica primary（白底深字） ---------------- */
+
+button {
+  appearance: none;
+  border: 0;
+  background: var(--island-surface);
+  color: var(--gray);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition:
+    background 140ms ease-out,
+    color 140ms ease-out;
+}
+
+button:hover {
+  background: var(--island-surface-hover);
+  color: var(--white);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button.primary {
+  background: var(--white);
+  color: var(--island-bg);
+}
+
+button.primary:hover {
+  background: oklch(0.94 0 0);
+}
+
+button.ghost {
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--dim);
+}
+
+button.ghost:hover {
+  background: transparent;
+  color: var(--white);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------------- 分页：24px 位移 + 14/4px 页码点 ---------------- */
+
+.page-head {
+  flex: 0 0 auto;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+
+/* 页头的图标 + 标题 + 计数作为一个整体参与翻页动画；右侧翻页箭头保持静止，
+   否则每次翻页按钮自己也在动，点第二下会「追」不到目标。 */
+.page-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 起点不能是 opacity:0：帧同步下第一帧整块内容都是空的，60fps 录屏里就是一帧
+   「全黑闪一下」。从 0.45 起步既保留淡入，又保证每一帧都有内容。 */
+@keyframes island-head-next {
+  from {
+    opacity: 0.45;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes island-head-prev {
+  from {
+    opacity: 0.45;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-title.anim-next {
+  animation: island-head-next 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.page-title.anim-prev {
+  animation: island-head-prev 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* 翻页控件：NOACTIVATE 窗口收不到滚轮 / 键盘，主力入口是这两个箭头，
+   再加指针横拖（见 island-app.tsx 的 onPointerUp）。 */
+.page-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+button.nav-btn {
+  padding: 4px;
+  background: transparent;
+  color: var(--dim);
+  border-radius: 6px;
+  line-height: 0;
+}
+
+button.nav-btn:hover {
+  background: var(--island-surface);
+  color: var(--white);
+}
+
+button.nav-btn:disabled {
+  opacity: 0.3;
+  background: transparent;
+}
+
+/* 12px 文字配 12px 图标时图标显小；13px 是「同字号但不抢字重」的平衡点。 */
+.page-icon {
+  color: var(--white);
+  flex: 0 0 auto;
+}
+
+.page-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--white);
+  white-space: nowrap;
+}
+
+.page-count {
+  margin-left: 2px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.page-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* 下载/通知页内容会超出高度、出现 3px 滚动条；不预留槽位的话，翻页时内容宽度
+     在「有 / 无滚动条」之间跳 3px —— 看起来就是整页横向抖一下。 */
+  scrollbar-gutter: stable;
+}
+
+/* 列表超出一屏、且下面还有内容时，底部 10px 渐隐把「切一半」变成「还有内容」的
+   提示；滚到底就移除（否则最后一行自己的进度条也被渐隐掉）。 */
+.page-body.more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+}
+
+.page-body::-webkit-scrollbar {
+  width: 3px;
+}
+
+.page-body::-webkit-scrollbar-thumb {
+  background: oklch(1 0 0 / 0.16);
+  border-radius: 99px;
+}
+
+@keyframes island-page-next {
+  from {
+    opacity: 0.45;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes island-page-prev {
+  from {
+    opacity: 0.45;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-body.anim-next {
+  animation: island-page-next 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.page-body.anim-prev {
+  animation: island-page-prev 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.page-dots {
+  flex: 0 0 auto;
+  height: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* 未激活的页码点也是可点的界面元素：24% 白在黑底上实测 1.97:1，几乎看不见；
+   36% 白约 3.1:1（过非文本 3:1 的线），同时仍在激活的白色药丸之下一个层级。
+   B3（P1-3）：4px 视觉不动，命中热区用 ::after 外扩到 16px——纯命中层不挤
+   相邻元素，之前 4px 实测几乎点不中。div → button（可聚焦、可读屏）。 */
+.page-dot {
+  position: relative;
+  appearance: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  width: 4px;
+  height: 4px;
+  border-radius: 99px;
+  background: oklch(1 0 0 / 0.36);
+  cursor: pointer;
+  transition:
+    width 180ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 180ms ease-out;
+}
+
+.page-dot::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.page-dot.active {
+  width: 14px;
+  background: var(--white);
+}
+
+/* B4 操作失败轻提示：岛底部小胶囊，2.6s 自动消失（渲染层定时器）。 */
+.act-fail {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: oklch(0.55 0.19 27 / 0.92);
+  color: var(--white);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: act-fail-in 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes act-fail-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---------------- 岛民世界（B5，island-world.tsx） ----------------
+   B14 双带 → B17 左厢宠物：展开体 flex 行布局（.island-body），世界层是
+   左侧固定 132px 宽的竖条（上空云月 / 中部草坡白泽+树+火山 / 底部海湾），
+   内容区占右厢整高。两厢互不重叠——舞台里的白泽、气泡、树、火山任何
+   时刻都完整可见。pointer-events none（可点元素单独开），动画全是渲染层
+   transform/opacity，不改窗口尺寸节奏（Loomy 固定窗口模型教训）。 */
+
+.island-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.world {
+  position: relative;
+  flex: 0 0 auto;
+  width: 132px;
+  height: auto;
+  align-self: stretch;
+  pointer-events: none;
+  transition: opacity 120ms linear;
+}
+
+/* 内容厢（B17 左厢）：与世界竖条各占一列、互不重叠，层级只是历史保险。 */
+.header,
+.detail {
+  position: relative;
+  z-index: 1;
+}
+
+.world-hot {
+  pointer-events: auto;
+}
+
+/* B8 白泽开口气泡：渲染层淡入显隐，不碰窗口尺寸节奏；不接指针。 */
+.world-bubble {
+  pointer-events: none;
+  animation: world-bubble-in 180ms ease-out;
+}
+
+@keyframes world-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 皮影戏道具（B7 §1.B）：分镜来自真实工具事件；全部是渲染层 transform/opacity，
+   不碰窗口尺寸节奏。transform-origin 用像素值对齐 SVG 坐标。 */
+.world-prop {
+  pointer-events: none;
+}
+
+.play-pen {
+  animation: play-pen-wiggle 1.1s ease-in-out infinite;
+  transform-origin: 54px 145px;
+}
+
+@keyframes play-pen-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+.play-telescope {
+  animation: play-telescope-tilt 2.4s ease-in-out infinite;
+  transform-origin: 97px 104px;
+}
+
+@keyframes play-telescope-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.play-lantern {
+  animation: play-lantern-swing 2.6s ease-in-out infinite;
+}
+
+@keyframes play-lantern-swing {
+  0%,
+  100% {
+    transform: rotate(4deg);
+  }
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+
+/* 小纸船：从母船分出 → 漂远 → 淡出（四散归队的分镜，循环）。 */
+.play-paperboat {
+  animation: play-paperboat-drift 5s ease-in-out infinite;
+}
+
+@keyframes play-paperboat-drift {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    transform: translate(8px, -1.5px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(16px, 0);
+    opacity: 0;
+  }
+}
+
+.play-pour {
+  animation: play-pour-tip 1.8s ease-in-out infinite;
+}
+
+@keyframes play-pour-tip {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(24deg);
+  }
+}
+
+.play-stream {
+  animation: play-stream-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes play-stream-pulse {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* 白泽是「按住拖出岛」的抓取点：grab 光标预告手势（B6 拖拽进出）。 */
+.world-pet-grab {
+  cursor: grab;
+}
+
+/* B27 长按蓄力：按住到拎起的 250ms 给「被捏住」的视觉承接。只动 filter，
+   不碰 transform —— 住民身上同时挂着呼吸 / 蹦跳 / 避雨位移，抢 transform
+   通道会把动画打断，反而更不丝滑。 */
+.world-pet-grabbing {
+  cursor: grabbing;
+  filter: brightness(1.14) drop-shadow(0 0 3px oklch(0.85 0.1 195 / 0.55));
+  transition: filter 120ms ease-out;
+}
+
+/* 世界配色：都在 Appica 语义层的亮度带里，深色基底上可读、不抢行内容。 */
+.world-sea {
+  fill: oklch(0.26 0.05 250 / 0.85);
+}
+
+.world-wave {
+  stroke: oklch(0.68 0.13 250 / 0.35);
+  stroke-width: 1.2;
+}
+
+.world-ground {
+  fill: oklch(0.21 0.03 155 / 0.95);
+}
+
+.world-canopy {
+  fill: oklch(0.42 0.07 155 / 0.75);
+}
+
+.world-volcano {
+  fill: oklch(0.24 0.03 25 / 0.95);
+}
+
+.world-hull {
+  fill: oklch(0.28 0.03 261.692 / 0.95);
+  stroke: oklch(1 0 0 / 0.14);
+  stroke-width: 0.6;
+}
+
+.world-cloud {
+  fill: oklch(0.78 0.012 261.692 / 0.3);
+}
+
+.world-basin {
+  fill: oklch(1 0 0 / 0.14);
+  stroke: oklch(1 0 0 / 0.14);
+}
+
+.world-water {
+  fill: oklch(0.68 0.13 250 / 0.75);
+}
+
+/* 数据源没有百分比：水位小幅波动，不编数字（与不确定进度条同纪律）。 */
+.world-water.indeterminate {
+  animation: island-water-sway 1.6s ease-in-out infinite;
+}
+
+/* ---------------- B29 真实天气：天空层 ----------------
+ * 天色只由「昼夜（shared/solar.ts 日出日落）+ 真实天象（wttr.in）」决定，
+ * 一个主题变量都不引用 —— 岛上的天空跟窗外走，不跟应用主题走。
+ * condition 为 null（无数据 / 已关闭）时只有昼夜天色底，不画天象。 */
+
+/* 白天：晴 / 少云的天蓝；阴雨雾雷整体压灰压暗。 */
+.world .world-sky {
+  fill: oklch(0.88 0.055 235);
+}
+
+.world.wx-overcast .world-sky,
+.world.wx-fog .world-sky {
+  fill: oklch(0.74 0.02 240);
+}
+
+.world.wx-rain .world-sky {
+  fill: oklch(0.62 0.035 245);
+}
+
+.world.wx-storm .world-sky {
+  fill: oklch(0.45 0.05 260);
+}
+
+.world.wx-snow .world-sky {
+  fill: oklch(0.82 0.015 250);
+}
+
+/* 夜里统一深空色（月/星画在天空层之上；雨雪雾夜里相应更暗一档）。 */
+.world.night .world-sky {
+  fill: oklch(0.2 0.045 262);
+}
+
+.world.night.wx-overcast .world-sky,
+.world.night.wx-fog .world-sky {
+  fill: oklch(0.17 0.03 260);
+}
+
+.world.night.wx-rain .world-sky,
+.world.night.wx-storm .world-sky {
+  fill: oklch(0.14 0.03 262);
+}
+
+/* 太阳：呼吸光晕（与月亮 world-moon-breathe 同节奏）。 */
+.world-sun-halo {
+  fill: oklch(0.9 0.09 85 / 0.35);
+  animation: world-moon-breathe 6s ease-in-out infinite;
+}
+
+.world-sun-core {
+  fill: oklch(0.87 0.13 85);
+}
+
+/* 天象云：比下载隐喻云更实（真实天气是环境本体）。 */
+.world-wx-cloud {
+  fill: oklch(0.97 0.005 250 / 0.85);
+}
+
+.world.wx-overcast .world-wx-cloud,
+.world.wx-rain .world-wx-cloud,
+.world.wx-storm .world-wx-cloud {
+  fill: oklch(0.55 0.015 250 / 0.8);
+}
+
+.world.wx-snow .world-wx-cloud {
+  fill: oklch(0.9 0.008 250 / 0.85);
+}
+
+.world.night .world-wx-cloud {
+  fill: oklch(0.35 0.02 260 / 0.6);
+}
+
+.world-wx-cloud.c2 {
+  animation: wx-cloud-drift 9s ease-in-out infinite alternate;
+}
+
+.world-wx-cloud.c3 {
+  animation: wx-cloud-drift 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes wx-cloud-drift {
+  from {
+    transform: translateX(-3px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+
+/* 雨丝：错相斜落循环（translate + opacity，不碰布局）。 */
+.wx-raindrop {
+  stroke: oklch(0.8 0.04 250 / 0.55);
+  stroke-width: 1;
+  stroke-linecap: round;
+  animation: wx-rain-fall 0.9s linear infinite;
+}
+
+.world.night .wx-raindrop {
+  stroke: oklch(0.65 0.03 250 / 0.4);
+}
+
+@keyframes wx-rain-fall {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+
+/* 雷暴：低频闪电。 */
+.wx-bolt-line {
+  fill: none;
+  stroke: oklch(0.9 0.09 95);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  animation: wx-bolt-flash 5.2s ease-in-out infinite;
+}
+
+@keyframes wx-bolt-flash {
+  0%,
+  88%,
+  100% {
+    opacity: 0;
+  }
+  90%,
+  94% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.2;
+  }
+}
+
+/* 雪花：错相飘落 + 轻摆。 */
+.wx-snowflake {
+  fill: oklch(0.98 0.003 250 / 0.9);
+  animation: wx-snow-fall 4.5s linear infinite;
+}
+
+@keyframes wx-snow-fall {
+  from {
+    transform: translateY(-10px) translateX(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(60px) translateX(5px);
+    opacity: 0;
+  }
+}
+
+/* 雾带：横向缓漂。 */
+.wx-fog-band {
+  fill: oklch(0.9 0.01 250 / 0.28);
+  animation: wx-fog-drift 11s ease-in-out infinite alternate;
+}
+
+.wx-fog-band.f2 {
+  animation-duration: 15s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes wx-fog-drift {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+
+/* 收起态小太阳（与 header-moon 同位对偶）。 */
+.header-sun-halo {
+  fill: oklch(0.9 0.09 85 / 0.3);
+  animation: world-moon-breathe 6s ease-in-out infinite;
+}
+
+.header-sun-core {
+  fill: oklch(0.87 0.13 85);
+}
+
+@keyframes island-water-sway {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+.world-blush {
+  fill: oklch(0.8 0.07 350 / 0.55);
+}
+
+.pet-mini {
+  display: block;
+}
+
+/* 白泽表情里的 zZ 用 currentColor：站在 .world-pet（继承白色文字色）上。 */
+.world-pet {
+  color: var(--white);
+}
+
+/* B9 岛上白泽的尾巴：常驻轻摆（渲染层动画，不碰窗口节奏）；
+   基点锚在身后（fill-box 左下），白泽身体右缘外可见。 */
+.world-pet-tail {
+  transform-box: fill-box;
+  transform-origin: 8% 94%;
+  animation: world-pet-tail-sway 3.4s ease-in-out infinite;
+}
+
+@keyframes world-pet-tail-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+/* B9.5 岛上白泽待机呼吸：世界也在呼吸（happy 时由 world-pet-hop 顶替）。 */
+.world-pet-idle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-pet-breathe 4.2s ease-in-out infinite;
+}
+
+@keyframes world-pet-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+/* B9.5 回合完成的金星：只闪两下（与 hop 的 2 次迭代同节奏），无事件不闪。 */
+.world-pet-spark {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-pet-spark-twinkle 0.85s ease-in-out 2;
+}
+
+@keyframes world-pet-spark-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* B9.5 树冠摇曳：树也是活的；锚在树根，摇幅克制。 */
+.world-tree {
+  transform-origin: 104px 159px;
+  animation: world-tree-sway 6s ease-in-out infinite;
+}
+
+@keyframes world-tree-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+/* B9.6 眨眼：平静脸的眼睛组定期合一次（收起态迷你白泽同享）。 */
+.world-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-eyes-blink 4.6s ease-in-out infinite;
+}
+
+@keyframes world-eyes-blink {
+  0%,
+  90% {
+    transform: scaleY(1);
+  }
+  93% {
+    transform: scaleY(0.08);
+  }
+  96%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+/* B9.6 头部张望：慢循环左右看一眼（±4°，克制的东张西望）。 */
+.world-pet-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-pet-head-look 9s ease-in-out infinite;
+}
+
+@keyframes world-pet-head-look {
+  0%,
+  28%,
+  52%,
+  100% {
+    transform: rotate(0deg);
+  }
+  36% {
+    transform: rotate(-4deg);
+  }
+  68% {
+    transform: rotate(4deg);
+  }
+}
+
+/* B9.6 鱼跃：低频循环（9s 一次），弧线跃出 + 水花同节奏；平时完全隐身。 */
+.world-fish {
+  animation: world-fish-jump 9s ease-in-out infinite;
+}
+
+@keyframes world-fish-jump {
+  0%,
+  62% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  66% {
+    opacity: 0.9;
+  }
+  72% {
+    transform: translate(2px, -13px) rotate(-8deg);
+    opacity: 0.9;
+  }
+  80% {
+    transform: translate(5px, -2px) rotate(10deg);
+    opacity: 0.8;
+  }
+  84%,
+  100% {
+    transform: translate(6px, 2px);
+    opacity: 0;
+  }
+}
+
+.world-fish-splash {
+  animation: world-fish-splash 9s ease-out infinite;
+}
+
+@keyframes world-fish-splash {
+  0%,
+  63%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  70%,
+  78% {
+    opacity: 0.7;
+  }
+}
+
+/* B9 回合完成（happy）：原地蹦一下——庆祝来自真实事件，无事件不蹦。 */
+.world-pet-hop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-pet-hop 0.85s ease-in-out 2;
+}
+
+@keyframes world-pet-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-3.5px);
+  }
+  60% {
+    transform: translateY(-1px);
+  }
+}
+
+/* 帆船随浪轻微起伏；红旗/绿帆同一条船，只是帆色与旗不同。 */
+.world-boat {
+  animation: island-boat-bob 2.6s ease-in-out infinite;
+}
+
+@keyframes island-boat-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+
+/* 火山烟两缕错峰上升；红光是脉冲，不是常亮。 */
+.world-smoke.s1 {
+  fill: oklch(0.78 0.012 261.692 / 0.4);
+  animation: island-smoke-rise 3.2s ease-out infinite;
+}
+
+.world-smoke.s2 {
+  fill: oklch(0.78 0.012 261.692 / 0.3);
+  animation: island-smoke-rise 3.2s ease-out 1.4s infinite;
+}
+
+@keyframes island-smoke-rise {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+
+.world-glow {
+  fill: var(--err);
+  animation: island-pulse 1.4s ease-in-out infinite;
+}
+
+/* 雨滴 5 条错峰落下；只有下载中才渲染。 */
+.world-drop {
+  stroke: oklch(0.68 0.13 250 / 0.7);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: island-drop-fall 0.9s linear infinite;
+}
+
+.world-drop.d1 {
+  animation-delay: 0.18s;
+}
+.world-drop.d2 {
+  animation-delay: 0.36s;
+}
+.world-drop.d3 {
+  animation-delay: 0.54s;
+}
+.world-drop.d4 {
+  animation-delay: 0.72s;
+}
+
+@keyframes island-drop-fall {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+
+/* 纸飞机信使：轻微悬浮（不是横穿全屏的飞行，避免抢注意力）。 */
+.world-plane {
+  animation: island-plane-float 2.2s ease-in-out infinite;
+}
+
+@keyframes island-plane-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.4px);
+  }
+}
+
+/* 萤火虫四只错峰漂移；只在空闲卸载后出现。 */
+.world-firefly {
+  animation: island-firefly-drift 3.4s ease-in-out infinite;
+}
+
+.world-firefly.f2 {
+  animation-delay: 0.7s;
+}
+.world-firefly.f3 {
+  animation-delay: 1.3s;
+}
+.world-firefly.f4 {
+  animation-delay: 2.1s;
+}
+
+@keyframes island-firefly-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(2.5px, -3.5px);
+  }
+}
+
+/* ---------------- 收起态缩微剪影（header 底部 10px 条） ---------------- */
+
+.header-scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  pointer-events: none;
+}
+
+/* ---------------- B9.7 氛围动作：海鸥掠空 + 蝴蝶绕树 ----------------
+ * 与波浪/鱼跃同类的常驻装饰，不绑定业务事件（无事件不渲染针对的是
+ * 事件元素；氛围装饰是岛的底色）。全部 transform/opacity，不可点。 */
+
+/* 海鸥：14s 一次自左向右掠过左厢上空，途中翅膀上下扇动。 */
+.world-gull {
+  animation: world-gull-fly 14s linear infinite;
+  opacity: 0;
+}
+
+@keyframes world-gull-fly {
+  0% {
+    transform: translateX(-30px) translateY(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.75;
+  }
+  44% {
+    opacity: 0.75;
+    transform: translateX(60px) translateY(-5px);
+  }
+  52%,
+  100% {
+    transform: translateX(140px) translateY(0);
+    opacity: 0;
+  }
+}
+
+.world-gull path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-gull-flap 0.7s ease-in-out infinite;
+}
+
+@keyframes world-gull-flap {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.55);
+  }
+}
+
+/* 蝴蝶绕树：11s 一圈，绕树冠缓飞、间隙停落；翅膀复用宠物窗同款扑动节奏。 */
+.world-bfly {
+  animation: world-bfly-orbit 11s ease-in-out infinite;
+  opacity: 0;
+}
+
+@keyframes world-bfly-orbit {
+  0%,
+  16% {
+    transform: translate(104px, 116px);
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.9;
+  }
+  40% {
+    transform: translate(114px, 112px);
+    opacity: 0.9;
+  }
+  58% {
+    transform: translate(94px, 111px);
+  }
+  76% {
+    transform: translate(108px, 118px);
+    opacity: 0.9;
+  }
+  88%,
+  100% {
+    transform: translate(104px, 116px);
+    opacity: 0;
+  }
+}
+
+.world-bfly .bf-wing {
+  fill: oklch(0.82 0.06 350 / 0.85);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: world-bfly-flap 0.24s ease-in-out infinite alternate;
+}
+
+@keyframes world-bfly-flap {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.35);
+  }
+}
+
+/* ---------------- B9.8 流星 ----------------
+ * 与海鸥/鱼跃同类的常驻氛围装饰：18s 一颗，自右上向左下划过岛空域，
+ * 带渐隐尾迹；全部 transform/opacity，不可点。 */
+
+.world-meteor {
+  opacity: 0;
+  animation: world-meteor-fly 18s ease-in infinite;
+}
+
+@keyframes world-meteor-fly {
+  0%,
+  82% {
+    transform: translate(24px, -10px) rotate(0deg);
+    opacity: 0;
+  }
+  84% {
+    opacity: 0.9;
+  }
+  93% {
+    transform: translate(-40px, 26px);
+    opacity: 0.9;
+  }
+  96%,
+  100% {
+    transform: translate(-52px, 32px);
+    opacity: 0;
+  }
+}
+
+/* 尾迹缩短再拉长（划过时的速度感）。 */
+.world-meteor path {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: world-meteor-tail 18s ease-in infinite;
+}
+
+@keyframes world-meteor-tail {
+  0%,
+  84% {
+    transform: scaleX(1);
+  }
+  93% {
+    transform: scaleX(0.55);
+  }
+  96%,
+  100% {
+    transform: scaleX(0.2);
+  }
+}
+
+/* ---------------- B9.9 金角微动 ----------------
+ * 与宠物窗同款：7s 里抖一次（收起态迷你白泽也带——共用 PetHorns）。 */
+.pet-horns {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: pet-horns-twitch 7s ease-in-out infinite;
+}
+
+@keyframes pet-horns-twitch {
+  0%,
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
+  91% {
+    transform: rotate(-4deg);
+  }
+  94% {
+    transform: rotate(3deg);
+  }
+}
+
+/* ---------------- B10 动作与环境联动 ----------------
+ * 白泽的身体跟世界走：状态全部来自 deriveIslandWorld（不发明状态），
+ * 这里只做「身体语言」——位置/朝向，纯 transform 动画。
+ * 排在 world-pet-head 张望慢循环之后（双类特异性更高，出事时覆盖张望）。 */
+
+/* 下雨（下载中）→ 走到树下避雨：家在左厢草坡（B17，头 60），树心 104，
+   向右平移 36px 到树冠下；位移量与 island-world.tsx 的 petAnchorX 推导同源。 */
+.world-pet-shelter {
+  transform: translateX(36px);
+  transition: transform 1.4s ease-in-out;
+}
+
+/* 任务失败（红帆 + 惊讶脸）→ 扭头看船（船在左侧）：担忧地小幅摇晃。 */
+.world-pet-head.world-pet-worry {
+  animation: world-pet-worry-look 3.2s ease-in-out infinite;
+}
+
+@keyframes world-pet-worry-look {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(-10deg);
+  }
+  62% {
+    transform: rotate(-4deg);
+  }
+}
+
+/* 服务错误（火山喷火）→ 扭头盯火山（在右侧）：警戒地反复确认。 */
+.world-pet-head.world-pet-alert {
+  animation: world-pet-alert-look 2.4s ease-in-out infinite;
+}
+
+@keyframes world-pet-alert-look {
+  0%,
+  100% {
+    transform: rotate(7deg);
+  }
+  40% {
+    transform: rotate(10deg);
+  }
+  72% {
+    transform: rotate(4deg);
+  }
+}
+
+/* ---------------- B11 烛龙夜间层 + 精卫填海 ----------------
+ * 夜间 = 自然天色（shared/solar.ts 真实日出/日落；无位置时回退 6:00–18:00）。
+ * 与桌宠 TTS 深夜静音（22–08）刻意解耦：一个看天色，一个管声音扰民。
+ * 夜间层：天上海月+星、海面烛龙盘卧（瞑为夜；夜里跑任务 → 睁眼值守）；
+ * 精卫：海边礁石常驻，每导入 docsPerFlower 篇文档（花位+1）衔石飞向树一趟。 */
+
+/* 夜间整体调暗：只在 .world.night 下覆盖（双类特异性压过上面的单类定义）。 */
+.world.night .world-sea {
+  fill: oklch(0.18 0.05 250 / 0.9);
+}
+
+.world.night .world-ground {
+  fill: oklch(0.15 0.03 155 / 0.95);
+}
+
+.world.night .world-canopy {
+  fill: oklch(0.3 0.06 155 / 0.8);
+}
+
+.world.night .world-volcano {
+  fill: oklch(0.17 0.03 25 / 0.95);
+}
+
+/* 星星：错相闪烁（低频微光，不抢戏）。 */
+.world-stars .star {
+  animation: world-star-twinkle 3.4s ease-in-out infinite;
+}
+
+.world-stars .star.s2 {
+  animation-delay: 0.7s;
+}
+
+.world-stars .star.s3 {
+  animation-delay: 1.3s;
+}
+
+.world-stars .star.s4 {
+  animation-delay: 2.1s;
+}
+
+.world-stars .star.s5 {
+  animation-delay: 2.8s;
+}
+
+@keyframes world-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 月亮：极缓的呼吸光晕。 */
+.world-moon {
+  animation: world-moon-breathe 6s ease-in-out infinite;
+}
+
+@keyframes world-moon-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* B19b 烛龙环境层退场（岛上神兽唯一）：烛龙只以「住民」身份出现在草坡，
+   夜间海湾不再有第二只龙；住民的呼吸/金光由住民自己的类驱动。 */
+
+/* B19b 精卫环境层退场：礁石上不再常驻第二只鸟；衔石飞行只属于精卫住民。 */
+
+/* 精卫衔石飞行（住民=精卫时）：从家（草坡 64,150）起飞 → 弧线飞向树
+ * （104,129）→ 停一下投石 → 返航归位。全程 3.6s，与 React 里
+ * setJingweiFly(false) 的 3600ms 对齐。 */
+.world-jingwei-flight {
+  animation: world-jingwei-fly 3.6s ease-in-out 1;
+}
+
+@keyframes world-jingwei-fly {
+  0% {
+    transform: translate(64px, 150px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(82px, 128px);
+  }
+  62% {
+    transform: translate(100px, 122px);
+  }
+  72% {
+    transform: translate(100px, 122px);
+  }
+  74% {
+    /* 投石：石头离手（石头的独立动画在这里之后接管落花）。 */
+    opacity: 1;
+  }
+  92% {
+    transform: translate(76px, 158px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(64px, 150px);
+    opacity: 0;
+  }
+}
+
+/* 翅膀扑动（飞行全程）。 */
+.world-jingwei-flight .flight-wing {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: world-jingwei-flap 0.22s ease-in-out infinite alternate;
+}
+
+@keyframes world-jingwei-flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.45);
+  }
+}
+
+/* 投石：石头在 72% 时刻从鸟喙落向树下（与飞行主体的停顿对齐）。 */
+.world-jingwei-flight .flight-stone {
+  animation: world-jingwei-drop 3.6s ease-in 1;
+}
+
+@keyframes world-jingwei-drop {
+  0%,
+  72% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  76% {
+    transform: translate(14px, 16px);
+    opacity: 1;
+  }
+  84%,
+  100% {
+    transform: translate(14px, 16px);
+    opacity: 0;
+  }
+}
+
+/* ---------------- B12 夜间作息全局联动（收起态） ----------------
+ * 展开态夜间层是 B11；这里补收起态（同类场景同一处理，不留半套）。
+ * 收起条整体调暗 + 小月牙（与展开态同一 night 推导、同一份日出/日落）。 */
+.header-scene.night .world-wave {
+  stroke: oklch(0.68 0.13 250 / 0.2);
+}
+
+.header-scene.night .world-hull {
+  fill: oklch(0.2 0.03 261.692 / 0.95);
+}
+
+.header-moon {
+  animation: world-moon-breathe 6s ease-in-out infinite;
+}
+/* ---------------- 文件挂载：长按拖出销毁 + 清理按钮 ---------------- */
+
+.mount-row {
+  cursor: grab;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.mount-row.being-dragged {
+  opacity: 0.3;
+  cursor: grabbing;
+}
+
+.mount-row.near-edge {
+  background: color-mix(in oklab, var(--island-error) 15%, transparent);
+  border-color: color-mix(in oklab, var(--island-error) 40%, transparent);
+}
+
+.ghost.danger {
+  color: var(--island-error);
+  border-color: color-mix(in oklab, var(--island-error) 40%, transparent);
+}
+
+/* ---------------- 减少动态效果（全局兜底） ----------------
+ * 岛有 50+ 个装饰动画（天象 / 皮影戏道具 / 白泽待机 / 翻页过渡…），
+ * 但此前零 prefers-reduced-motion 降级——系统开了「减少动态」这些仍在动。
+ * 岛是独立 CSS 入口，主窗 index.css 的兜底覆盖不到，故在此补齐。
+ * 统一 animation: none：装饰类停在初始态（初始 opacity:0 的氛围元素自然隐去），
+ * 功能反馈类（.act-fail / .dot.pulse / .track.indeterminate）用基础样式静态可见，
+ * 不会消失——动画只是入场/律动，状态本身由类承载。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .act-fail,
+  .anim-next,
+  .anim-prev,
+  .bf-wing,
+  .c2,
+  .c3,
+  .dot,
+  .flight-stone,
+  .flight-wing,
+  .header-moon,
+  .header-sun-halo,
+  .indeterminate,
+  .page-body,
+  .page-title,
+  .pet-horns,
+  .play-lantern,
+  .play-paperboat,
+  .play-pen,
+  .play-pour,
+  .play-stream,
+  .play-telescope,
+  .pulse,
+  .s1,
+  .s2,
+  .star,
+  .track,
+  .world-bfly,
+  .world-boat,
+  .world-bubble,
+  .world-drop,
+  .world-eyes,
+  .world-firefly,
+  .world-fish,
+  .world-fish-splash,
+  .world-glow,
+  .world-gull,
+  .world-jingwei-flight,
+  .world-meteor,
+  .world-moon,
+  .world-pet-alert,
+  .world-pet-head,
+  .world-pet-hop,
+  .world-pet-idle,
+  .world-pet-spark,
+  .world-pet-tail,
+  .world-pet-worry,
+  .world-plane,
+  .world-smoke,
+  .world-stars,
+  .world-sun-halo,
+  .world-tree,
+  .world-water,
+  .world-wx-cloud,
+  .wx-bolt-line,
+  .wx-fog-band,
+  .wx-raindrop,
+  .wx-snowflake {
+    animation: none !important;
+  }
+}

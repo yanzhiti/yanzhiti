@@ -1,0 +1,825 @@
+/**
+ * 独立宠物窗样式（岛宠一体 B6；B9 动作扩充）。
+ *
+ * 铁律：动画全部是渲染层 transform/opacity——窗口尺寸与位置归主进程
+ * （固定窗口模型 + 拖拽循环），渲染层动画绝不改窗口几何节奏。
+ * 色板与岛同源：Appica token（--accent / --warn）+ 白泽白身描边 #185FA5。
+ *
+ * 层级（B9）：
+ *   .pet-stage   全窗（气泡 + 蝴蝶 + 散步载体）
+ *   .pet-walk    散步载体：位移/翻转在这里，窗口恒定，只是渲染层平移；
+ *                居中用 margin-left 不占 transform 通道（散步要走 transform）
+ *   .pet-sprite  精灵本体（96×104），呼吸/飞行/行为动画都作用在它身上
+ */
+
+/*
+ * 主题：宠物是独立深色挂件，不加载主窗 theme.css。这里按 html[data-pack]
+ * 旋转强调色锚点，让气泡强调/互动高亮与主窗色包同步。白泽白身描边是固定
+ * 形象设计，不随主题变化（变蓝变紫会破坏"白泽"辨识度）。风格轴的 radius
+ * 对宠物跳过——窗口命中区由主进程 SetWindowRgn 按 polygon 裁，CSS 圆角会错位。
+ */
+:root {
+  --accent-anchor: oklch(0.62 0.14 175);
+  /* 与 theme.css 同理：h 关键字是无单位数值，--accent-h 绝不能带 deg。 */
+  --accent-h: 0;
+  --accent: oklch(from var(--accent-anchor) l c calc(h + var(--accent-h)));
+  --pet-text: oklch(0.94 0.015 250);
+}
+/* 与主窗 THEME_PACK_SPECS 同一组偏移（无单位） */
+html[data-pack="violet"] {
+  --accent-h: 40;
+}
+html[data-pack="teal"] {
+  --accent-h: -75;
+}
+html[data-pack="rose"] {
+  --accent-h: -245;
+}
+html[data-pack="amber"] {
+  --accent-h: -185;
+}
+html[data-pack="graphite"] {
+  --accent-h: 0;
+  --accent-anchor: oklch(0.62 0.02 250);
+}
+
+.pet-stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  color: var(--pet-text);
+  font-family:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  /* B9.5 入场：宠物窗每次创建都 soft fade-in（出现瞬间不生硬）。 */
+  animation: pet-enter 240ms ease-out;
+}
+
+@keyframes pet-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 气泡：只出现在精灵上方的预留区（下方 64px 之外是精灵盒），显隐即完成，不缩放窗口。 */
+.pet-bubble {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 200px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: oklch(0.22 0.03 250 / 0.92);
+  border: 1px solid oklch(1 0 0 / 0.14);
+  color: var(--pet-text);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  animation: pet-bubble-in 180ms ease-out;
+  pointer-events: none;
+}
+
+@keyframes pet-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* 散步载体（B9）：贴底居中，与主进程 petSpriteOffset() 同一份几何（96×104）。
+   摆幅上限由 shared/pet.ts 的 walkSwing 保证——身体始终在精灵盒命中区内。 */
+.pet-walk {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 96px;
+  height: 104px;
+  margin-left: -48px;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.pet-sprite {
+  position: absolute;
+  inset: 0;
+  width: 96px;
+  height: 104px;
+  transform-origin: 50% 100%;
+  cursor: grab;
+}
+
+.pet-sprite:active {
+  cursor: grabbing;
+}
+
+/* 被拎起（B27）：同一只身体轻微上下浮动 + 滑翔微倾，不换形态。 */
+.pet-sprite.flying {
+  animation: pet-hover 2.4s ease-in-out infinite;
+}
+
+@keyframes pet-hover {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2.5deg);
+  }
+}
+
+/* 拖拽中：浮空节奏更密（被拎着，轻轻扑腾——性格化细节）。
+   B27：化鹏双翼那套第二形态整体退场，任何种类都只用自己的身体浮空。 */
+.pet-sprite.dragging {
+  animation: pet-hover 1.5s ease-in-out infinite;
+}
+
+/* 白泽闲逛默认：轻微呼吸起伏。 */
+.pet-sprite:not(.flying) {
+  animation: pet-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes pet-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+.pet-sprite.sleeping {
+  animation-duration: 5.6s;
+}
+
+/* -------------------------------------------------------------------------
+ * B9 闲逛行为动作集（一次一个：animation 属性互相顶替，行为切换即换动作）。
+ * 注意：这些规则必须排在 breathe 之后（同特异性后胜）。
+ * ---------------------------------------------------------------------- */
+
+/* 落地回弹（B9.5）：mood 离开 drag 的瞬间播一次 squash & stretch。 */
+.pet-sprite.landed {
+  animation: pet-land 0.75s ease-out 1;
+}
+
+@keyframes pet-land {
+  0% {
+    transform: scale(1.05, 0.82);
+  }
+  45% {
+    transform: scale(0.94, 1.09) translateY(-3px);
+  }
+  75% {
+    transform: scale(1.03, 0.96);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+/* 散步：身体随步伐小幅起伏（水平位移由 .pet-walk 的 transition 完成）。 */
+.pet-sprite.walking {
+  animation: pet-walk-bob 0.62s ease-in-out infinite;
+}
+
+@keyframes pet-walk-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-2.5px) rotate(-1.4deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(1.2deg);
+  }
+}
+
+/* 张望：整个头（角+脸+腮红）左右转，「假装没看见」的傲娇本体动作。 */
+.pet-sprite.looking .pet-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-look 2.4s ease-in-out 1;
+}
+
+@keyframes pet-look {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-9deg);
+  }
+  65% {
+    transform: rotate(7deg);
+  }
+}
+
+/* 追蝴蝶：先歪头盯，再扑两下（蝴蝶本体在 .pet-butterfly 的飞行线上）。 */
+.pet-sprite.pouncing {
+  animation: pet-pounce 1.4s ease-in-out 3;
+}
+
+@keyframes pet-pounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(0) rotate(-7deg);
+  }
+  55% {
+    transform: translateY(-5px) rotate(4deg);
+  }
+  80% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+/* 蝴蝶：横穿整窗（不可点，随便飞）；--bf-dir 决定往左还是往右飞。 */
+.pet-butterfly {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  width: 14px;
+  height: 10px;
+  margin-left: -7px;
+  animation-name: pet-butterfly-fly;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  pointer-events: none;
+}
+
+@keyframes pet-butterfly-fly {
+  0% {
+    transform: translate(calc(var(--bf-dir, 1) * -106px), 6px);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--bf-dir, 1) * 106px), -16px);
+    opacity: 0;
+  }
+}
+
+.bf-wing {
+  fill: oklch(0.82 0.06 350 / 0.85);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bf-flap 0.2s ease-in-out infinite alternate;
+}
+
+@keyframes bf-flap {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.35);
+  }
+}
+
+/* 伸懒腰：压扁-拉长的squash & stretch（低频彩蛋动作）。 */
+.pet-sprite.stretching {
+  animation: pet-stretch 2.6s ease-in-out 1;
+}
+
+@keyframes pet-stretch {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  35% {
+    transform: scale(1.07, 0.9);
+  }
+  62% {
+    transform: scale(0.94, 1.08);
+  }
+}
+
+/* 甩尾巴：尾巴元素画在身体后面，基点锚在身后（左下角）。 */
+.pet-tail {
+  transform-box: fill-box;
+  transform-origin: 10% 92%;
+}
+
+/* 行为「tail」甩三拍；戳一戳的反应同款但更快更碎（傲娇记吃不记打）。 */
+.pet-sprite.tailing .pet-tail {
+  animation: pet-tail-wag 0.55s ease-in-out 4;
+}
+
+.pet-sprite.poked .pet-tail {
+  animation: pet-tail-wag 0.34s ease-in-out 5;
+}
+
+@keyframes pet-tail-wag {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * B9.6 生命感细节
+ * ---------------------------------------------------------------------- */
+
+/* 影子：呼吸/步伐同步轻微缩放；飞行中淡出（贴地感）。 */
+.pet-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-shadow-pulse 3.2s ease-in-out infinite;
+  transition: opacity 300ms ease;
+}
+
+.pet-sprite.flying .pet-shadow {
+  opacity: 0;
+}
+
+@keyframes pet-shadow-pulse {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(0.94, 0.85);
+  }
+}
+
+.pet-sprite.walking .pet-shadow {
+  animation-duration: 0.62s;
+}
+
+/* 打盹：zZ 缓缓上浮 + 尾巴慢摆（睡得很沉，但还活着）。 */
+.pet-zz {
+  animation: pet-zz-float 2.6s ease-in-out infinite;
+}
+
+@keyframes pet-zz-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.55;
+  }
+}
+
+.pet-sprite.sleeping .pet-tail {
+  animation: pet-tail-wag 2.8s ease-in-out infinite;
+}
+
+/* -------------------------------------------------------------------------
+ * B9.7 新行为：原地小跳 / 侧身打滚 / 打哈欠 / 低头嗅 + 眨眼 + 鹏尾迹。
+ * 旋转类动作倾角 ≤ PET_WANDER.rollSwayDeg（10°）：头顶横移 96·sinθ ≈ 17px，
+ * 头部轮廓仍落在精灵盒命中区内——「看得到就点得到」的角度版防线。
+ * ---------------------------------------------------------------------- */
+
+/* 原地小跳：跳三下，全程垂直位移（横向不动 = 永不出命中区）。 */
+.pet-sprite.hopping {
+  animation: pet-hop 0.52s ease-in-out 3;
+}
+
+@keyframes pet-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-9px);
+  }
+  72% {
+    transform: translateY(-2px);
+  }
+}
+
+/* 侧身打滚：scaleX 压扁侧身 + 小角度摇摆（低频彩蛋，滚完拍拍灰）。 */
+.pet-sprite.rolling {
+  animation: pet-roll 1.9s ease-in-out 2;
+}
+
+@keyframes pet-roll {
+  0%,
+  100% {
+    transform: scaleX(1) rotate(0deg);
+  }
+  25% {
+    transform: scaleX(0.8) rotate(9deg);
+  }
+  50% {
+    transform: scaleX(0.72) rotate(-7deg) translateY(-2px);
+  }
+  75% {
+    transform: scaleX(0.85) rotate(5deg);
+  }
+}
+
+/* 打哈欠：仰头 + 轻微拉长（困意来袭，为打盹铺垫）。 */
+.pet-sprite.yawning .pet-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-yawn 2.6s ease-in-out 1;
+}
+
+@keyframes pet-yawn {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-9deg) scale(1.06, 1.02);
+  }
+  62% {
+    transform: rotate(-4deg) scale(1.02);
+  }
+}
+
+/* 低头嗅地面：身子前倾 + 快速小碎点（闻到什么好闻的了）。 */
+.pet-sprite.sniffing {
+  animation: pet-sniff 0.8s ease-in-out 4;
+}
+
+@keyframes pet-sniff {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  40% {
+    transform: rotate(5deg) translateY(1px);
+  }
+  60% {
+    transform: rotate(4deg) translateY(1px);
+  }
+}
+
+/* 眨眼（B9.7）：平静脸的眼睛组合一次；临时表情（惊讶/开心/睡）不含此组。 */
+.pet-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-eyes-blink 4.6s ease-in-out infinite;
+}
+
+@keyframes pet-eyes-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  93% {
+    transform: scaleY(0.14);
+  }
+  96% {
+    transform: scaleY(1);
+  }
+}
+
+/* 鹏飞行尾迹（B9.7）：三颗粒子依次冒出、向后下方飘散渐隐。 */
+.peng-trail-p {
+  opacity: 0;
+  transform-box: fill-box;
+  animation: pet-trail 1.3s ease-out infinite;
+}
+
+.peng-trail-p.p2 {
+  animation-delay: 0.3s;
+}
+
+.peng-trail-p.p3 {
+  animation-delay: 0.6s;
+}
+
+@keyframes pet-trail {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  25% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-9px, 6px);
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * B9.8：回合完成庆祝（cheer）+ 原地转身（turn）+ 刨地（dig）。
+ * ---------------------------------------------------------------------- */
+
+/* 庆祝：蹦三下 + 尾巴快摆 + 月牙眼（表情由 happy||cheering 分支渲染）。
+ * 与 pet-hop 同族但更欢快（回合完成值得多蹦一下）。 */
+.pet-sprite.cheering {
+  animation: pet-cheer 0.8s ease-in-out 3;
+}
+
+@keyframes pet-cheer {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-10px) rotate(-3deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(2.5deg);
+  }
+}
+
+.pet-sprite.cheering .pet-tail {
+  animation: pet-tail-wag 0.3s ease-in-out 8;
+}
+
+/* 原地转身：scaleX 翻转由 .pet-walk 的 transition 慢转完成，这里只配一个
+ * 蹲起小摆（转身前的蓄力感）。 */
+.pet-sprite.turning {
+  animation: pet-turn 1.1s ease-in-out 2;
+}
+
+@keyframes pet-turn {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(1.5px) scale(1.04, 0.94);
+  }
+  70% {
+    transform: translateY(-1px) scale(0.98, 1.03);
+  }
+}
+
+/* 刨地：前爪快速下刨 + 尘土向后扬起渐隐（前倾姿势复用 sniff 的 5° 幅度）。 */
+.pet-sprite.digging {
+  animation: pet-sniff 0.9s ease-in-out 3;
+}
+
+.pet-sprite.digging .pet-paw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-paw-dig 0.28s ease-in-out 9;
+}
+
+@keyframes pet-paw-dig {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(2.6px) rotate(-6deg);
+  }
+}
+
+.pet-dust-p {
+  transform-box: fill-box;
+  animation: pet-dust-fly 0.85s ease-out infinite;
+}
+
+.pet-dust-p.d2 {
+  animation-delay: 0.18s;
+}
+
+.pet-dust-p.d3 {
+  animation-delay: 0.36s;
+}
+
+@keyframes pet-dust-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  30% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-9px, -5px) scale(1.25);
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * B9.9：打喷嚏（行为链：sniff → 35% sneeze）+ 金角偶尔抖动的微表情。
+ * ---------------------------------------------------------------------- */
+
+/* 打喷嚏：吸气蓄力（前倾压扁）→ 喷出后仰（拉长回弹）→ 缓过来。 */
+.pet-sprite.sneezing {
+  animation: pet-sneeze 1.3s ease-out 1;
+}
+
+@keyframes pet-sneeze {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  35% {
+    transform: translateY(1px) rotate(5deg) scale(1.04, 0.94);
+  }
+  55% {
+    transform: translateY(-2px) rotate(-9deg) scale(0.94, 1.08);
+  }
+  75% {
+    transform: translateY(0) rotate(-3deg) scale(1);
+  }
+}
+
+/* 金角微动：7s 里抖一次（88%-97%），平时纹丝不动——低频才像「忍不住」。 */
+.pet-horns {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: pet-horns-twitch 7s ease-in-out infinite;
+}
+
+@keyframes pet-horns-twitch {
+  0%,
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
+  91% {
+    transform: rotate(-4deg);
+  }
+  94% {
+    transform: rotate(3deg);
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * B28 形象升级：概念图抠图精灵（厚涂质感，assets/sprite-*.png）。
+ * .pet-sprite 从 <svg> 变成精灵盒（div），行为/表情动画类原样挂在盒上；
+ * 下面是被降级为 DOM 的子元素：影子 / zZ / 飞行尾迹。旧的 SVG 子元素
+ * 选择器（.pet-tail / .pet-head / .pet-eyes / .pet-horns / .pet-paw）
+ * 不再命中，无害保留。
+ * ---------------------------------------------------------------------- */
+
+/* 精灵图：在 96×104 命中盒内等比缩放居中（宽高都不许越盒——看得到就点得到）。 */
+.pet-sprite-img {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  max-width: 92px;
+  max-height: 96px;
+  width: auto;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* 影子（DOM 版）：几何在这里，动画沿用上面 .pet-shadow 的 pulse 规则。 */
+.pet-sprite .pet-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 44px;
+  height: 6px;
+  margin-left: -22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.26);
+  filter: blur(0.5px);
+}
+
+/* 打盹 zZ（DOM 版）：右上方双字母上浮。 */
+.pet-sprite .pet-zz {
+  position: absolute;
+  right: 4px;
+  top: 16px;
+  width: 24px;
+  height: 22px;
+  color: oklch(0.88 0.02 250);
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.pet-zz .zz1 {
+  position: absolute;
+  right: 13px;
+  bottom: 2px;
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+.pet-zz .zz2 {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 13px;
+  opacity: 0.4;
+}
+
+/* 飞行尾迹（DOM 版）：三颗粒子，动画沿用 .peng-trail-p 规则。 */
+.pet-sprite .peng-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.peng-trail .peng-trail-p {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.peng-trail .p1 {
+  left: 26px;
+  top: 74px;
+  width: 4px;
+  height: 4px;
+}
+
+.peng-trail .p2 {
+  left: 19px;
+  top: 81px;
+  width: 3px;
+  height: 3px;
+}
+
+.peng-trail .p3 {
+  left: 12px;
+  top: 87px;
+  width: 2.5px;
+  height: 2.5px;
+}
+
+/* -------------------------------------------------------------------------
+ * B29 逐帧动画（assets/frames/ 精灵条，scripts/pet-frames-build.ts 产出）。
+ * 五个行为 + 戳一戳/回合庆祝改播逐帧条；帧取景盒是 96×96 的窗口，
+ * background-position 按帧横移（96px/格）。帧自带贴地预留（格底 3px），
+ * feet 落点和 .pet-sprite-img 的 bottom:3px 对齐。
+ * ---------------------------------------------------------------------- */
+
+.pet-frames {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 96px;
+  height: 96px;
+  margin-left: -48px;
+  background-repeat: no-repeat;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* 帧激活时压掉盒级 transform 动画（breathe/行为动作/庆祝蹦跳都由帧本身
+ * 承担，两层叠加会抖）。放在 cheering 之后、happy 之前——临时表情
+ * （开心/惊讶）仍盖过帧动画盒子，帧照播。 */
+.pet-sprite.frames-on {
+  animation: none;
+}
+
+/* 逐帧散步时影子跟上步伐节拍（对齐原 .walking 规则的 0.62s）。 */
+.pet-sprite.frame-walk .pet-shadow {
+  animation-duration: 0.62s;
+}
+
+/* B28 表情叠加：脸部已烘焙进精灵图，开心/惊讶改由整体动作表达。
+   放在行为动作集之后（同特异性后胜，临时表情短暂盖过行为动画）。 */
+.pet-sprite.happy {
+  animation: pet-happy-bounce 0.9s ease-in-out 2;
+}
+
+@keyframes pet-happy-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-3px) scale(1.05, 0.95);
+  }
+  70% {
+    transform: translateY(0) scale(0.98, 1.03);
+  }
+}
+
+.pet-sprite.startled {
+  animation: pet-startled-shake 0.4s ease-in-out 3;
+}
+
+@keyframes pet-startled-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}

@@ -1,0 +1,345 @@
+// Skills 域聚合入口：启动初始化、列表组装、技能文档、删除清理、RPC 辅助。
+import { join } from "path";
+import { existsSync, readFileSync, rmSync } from "fs";
+import type { ManagedSkill, ProjectSkillView } from "../../shared/skills";
+import { safeJoin, safeName } from "../path-safety";
+import {
+  ensureCentralRepo,
+  reindexCentralRepo,
+  cleanupTmp,
+  startCentralWatch,
+  stopCentralWatch,
+  getCentralRepoDir,
+  getCentralInfo,
+  centralSkillDir,
+  onCentralChanged,
+  muteSelfWrites,
+  setCentralRepoPath,
+} from "./central-repo";
+import {
+  assembleManagedSkills,
+  deleteSkillRows,
+  listToolInfos,
+  setToolEnabled,
+  setAllToolsEnabled,
+  setCustomToolPath,
+  addCustomTool,
+  removeCustomTool,
+  setSkillTags,
+  getAllTags,
+  renameTagEverywhere,
+  deleteTagEverywhere,
+  getSyncMode,
+  setSyncMode,
+  getPresetRowsWithCounts,
+  createPreset,
+  updatePresetRow,
+  deletePresetRow,
+  addSkillToPreset,
+  removeSkillFromPreset,
+  setActivePreset,
+} from "./store";
+import {
+  assembleTargetViews,
+  centralToolViews,
+  unsyncSkillFromTool,
+  syncSkillToTool,
+} from "./sync-engine";
+import { listTargetRows } from "./store";
+import { writeSkillMeta, writeAllMetadata } from "./meta-sync";
+import {
+  startAutoBackup,
+  stopAutoBackup,
+  backupStatus,
+  backupInit,
+  setBackupRemote,
+  backupCommit,
+  backupPush,
+  backupPull,
+  setAutoBackup,
+  listSnapshots,
+  createSnapshot,
+  restoreSnapshot,
+  resolveConflict,
+  sizeReport,
+} from "./git-backup";
+import { audit } from "./audit";
+import {
+  applyPresetToDefault,
+  applyPresetToCodingAgents,
+  togglePresetSkillTool,
+  ensurePresetReady,
+} from "./presets";
+import { fetchLeaderboard, searchSkillssh } from "./skillssh";
+import {
+  fetchMarketSkillMarkdown,
+  translateSkillMarkdown,
+} from "./market-detail";
+import { listCuratedSkills, installCuratedSkill } from "./curated";
+import {
+  installFromSkillssh,
+  cancelInstall,
+  gitPreview,
+  gitConfirm,
+  gitCancelPreview,
+  installLocal,
+  batchImportFolder,
+  checkSkillUpdate,
+  checkAllSkillUpdates,
+  updateSkill,
+  onInstallProgress,
+} from "./installer";
+import {
+  scanDiscoveredSkills,
+  importDiscoveredGroup,
+  importAllDiscovered,
+  scanProjectWorkspaces,
+  discoverProjectAgentDirs,
+} from "./scanner";
+import {
+  getProjectSkills,
+  addProject,
+  removeProject,
+  importProjectSkill,
+  exportSkillToProject,
+  updateProjectSkillToCenter,
+  toggleProjectSkill,
+  deleteProjectSkill,
+  getProjectSkillDoc,
+  listProjectViews,
+} from "./projects";
+import { dirSizeBytes } from "./metadata";
+import { listSkillRows } from "./store";
+import { seedBuiltinSkills } from "../builtin-skills";
+
+export { listSkillRows };
+export { seedBuiltinSkills, BUILTIN_SKILLS_DIR, listBundledSkillIds } from "../builtin-skills";
+
+/** 安装进度订阅（rpc 的 initSkillsBroadcast 用）。 */
+export function onInstallProgressForRpc(
+  fn: (p: import("../../shared/skills").SkillsInstallProgress) => void,
+) {
+  return onInstallProgress(fn);
+}
+
+/** 应用启动时初始化（bun/index.ts 调用）。 */
+export function initSkills() {
+  ensureCentralRepo();
+  cleanupTmp();
+  // 内置技能先播种，再做索引 —— 顺序反了首启要等下一次扫描才看得到。
+  seedBuiltinSkills();
+  // 首次：目录里有技能但 DB 空（比如接管已有 ~/.agents/skills）→ 收编。
+  reindexCentralRepo();
+  ensurePresetReady();
+  startCentralWatch();
+  startAutoBackup();
+}
+
+export function shutdownSkills() {
+  stopCentralWatch();
+  stopAutoBackup();
+}
+
+/** 组装「我的技能」列表：DB + target 实时状态 + 中央库同根工具。 */
+export function listSkills(): ManagedSkill[] {
+  const views = assembleTargetViews();
+  const managed = assembleManagedSkills(views);
+  for (const skill of managed) {
+    const centrals = centralToolViews(skill.id);
+    if (centrals.length > 0) {
+      skill.targets = [...skill.targets.filter((t) => t.status !== "central"), ...centrals];
+    }
+  }
+  return managed;
+}
+
+/** 技能 SKILL.md 文档。 */
+export function getSkillDoc(skillId: string): { markdown: string } | null {
+  const dir = centralSkillDir(skillId);
+  if (!dir) return null;
+  for (const marker of ["SKILL.md", "skill.md"]) {
+    const p = join(dir, marker);
+    if (existsSync(p)) {
+      try {
+        return { markdown: readFileSync(p, "utf8") };
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** 删除技能：卸载全部部署 + 删中央库目录 + 删 DB 行 + 刷元数据。 */
+export function deleteSkills(ids: string[]): { ok: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const validIds: string[] = [];
+  for (const rawId of ids) {
+    // id 来自 webview：必须是单层目录名，且解析后仍在中央库内，
+    // 否则 `../..` 会让"删除技能"变成删掉用户主目录。
+    const id = safeName(rawId);
+    const dir = id ? safeJoin(getCentralRepoDir(), id) : null;
+    if (!id || !dir) {
+      errors.push(`${rawId}: 非法的技能 id`);
+      continue;
+    }
+    validIds.push(id);
+    for (const t of listTargetRows().filter((t) => t.skillId === id)) {
+      const r = unsyncSkillFromTool(id, t.tool);
+      if (!r.ok) errors.push(`${id}/${t.tool}: ${r.error}`);
+    }
+    try {
+      if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+    } catch (e) {
+      errors.push(`${id}: ${String(e)}`);
+    }
+  }
+  deleteSkillRows(validIds);
+  writeAllMetadata();
+  audit("delete", validIds.join(","));
+  return { ok: errors.length === 0, errors };
+}
+
+// ---------------------------------------------------------------------------
+// RPC 辅助（需要按 id 查项目路径的封装）
+// ---------------------------------------------------------------------------
+
+function projectPathOf(projectId: string): string | null {
+  const row = listProjectViews().find((p) => p.id === projectId);
+  return row?.path ?? null;
+}
+
+/**
+ * 中央库体积不走全量统计：dirSizeBytes 要递归 walk 整个中央库（同步 I/O），
+ * 之前每次 RPC 都现算 —— skillsChanged 推送后前端重拉，安装技能最忙的时刻
+ * 反复全量扫盘。这里加 30s TTL 缓存：体积展示本来就是参考值，容忍滞后。
+ */
+const CENTRAL_SIZE_TTL_MS = 30_000;
+let centralSizeCache: { bytes: number; ts: number } | null = null;
+
+export function getCentralInfoForRpc() {
+  const central = getCentralRepoDir();
+  const now = Date.now();
+  if (!centralSizeCache || now - centralSizeCache.ts >= CENTRAL_SIZE_TTL_MS) {
+    centralSizeCache = { bytes: dirSizeBytes(central), ts: now };
+  }
+  return getCentralInfo(centralSizeCache.bytes, listSkillRows().length);
+}
+
+export function getProjectSkillsForRpc(projectId: string): {
+  skills: ProjectSkillView[];
+  agentDirs: string[];
+} {
+  const path = projectPathOf(projectId);
+  if (!path) return { skills: [], agentDirs: [] };
+  return { skills: getProjectSkills(path), agentDirs: discoverProjectAgentDirs(path) };
+}
+
+export function projectImportToCenterForRpc(projectId: string, relDir: string) {
+  const path = projectPathOf(projectId);
+  if (!path) return { ok: false, error: "project not found" };
+  return importProjectSkill(path, relDir);
+}
+
+export function projectExportForRpc(projectId: string, skillId: string, agentRel?: string) {
+  const path = projectPathOf(projectId);
+  if (!path) return { ok: false, error: "project not found" };
+  return exportSkillToProject(path, skillId, agentRel);
+}
+
+export function projectUpdateToCenterForRpc(projectId: string, relDir: string) {
+  const path = projectPathOf(projectId);
+  if (!path) return { ok: false, error: "project not found" };
+  return updateProjectSkillToCenter(path, relDir);
+}
+
+export function projectToggleForRpc(projectId: string, relDir: string, enabled: boolean) {
+  const path = projectPathOf(projectId);
+  if (!path) return { ok: false, error: "project not found" };
+  return toggleProjectSkill(path, relDir, enabled);
+}
+
+export function projectDeleteForRpc(projectId: string, relDir: string) {
+  const path = projectPathOf(projectId);
+  if (!path) return { ok: false, error: "project not found" };
+  return deleteProjectSkill(path, relDir);
+}
+
+export function projectSkillDocForRpc(
+  projectId: string,
+  relDir: string,
+): { markdown: string | null } {
+  const path = projectPathOf(projectId);
+  if (!path) return { markdown: null };
+  return { markdown: getProjectSkillDoc(path, relDir) };
+}
+
+export {
+  ensureCentralRepo,
+  reindexCentralRepo,
+  getCentralRepoDir,
+  centralSkillDir,
+  onCentralChanged,
+  muteSelfWrites,
+  setCentralRepoPath,
+  listProjectViews,
+  listToolInfos,
+  setToolEnabled,
+  setAllToolsEnabled,
+  setCustomToolPath,
+  addCustomTool,
+  removeCustomTool,
+  setSkillTags,
+  writeSkillMeta,
+  getAllTags,
+  renameTagEverywhere,
+  deleteTagEverywhere,
+  getSyncMode,
+  setSyncMode,
+  getPresetRowsWithCounts,
+  createPreset,
+  updatePresetRow,
+  deletePresetRow,
+  addSkillToPreset,
+  removeSkillFromPreset,
+  setActivePreset,
+  applyPresetToDefault,
+  applyPresetToCodingAgents,
+  togglePresetSkillTool,
+  syncSkillToTool,
+  unsyncSkillFromTool,
+  fetchLeaderboard,
+  searchSkillssh,
+  fetchMarketSkillMarkdown,
+  translateSkillMarkdown,
+  listCuratedSkills,
+  installCuratedSkill,
+  installFromSkillssh,
+  cancelInstall,
+  gitPreview,
+  gitConfirm,
+  gitCancelPreview,
+  installLocal,
+  batchImportFolder,
+  checkSkillUpdate,
+  checkAllSkillUpdates,
+  updateSkill,
+  scanDiscoveredSkills,
+  importDiscoveredGroup,
+  importAllDiscovered,
+  scanProjectWorkspaces,
+  addProject,
+  removeProject,
+  backupStatus,
+  backupInit,
+  setBackupRemote,
+  backupCommit,
+  backupPush,
+  backupPull,
+  setAutoBackup,
+  listSnapshots,
+  createSnapshot,
+  restoreSnapshot,
+  resolveConflict,
+  sizeReport,
+};

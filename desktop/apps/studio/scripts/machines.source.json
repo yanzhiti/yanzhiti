@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "updatedAt": "2026-10-09T00:00:00.000Z",
+  "machines": [
+    {
+      "name": "LML-MINI",
+      "tier": "owner",
+      "note": "开发者本机（永久会员）"
+    }
+  ]
+}

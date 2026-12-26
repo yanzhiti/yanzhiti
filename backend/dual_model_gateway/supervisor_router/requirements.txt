@@ -1,0 +1,7 @@
+# Supervisor 双模型路由网关依赖
+# 运行：pip install -r requirements.txt
+fastapi>=0.100.0
+uvicorn>=0.23.0
+httpx>=0.24.0          # 异步并发调用两个本地模型
+pydantic>=2.0.0
+pyyaml>=6.0            # 读取 config.yaml

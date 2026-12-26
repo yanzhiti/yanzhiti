@@ -1,0 +1,250 @@
+[project]
+name = "yanzhiti"
+dynamic = ["version"]
+description = "YanZhiTi is a **personal assistant** that runs in your own environment. It talks to you over multiple channels (DingTalk, Feishu, QQ, Discord, iMessage, etc.) and runs scheduled tasks according to your configuration. **What it can do is driven by Skills — the possibilities are open-ended.** Built-in skills include cron, PDF/Office handling, news digest, file reading, and more; you can add custom skills. All data and tasks run on your machine; no third-party hosting."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    # yanzhiticore has been vendored into src/yanzhiticore/ (renamed from
+    # `yanzhiticore` -> `yanzhiticore`) so the project no longer depends on the
+    # upstream PyPI package. Keep it OUT of dependencies to avoid accidental
+    # shadowing of the local package.
+    "httpx>=0.27.0",
+    "packaging>=24.0",
+    "discord-py>=2.3",
+    "dingtalk-stream>=0.24.3",
+    "alibabacloud-dingtalk>=2.2.42",
+    "alibabacloud-tea-openapi>=0.4.4",
+    "alibabacloud-credentials>=0.3.0",
+    "alibabacloud-tea-util>=0.3.0",
+    "uvicorn>=0.40.0",
+    "apscheduler>=3.11.2,<4",
+    "playwright>=1.49.0",
+    "questionary>=2.1.1",
+    "mss>=9.0.0",
+    "reme-ai==0.4.0.4",
+    "transformers>=4.30.0",
+    "python-dotenv>=1.0.0",
+    "python-socks>=2.5.3",
+    "onnxruntime<1.24",
+    "lark-oapi>=1.5.3",
+    "python-telegram-bot>=20.0",
+    "slack-bolt>=1.22.0",
+    "twilio>=9.10.2",
+    "pywebview>=4.0",
+    "aiofiles>=24.1.0",
+    "paho-mqtt>=2.0.0",
+    "wecom-aibot-python-sdk==1.0.2",
+    "matrix-nio>=0.24.0",
+    "shortuuid>=1.0.0",
+    "google-genai>=1.67.0",
+    "tzdata>=2024.1",
+    "cryptography>=43.0.0",
+    "keyring>=25.0.0",
+    "pyyaml>=6.0",
+    "wcmatch>=10.0",
+    "json-repair>=0.30.0",
+    "segno>=1.6.6",
+    "modelscope>=1.35.0",
+    "huggingface_hub>=0.20.0",
+    "pillow>=10.0.0",
+    # Streaming-markdown terminal UI for the bundled `yanzhiti` TUI
+    # (v4+ adds the streaming Markdown widget).
+    "textual>=4.0",
+    "psutil>=6.0.0",
+    "openai>=2.0.0,<=2.33.0",
+    # anyio 4.13.0: _deliver_cancellation busy-loop / getpid storm (YanZhiTi#2632)
+    "anyio>=4.0.0,<4.13.0",
+    "watchfiles>=0.22",
+    "orjson>=3.9",
+    # Coding Mode — Python LSP server bundled as a zero-config fallback
+    # so the `lsp` tool always works for .py files (see PROPOSAL §3.4).
+    "python-lsp-server[all]>=1.10",
+    # Coding Mode — multi-language AST pattern matcher used by ast_search.
+    # Pure-Python wrapper around a prebuilt Rust binary; PyPI distributes
+    # wheels for all three OSes.
+    "ast-grep-cli>=0.20",
+]
+
+[tool.setuptools.dynamic]
+version = {attr = "yanzhiti.__version__.__version__"}
+
+[tool.setuptools]
+packages = { find = { where = ["src"] } }
+include-package-data = true
+
+[tool.setuptools.package-data]
+# Dockerfile copies console build output to src/yanzhiti/console/ (no dist subdir).
+"yanzhiti" = [
+    "console/**",
+    # Anti-tamper: sensitive plaintext resources are AES-GCM encrypted into
+    # resources.enc at build time (see scripts/pack-tauri/encrypt_resources.py)
+    # and shipped as the single blob below instead of the plaintext trees.
+    "resources/resources.enc",
+    "resources/resources.manifest.json",
+    "agents/skills/**",
+    "tokenizer/**",
+    "docs/*.md",
+]
+
+[build-system]
+requires = ["setuptools>=42", "wheel", "Cython>=3.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project.scripts]
+yanzhiti = "yanzhiti.cli.main:cli"
+
+# Optional doctor plugins: callable (DoctorRunContext) -> list[str]
+# [project.entry-points."yanzhiti.doctor"]
+# my_pkg = "my_pkg.doctor:doctor_notes"
+# Legacy group "yanzhiti.doctor" is still loaded when present.
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.3.5",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=6.2.1",
+    "pytest-xdist>=3.5.0",
+    "hypothesis>=6.0.0",
+]
+dev = [
+    "pre-commit>=4.2.0",
+]
+# MinerU optional dependency for advanced PDF/Office parsing
+# Includes formula extraction (LaTeX), complex layout handling,
+# and high-quality OCR for scanned documents.
+# Install with: pip install yanzhiti[mineru]
+# Note: Requires model download on first use (hundreds of MB ~ several GB)
+mineru = [
+    "mineru>=0.1.0",
+]
+# AnyDoc optional dependency: Rust-based, ultra-low-latency, local-first
+# fast path for Office documents (docx/xlsx/pptx) -> Markdown.
+# Complements MinerU (which targets PDF/scan/OCR at high quality).
+# Install with: pip install yanzhiti[anydoc]
+# Note: provides the `anydoc` CLI binary; office fast-convert only.
+anydoc = [
+    "anydoc>=0.1.0",
+]
+local = [
+    "huggingface_hub>=0.20.0",
+]
+adbpg = [
+    "psycopg2-binary==2.9.10",
+]
+whisper = [
+    "openai-whisper>=20231117",
+]
+full = [
+    "yanzhiti[local,whisper]",
+]
+sip = [
+    "pyVoIP>=1.6.0",
+    "dashscope>=1.0.0",
+    "dashscope-realtime>=0.1.0",
+    "audioop-lts; python_version >= '3.13'",
+]
+sip-livekit = [
+    "yanzhiti[sip]",
+    "livekit>=1.0.0",
+    "livekit-api>=0.6.0",
+]
+# 语音代理管线（VAD -> STT -> LLM -> TTS）依赖组。
+# 复用已存在的 whisper(STT) 与 dashscope(TTS) 能力，本组补充 VAD 与 TTS 接线所需依赖。
+# 安装：pip install yanzhiti[voice]
+# 设计见 VOICE_PIPELINE_SPEC.md，骨架见 spec_prototypes/voice_pipeline.py。
+voice = [
+    "webrtcvad-wheels>=2.0.10; sys_platform == 'win32'",
+    "webrtcvad>=2.0.10; sys_platform != 'win32'",
+    "dashscope>=1.0.0",
+    "audioop-lts; python_version >= '3.13'",
+]
+# 语音管线全量（含 STT 与实时扩展）
+voice-full = [
+    "yanzhiti[voice,whisper,sip-livekit]",
+]
+wechat = [
+    "wxauto>=3.9.0; sys_platform == 'win32'",
+    # Pinned to a version that supports the MCP 2026-07-28 stateless core
+    # (no `initialize` handshake, no Mcp-Session-Id). `stateless_http=True`
+    # on the server and header-based auth on the client implement the new
+    # model. The protocol-version header (2026-07-28) is set explicitly until
+    # the SDK ships it as the default.
+    "fastmcp>=3.4.6",
+    "mcp>=1.27.0",
+    "pyautogui; sys_platform == 'win32'",
+    "pywin32>=306; sys_platform == 'win32'",
+    "Pillow>=10.0.0",
+]
+tui = [
+    # ACP (Agent Client Protocol) for TUI mode - optional dependency
+    # that may fail to install on some systems due to network issues.
+    "agent-client-protocol>=0.9.0",
+]
+# Camera vision (embodied eyes): webcam capture for camera_capture /
+# list_cameras tools and the /api/vision endpoints.
+# Install with: pip install yanzhiti[camera]
+camera = [
+    "opencv-python>=4.8",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "p0: critical user flows (messaging, CRUD, global config, security); PR smoke gate == L1 冒烟",
+    "p1: supported features (settings, scoped overrides, helpers); L2 健全性",
+    "p2: error paths, 404 handling, validation, contracts, metadata",
+    "unit: marks tests as unit tests == L0 单元测试",
+    "contract: marks tests as contract tests",
+    "integration: marks tests as integration tests",
+    "e2e: marks tests as end-to-end tests",
+    # L1 冒烟逻辑别名：等价于 `integration and p0`，供 `make smoke` 使用。
+    # 规则文档见 docs/engineering/TDD_LAYERED_VERIFICATION.md
+    "smoke: alias for L1 smoke gate (integration and p0); blocking on PR",
+]
+testpaths = [
+    "tests",
+    # 2026-12-25 testpaths 审计（reports/testpaths-audit-2026-12-25.md）：
+    # 以下目录里的测试此前写了但永不执行，经逐个 collect+run 验证为 A 类（可收集且通过），补入采集范围。
+    # 注意：auto_evolve/engine/tests 于 2026-12-25 第二轮接入——5 个 B 类已按
+    # "测试侧修 / xfail 标注" 处理（详见 reports/testpaths-audit-2026-12-25.md）。
+    "auto_evolve/engine/tests",
+    "src/yanzhiti/agents/config/tests",
+    "src/yanzhiti/agents/decision_bus/tests",
+    "src/yanzhiti/agents/dynamic/tests",
+    "src/yanzhiti/agents/environment/tests",
+    "src/yanzhiti/agents/evolution/tests",
+    "src/yanzhiti/agents/memory/tests",
+    "src/yanzhiti/agents/observability/tests",
+    "src/yanzhiti/agents/optimizer/tests",
+    "src/yanzhiti/agents/team/tests",
+    "src/yanzhiti/agents/tests",
+    "src/yanzhiti/app/chats/tests",
+    "src/yanzhiti/runtime/tests",
+]
+
+[tool.coverage.run]
+source = ["src/yanzhiti"]
+omit = [
+    "*/tests/*",
+    "*/test_*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "pass",
+]
+fail_under = 30
+show_missing = true
+
+[tool.coverage.html]
+directory = "htmlcov"

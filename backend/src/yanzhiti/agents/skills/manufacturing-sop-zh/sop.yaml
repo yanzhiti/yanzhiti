@@ -1,0 +1,20 @@
+name: manufacturing-sop
+display_name: 智能制造诊断流
+industry: manufacturing
+description: 从工单/传感器异常出发，多 Agent 协作定位产线瓶颈，生成工艺改进建议，人工复核后回写 MES。
+stages:
+  - id: ingest
+    skill: anomaly-intake-zh
+    human_review: false
+  - id: diagnose
+    skill: multi_agent_collaboration-zh
+    human_review: false
+  - id: propose
+    skill: process-improvement-zh
+    human_review: false
+  - id: review
+    skill: human-review-only
+    human_review: true
+  - id: writeback
+    skill: mes-writeback-zh
+    human_review: false

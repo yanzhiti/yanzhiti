@@ -1,0 +1,1 @@
+ALTER TABLE `video_records` ADD COLUMN `provider_id` text;

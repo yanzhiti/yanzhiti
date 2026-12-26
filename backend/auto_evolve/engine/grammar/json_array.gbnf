@@ -1,0 +1,33 @@
+# GBNF Grammar: Constrain LLM output to JSON array (for RSI reflect stage)
+# Compatible with llama-cpp-python LlamaGrammar.from_file()
+# Forces valid JSON array structure for 9B-class small models
+
+root ::= array
+
+array ::= "[" ws (object ("," ws object)*)? "]" ws
+
+object ::= "{" ws pair ("," ws pair)* "}" ws
+
+pair ::= string ":" ws value
+
+value ::= string | number | "true" | "false" | "null"
+
+string ::= "\"" char* "\""
+
+char ::= [^"\\] | "\\" escape
+
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+
+hex ::= [0-9a-fA-F]
+
+number ::= "-"? integer fraction? exponent?
+
+integer ::= "0" | [1-9] digit*
+
+fraction ::= "." digit+
+
+exponent ::= ("e" | "E") ("+" | "-")? digit+
+
+digit ::= [0-9]
+
+ws ::= [ \t\n\r]*

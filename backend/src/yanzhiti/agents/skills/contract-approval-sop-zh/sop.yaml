@@ -1,0 +1,14 @@
+name: contract-approval-sop
+display_name: 合同审批流
+industry: legal
+description: 从微信收取合同需求，起草 docx 初稿，经人工复核后通过钉钉审批。
+stages:
+  - id: intake
+    skill: wechat_mcp_real_backend
+    human_review: false
+  - id: draft
+    skill: docx-zh
+    human_review: true
+  - id: approve
+    skill: dingtalk_channel-zh
+    human_review: true

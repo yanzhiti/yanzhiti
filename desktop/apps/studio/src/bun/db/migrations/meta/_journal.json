@@ -1,0 +1,538 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1773921733892,
+      "tag": "0000_reflective_captain_midlands",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1788858617005,
+      "tag": "0001_fat_barracuda",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789200000000,
+      "tag": "0002_add_conversation_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1789473600000,
+      "tag": "0003_add_message_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1789563600000,
+      "tag": "0004_add_voice_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1789646400000,
+      "tag": "0005_natural_moonstone",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1788948595026,
+      "tag": "0006_right_champions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1788957798073,
+      "tag": "0007_add_image_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1789819200000,
+      "tag": "0008_add_message_reasoning",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1789905600000,
+      "tag": "0009_add_translation_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1789992000000,
+      "tag": "0010_add_agent_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1790078400000,
+      "tag": "0011_update_default_server_port",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1790082000000,
+      "tag": "0012_add_prompt_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1790082500000,
+      "tag": "0013_uneven_lester",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1790083000000,
+      "tag": "0014_talented_network",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1790084000000,
+      "tag": "0015_slippery_vulture",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1790085000000,
+      "tag": "0016_lean_turbo",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1790086000000,
+      "tag": "0017_knowledge_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1790087000000,
+      "tag": "0018_strong_corsair",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1790088000000,
+      "tag": "0019_add_video_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1790089000000,
+      "tag": "0020_kb_rerank",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1790090000000,
+      "tag": "0021_tense_dragon_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1790091000000,
+      "tag": "0022_memory_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1790092000000,
+      "tag": "0023_kb_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1790093000000,
+      "tag": "0024_media_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1790094000000,
+      "tag": "0025_add_benchmark_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1790095000000,
+      "tag": "0026_glossy_sentry",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1790095000001,
+      "tag": "0027_ambiguous_the_hood",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1790095000002,
+      "tag": "0028_video_records_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1790095000003,
+      "tag": "0029_hesitant_blockbuster",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1790095000004,
+      "tag": "0030_calm_sunset_bain",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1790095000005,
+      "tag": "0031_nosy_jubilee",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1790095000006,
+      "tag": "0032_flimsy_gargoyle",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1790095000007,
+      "tag": "0033_evolution_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1790179737645,
+      "tag": "0034_numerous_arachne",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1791000000000,
+      "tag": "0035_benchmark_env_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1792000000000,
+      "tag": "0036_agent_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1792000000001,
+      "tag": "0035_fallback_pair_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1792000000002,
+      "tag": "0036_alignment_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1792000000003,
+      "tag": "0037_evolution_strategies",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1792000000004,
+      "tag": "0038_persistent_state_and_competence_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1792000000005,
+      "tag": "0039_skill_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1792000000006,
+      "tag": "0040_strategy_execution_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1792000000007,
+      "tag": "0041_kb_codebase_repo",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1792000000008,
+      "tag": "0042_self_evolution_upgrade",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1792000000009,
+      "tag": "0043_kb_answer_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1792000000010,
+      "tag": "0044_sdd_plan_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1792000000011,
+      "tag": "0045_goal_seconds_budget_and_context_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1792000000012,
+      "tag": "0046_kb_triples_and_eval",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1792000000013,
+      "tag": "0047_pareto_token_cost_and_memory_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1792000000014,
+      "tag": "0048_conversation_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1792000000015,
+      "tag": "0049_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1792000000016,
+      "tag": "0050_cloud_provider_key_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1792000000017,
+      "tag": "0051_conversation_fork_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1793333852613,
+      "tag": "0052_agentic_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1793333852614,
+      "tag": "0053_agent_tracing",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1793333852615,
+      "tag": "0054_composite_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1793333852616,
+      "tag": "0055_agent_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1793333852617,
+      "tag": "0056_distill_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1793333852618,
+      "tag": "0057_memory_triples",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1793333852619,
+      "tag": "0058_wiki_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1793333852620,
+      "tag": "0059_judgment_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1793333852621,
+      "tag": "0060_ocr_quality_gate",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1793333852622,
+      "tag": "0053_message_queue_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 1793333852623,
+      "tag": "0061_accounts_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1793333852624,
+      "tag": "0062_observability_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1793333852625,
+      "tag": "0063_org_sharing_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1793333852626,
+      "tag": "0064_endside_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1793333852627,
+      "tag": "0065_av_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1793333852628,
+      "tag": "0066_delete_safety_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1793333852629,
+      "tag": "0067_quality_cases",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1793500800000,
+      "tag": "0068_kb_mounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1794206879631,
+      "tag": "0069_partial_trajectories",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1794986172250,
+      "tag": "0070_memory_last_decayed",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1795346022469,
+      "tag": "0070_skill_verification_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796202201000,
+      "tag": "0071_tool_packages",
+      "breakpoints": true
+    }
+  ]
+}

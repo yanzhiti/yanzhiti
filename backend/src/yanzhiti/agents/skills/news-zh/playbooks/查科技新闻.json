@@ -1,0 +1,17 @@
+# YanZhiTi Auto-Generated Playbook
+# Do not edit by hand — this is regenerated from successful runs.
+{
+  "task_type": "news",
+  "intent_summary": "查科技新闻",
+  "model_tier_required": "small",
+  "successful_tool_sequence": [
+    "web_fetch"
+  ],
+  "key_params": {},
+  "avoid_tools": [],
+  "workaround": "",
+  "uses": 4,
+  "successes": 4,
+  "priority": 3.5,
+  "created_from_record": "85e21e77cb7b"
+}

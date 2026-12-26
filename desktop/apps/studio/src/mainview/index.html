@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YANZHITI DESK</title>
+    <!--
+      防启动闪白（兜底层）：React 挂载前 #root 为空、body 默认白色，
+      任何在内容就绪前露出的窗口都会白屏一闪。这里按 localStorage 缓存的
+      主题设置（由 applyThemeAttrs 在运行时写入）提前给 <html> 挂 .dark 类
+      与三轴 data-* 属性，并把画布铺成对应底色。React 挂载后会用 RPC 读回的
+      真实设置覆盖（极短暂的主题翻转远好过白屏）。
+      白名单校验：坏数据一律回落 system/default，绝不把界面卡成不可读。
+      色值与 Appica 及 theme.css 保持同步（明 oklch(1 0 0) / 暗 oklch(0.13 0.028 261.692)）。
+    -->
+    <style>
+      html {
+        background: oklch(1 0 0);
+      }
+      html.dark {
+        background: oklch(0.13 0.028 261.692);
+      }
+      html[data-surface="ink"] {
+        background: oklch(0.13 0.028 261.692);
+      }
+      html[data-surface="slate"] {
+        background: oklch(0.21 0.018 261.692);
+      }
+      html[data-surface="linen"] {
+        background: oklch(0.97 0.012 85);
+      }
+    </style>
+    <script>
+      (function () {
+        var PACKS = ["azure", "violet", "teal", "rose", "amber", "graphite"];
+        var SURFACES = ["default", "ink", "slate", "linen"];
+        var STYLES = ["standard", "compact", "soft"];
+        var MODES = ["system", "light", "dark"];
+        function read(k) {
+          try {
+            return localStorage.getItem(k);
+          } catch (e) {
+            return null;
+          }
+        }
+        function pick(v, list, fallback) {
+          return v && list.indexOf(v) >= 0 ? v : fallback;
+        }
+        var mode = pick(read("yz-theme-mode"), MODES, "system");
+        var pack = pick(read("yz-theme-pack"), PACKS, "azure");
+        var surface = pick(read("yz-theme-surface"), SURFACES, "default");
+        var style = pick(read("yz-theme-style"), STYLES, "standard");
+        var root = document.documentElement;
+        var dark =
+          mode === "dark" ||
+          (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.toggle("dark", dark);
+        root.setAttribute("data-pack", pack);
+        root.setAttribute("data-surface", surface);
+        root.setAttribute("data-style", style);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>

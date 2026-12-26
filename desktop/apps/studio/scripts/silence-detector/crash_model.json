@@ -1,0 +1,225 @@
+{
+  "model_type": "decision_tree",
+  "feature_names": [
+    "clear_kv_count",
+    "ctx_reload_count",
+    "audio_length_sec",
+    "direction_alternating",
+    "msg_type",
+    "same_dir_streak"
+  ],
+  "label_names": ["不重载", "ctx 重载", "全量重载"],
+  "tree": {
+    "leaf": false,
+    "feature": "clear_kv_count",
+    "threshold": 8.5,
+    "left": {
+      "leaf": false,
+      "feature": "clear_kv_count",
+      "threshold": 6.5,
+      "left": {
+        "leaf": false,
+        "feature": "clear_kv_count",
+        "threshold": 4.5,
+        "left": {
+          "leaf": true,
+          "label": 0
+        },
+        "right": {
+          "leaf": false,
+          "feature": "direction_alternating",
+          "threshold": 0.5,
+          "left": {
+            "leaf": true,
+            "label": 0
+          },
+          "right": {
+            "leaf": false,
+            "feature": "msg_type",
+            "threshold": 0.5,
+            "left": {
+              "leaf": true,
+              "label": 0
+            },
+            "right": {
+              "leaf": true,
+              "label": 0
+            }
+          }
+        }
+      },
+      "right": {
+        "leaf": false,
+        "feature": "direction_alternating",
+        "threshold": 0.5,
+        "left": {
+          "leaf": false,
+          "feature": "msg_type",
+          "threshold": 0.5,
+          "left": {
+            "leaf": false,
+            "feature": "clear_kv_count",
+            "threshold": 7.5,
+            "left": {
+              "leaf": true,
+              "label": 0
+            },
+            "right": {
+              "leaf": true,
+              "label": 1
+            }
+          },
+          "right": {
+            "leaf": true,
+            "label": 0
+          }
+        },
+        "right": {
+          "leaf": false,
+          "feature": "audio_length_sec",
+          "threshold": 10.084024429321289,
+          "left": {
+            "leaf": false,
+            "feature": "clear_kv_count",
+            "threshold": 7.5,
+            "left": {
+              "leaf": true,
+              "label": 0
+            },
+            "right": {
+              "leaf": true,
+              "label": 1
+            }
+          },
+          "right": {
+            "leaf": false,
+            "feature": "msg_type",
+            "threshold": 0.5,
+            "left": {
+              "leaf": true,
+              "label": 2
+            },
+            "right": {
+              "leaf": true,
+              "label": 1
+            }
+          }
+        }
+      }
+    },
+    "right": {
+      "leaf": false,
+      "feature": "clear_kv_count",
+      "threshold": 13.5,
+      "left": {
+        "leaf": false,
+        "feature": "direction_alternating",
+        "threshold": 0.5,
+        "left": {
+          "leaf": false,
+          "feature": "clear_kv_count",
+          "threshold": 9.5,
+          "left": {
+            "leaf": false,
+            "feature": "msg_type",
+            "threshold": 0.5,
+            "left": {
+              "leaf": true,
+              "label": 1
+            },
+            "right": {
+              "leaf": true,
+              "label": 0
+            }
+          },
+          "right": {
+            "leaf": false,
+            "feature": "ctx_reload_count",
+            "threshold": 0.5,
+            "left": {
+              "leaf": true,
+              "label": 2
+            },
+            "right": {
+              "leaf": true,
+              "label": 1
+            }
+          }
+        },
+        "right": {
+          "leaf": false,
+          "feature": "audio_length_sec",
+          "threshold": 7.726953029632568,
+          "left": {
+            "leaf": false,
+            "feature": "clear_kv_count",
+            "threshold": 9.5,
+            "left": {
+              "leaf": true,
+              "label": 0
+            },
+            "right": {
+              "leaf": true,
+              "label": 1
+            }
+          },
+          "right": {
+            "leaf": false,
+            "feature": "audio_length_sec",
+            "threshold": 9.914731979370117,
+            "left": {
+              "leaf": true,
+              "label": 2
+            },
+            "right": {
+              "leaf": true,
+              "label": 2
+            }
+          }
+        }
+      },
+      "right": {
+        "leaf": false,
+        "feature": "same_dir_streak",
+        "threshold": 14.5,
+        "left": {
+          "leaf": true,
+          "label": 2
+        },
+        "right": {
+          "leaf": false,
+          "feature": "clear_kv_count",
+          "threshold": 15.5,
+          "left": {
+            "leaf": false,
+            "feature": "msg_type",
+            "threshold": 0.5,
+            "left": {
+              "leaf": true,
+              "label": 2
+            },
+            "right": {
+              "leaf": true,
+              "label": 2
+            }
+          },
+          "right": {
+            "leaf": true,
+            "label": 2
+          }
+        }
+      }
+    }
+  },
+  "metrics": {
+    "train_accuracy": 0.8724948713902477,
+    "test_accuracy": 0.8462913315460232,
+    "baseline_hardcoded_accuracy": 0.6747095621090259,
+    "n_train": 6337,
+    "n_test": 1119,
+    "n_nodes": 45,
+    "n_leaves": 23,
+    "depth": 5
+  },
+  "description": "同传 LLM 崩溃预测: 0=不重载, 1=ctx重载(~0.6s), 2=全量重载(~50s)"
+}

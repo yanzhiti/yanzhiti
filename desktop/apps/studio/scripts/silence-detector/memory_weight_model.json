@@ -1,0 +1,22 @@
+{
+  "weights": [
+    8.143316729694414, 3.903441607172138, 1.384156971085583, -1.2723301290461146, 3.781732726095932,
+    2.9447138351711724, -2.2615106202523503, 5.178680106938148
+  ],
+  "bias": -7.292679958703072,
+  "featureNames": [
+    "relevance",
+    "importance",
+    "recency",
+    "category_norm",
+    "relevance_x_importance",
+    "relevance_x_recency",
+    "category_x_relevance",
+    "category_x_recency"
+  ],
+  "nFeatures": 8,
+  "trainAccuracy": 0.925,
+  "cvAccuracy": 0.923,
+  "cvStd": 0.008124038404635978,
+  "nSamples": 2000
+}

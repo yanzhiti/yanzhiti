@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+# YANZHITI 技术雷达配置
+# 定义搜索关键词、缺陷映射、方向映射、评分阈值等
+
+# ── arXiv 搜索配置 ──────────────────────────────────────────
+arxiv:
+  # 搜索时间范围（天数）
+  days_back: 30
+  # 每个关键词组合最大返回论文数
+  max_results_per_query: 15
+  # 请求间隔（秒），避免触发速率限制
+  request_delay: 3
+  # arXiv 分类过滤
+  categories:
+    - cs.AI
+    - cs.CL
+    - cs.LG
+    - cs.SE
+    - cs.MA
+  # 排序方式: submittedDate / relevance
+  sort_by: submittedDate
+
+# ── 网页搜索配置（可选，用于技术博客等非 arXiv 来源）──────────
+web_search:
+  enabled: false
+  # 如果启用，需要配置搜索引擎 API
+  # source: "serpapi"  # 或 "google", "bing"
+  # api_key: "${WEB_SEARCH_API_KEY}"
+
+# ── 7大改进方向关键词映射 ──────────────────────────────────
+directions:
+  - id: "MLC组合泛化"
+    keywords:
+      - "compositional generalization"
+      - "meta-learning for compositionality"
+      - "MLC"
+      - "systematic generalization"
+      - "rule extraction"
+      - "compositional reasoning"
+    defect_ids: [1, 2, 11]
+    description: "MLC组合泛化元训练：逐条学原则→组合规则抽取"
+
+  - id: "Gödel自指搜索"
+    keywords:
+      - "Gödel machine"
+      - "self-referential architecture search"
+      - "auto-curriculum"
+      - "Darwin Gödel Machine"
+      - "open-ended learning"
+      - "meta-architecture search"
+    defect_ids: [3, 5, 9]
+    description: "Gödel Agent自指架构搜索：人工设计→自主搜索最优架构"
+
+  - id: "Agentic RAG"
+    keywords:
+      - "agentic retrieval augmented generation"
+      - "multi-step retrieval"
+      - "adaptive retrieval"
+      - "time-aware retrieval"
+      - "TimeRAF"
+      - "proactive information seeking"
+      - "tool-augmented retrieval"
+      - "retrieval planning"
+      - "iterative retrieval"
+      - "self-adaptive RAG"
+    defect_ids: [8, 10, 14]
+    description: "Agentic RAG主动多步检索：被动查一次→主动规划检索"
+
+  - id: "Neuro-Symbolic融合"
+    keywords:
+      - "neuro-symbolic"
+      - "neurosymbolic"
+      - "symbolic neural integration"
+      - "hybrid reasoning"
+      - "neuro-symbolic verification"
+      - "SymDiag"
+      - "ReasonOps"
+    defect_ids: [7, 12, 20, 21]
+    description: "Neuro-Symbolic融合推理：精确时符号+模糊时神经"
+
+  - id: "可验证奖励RSI"
+    keywords:
+      - "recursive self-improvement"
+      - "verifiable reward"
+      - "process reward model"
+      - "self-harness"
+      - "calibration"
+      - "ThinkPRM"
+      - "GroundedPRM"
+    defect_ids: [4, 6, 16, 18]
+    description: "五级可验证奖励+协变量约束：LLM自评→形式化验证"
+
+  - id: "组合泛化Benchmark"
+    keywords:
+      - "compositional generalization benchmark"
+      - "SCAN benchmark"
+      - "COGS benchmark"
+      - "generalization evaluation"
+      - "systematicity test"
+      - "compositional generalization evaluation"
+      - "CFQ benchmark"
+      - "synthetic benchmark"
+      - "generalization gap"
+    defect_ids: [2, 9, 10]
+    description: "组合泛化评测基准：感觉变好→泛化分数提升X%"
+
+  - id: "TimesFM-3增强WorldModel"
+    keywords:
+      - "time series foundation model"
+      - "TimesFM"
+      - "world model"
+      - "probabilistic forecasting"
+      - "covariate injection"
+      - "temporal reasoning"
+    defect_ids: [15, 19]
+    description: "TimesFM-3增强WorldModel：规则仿真→时序基础模型概率预测"
+
+# ── 21架构缺陷关键词（补充方向映射之外的细粒度匹配）─────────
+defect_keywords:
+  1:  ["causal analysis", "confidence calibration", "self-heal", "causal audit", "root cause analysis", "causal discovery", "causal inference", "treatment effect"]
+  2:  ["intent classification", "skill discovery", "concept discovery", "novel category", "intent understanding", "intent recognition", "slot filling"]
+  3:  ["reflection mechanism", "self-improvement loop", "RSI loop", "proposal validation", "self-modification", "self-improving", "recursive improvement"]
+  4:  ["experiment loop", "discovery loop", "AI scientist", "EurekAgent", "automated research", "automated discovery", "scientific discovery"]
+  5:  ["safety invariant", "self-protection", "reward gaming", "GRACE", "safety constraint", "reward hacking", "alignment tax"]
+  6:  ["intent guard", "semantic classification", "tool permission", "intent verification", "tool access control", "permission management"]
+  7:  ["semantic compression", "compaction", "knowledge distillation", "semantic preservation", "memory compaction", "semantic hashing"]
+  8:  ["semantic routing", "hybrid router", "model selection", "calibrated routing", "model routing", "mixture of experts routing"]
+  9:  ["saturation detection", "direction discovery", "open-ended exploration", "capability saturation", "plateau detection", "novelty search"]
+  10: ["task generation", "novel task", "capability discovery", "SAG-Agent", "task novelty", "task diversity", "curriculum generation"]
+  11: ["memory compression", "causal importance", "layered memory", "MirrorMind", "memory hierarchy", "episodic memory"]
+  12: ["schema learning", "regularity extraction", "semantic verification", "pattern extraction", "rule learning", "pattern discovery"]
+  13: ["memory ecology", "selection pressure", "memory lifecycle", "memory selection", "memory retention", "forgetting mechanism"]
+  14: ["feedback loop", "causal attribution", "outcome analysis", "experience feedback", "credit assignment", "outcome evaluation"]
+  15: ["causal dimension", "MDRM", "multi-dimensional reward", "reward decomposition", "reward shaping", "multi-objective reward"]
+  16: ["introspection", "normative insight", "self-model", "self-awareness", "metacognition", "self-monitoring"]
+  17: ["governor", "rule-based threshold", "reasoning-based decision", "adaptive control", "cognitive control", "executive function"]
+  18: ["falsification", "counter-example", "boundary testing", "adversarial testing", "red teaming", "stress testing"]
+  19: ["uncertainty quantification", "auction mechanism", "probabilistic decision", "uncertainty estimation", "calibration", "confidence estimation"]
+  20: ["epistemic audit", "knowledge depth", "reasoning chain verification", "knowledge verification", "hallucination detection", "fact verification"]
+  21: ["principle conflict", "value alignment", "coupling detection", "value trade-off", "ethical constraint", "safety specification"]
+
+# ── 评分阈值 ──────────────────────────────────────────────
+scoring:
+  # 关键词匹配权重
+  keyword_weight: 0.4
+  # 缺陷映射权重
+  defect_weight: 0.3
+  # 方向映射权重
+  direction_weight: 0.3
+  # 高相关性阈值（>=此分数的论文进入详细洞察提取）
+  high_relevance_threshold: 0.35
+  # 中相关性阈值（>=此分数的论文进入简要报告）
+  medium_relevance_threshold: 0.2
+  # 低相关性阈值（低于此分数的论文被过滤掉）
+  low_relevance_threshold: 0.1
+  # 新鲜度加分：最近7天论文额外加分（每天递减）
+  recency_bonus: 0.05
+  # 标题匹配加分：标题中命中2+关键词时额外加分
+  title_match_bonus: 0.1
+
+# ── 报告输出配置 ──────────────────────────────────────────
+report:
+  # 报告输出目录
+  output_dir: "tech_radar_reports"
+  # 报告格式: markdown / json / both
+  format: "both"
+  # 是否在报告中包含论文摘要
+  include_abstract: true
+  # 是否在报告中包含YANZHITI映射分析
+  include_mapping: true
+
+# ── 路线图自动更新配置 ────────────────────────────────────
+roadmap:
+  # 统一路线图文件路径
+  path: "docs/YANZHITI_UNIFIED_ROADMAP.md"
+  # 已处理论文记录文件
+  processed_papers_file: "tech_radar_reports/processed_papers.json"
+  # 更新模式: suggest / auto
+  # suggest: 生成建议diff，需人工确认
+  # auto: 自动应用更新
+  mode: "suggest"
+  # 每次更新最多添加的论文数
+  max_papers_per_update: 30
+  # 新增突破点标记
+  new_breakthrough_marker: "🆕"
+  # 新增论文标记
+  new_paper_marker: "📌"

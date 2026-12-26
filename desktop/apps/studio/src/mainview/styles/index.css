@@ -1,0 +1,778 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@appica/ui-react/styles.css";
+/* Agent 工作台自带一套视觉 token，收在 .pi-agent 作用域里（见该文件顶部说明）。 */
+@import "./agent-pi.css";
+/* 06 扩展令牌：表面层级 / 状态语义 / 工作区强调色（不引入新色值，只做派生与别名） */
+@import "./tokens.css";
+/* 主题三轴（配色包 × 底色 × 风格）：brand 色阶需在 --surface-* 之后派生，故放最后 */
+@import "./theme.css";
+
+@source "../../../node_modules/streamdown/dist/*.js";
+@source "../../../node_modules/@streamdown/code/dist/*.js";
+@source "../../../node_modules/@streamdown/math/dist/*.js";
+@source "../../../node_modules/@streamdown/mermaid/dist/*.js";
+@source "../../../node_modules/@streamdown/cjk/dist/*.js";
+@source "../../../node_modules/@appica/ui-react/dist";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 设计令牌:Appica UI 调色板(styles.css)为唯一来源。
+ * 下面只声明 Appica 未提供的 shadcn 兼容别名,引用 Appica 角色变量,
+ * dark 模式下自动跟随 .dark 调色板,无需重复定义。
+ * --background/--foreground/--primary/--border/--radius 等同名变量
+ * 由 Appica 直接接管,业务代码里的 bg-primary、text-foreground 等类无需改动。
+ */
+
+/*
+  藏原生滚动条但保留滚动能力。
+  `SidebarContent` 一直在用这个类，可它此前没有任何实现 —— 类名挂着、滚动条照画，
+  "侧栏不该有滚动条"的意图从来没生效过。
+*/
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * 拖拽调侧栏宽度期间（SidebarResizer 在根节点标 data-sidebar-resizing）：
+ * 关闭侧栏的宽度过渡，手柄才能严丝合缝跟住鼠标。
+ */
+html[data-sidebar-resizing="1"] [data-slot="sidebar"] {
+  transition: none !important;
+}
+
+:root {
+  /*
+   * 前景色加深一档（覆盖 Appica 调色板）。
+   * Appica 浅色模式的正文（foreground 0.446 ≈ 4.6:1）和次要文字（muted 0.551 ≈ 3.1:1，
+   * 低于 WCAG AA 正文 4.5:1）整体偏浅，读起来吃力。这里整条前景色阶同步加深，
+   * 保持色相/饱和度不变，维持「intense < emphasis < strong < foreground < muted < subtle」
+   * 的层级次序；Appica 的色值仍是唯一色相来源，本文件只做明度调整。
+   */
+  --foreground-intense: oklch(0.16 0.034 264.665);
+  --foreground-emphasis: oklch(0.22 0.033 256.848);
+  --foreground-strong: oklch(0.28 0.034 259.733);
+  --foreground: oklch(0.34 0.03 256.802);
+  --foreground-muted: oklch(0.44 0.027 264.364);
+  --foreground-subtle: oklch(0.58 0.022 261.325);
+
+  /*
+   * 描边色阶整体加深（覆盖 Appica 调色板，纯灰保持其色相）。
+   * Appica 浅色档的 --border(0.928) 与 --border-muted(0.967) 在白底上对比度只有
+   * 1.15:1 / 1.05:1 —— 分隔线、输入框、卡片轮廓「框看不清」就是这两个值造成的，
+   * 业务代码里 41 处直接把 --border-muted 当边框用，等于画了条看不见的线。
+   * 这里保持原有层级次序（intense < emphasis < strong < border < muted < subtle），
+   * 只把明度整体下压，让每条线在纯白与浅灰卡面上都能辨认。
+   * 三个 -emphasis/-intense 不动：它们是 hover / 聚焦态的最后两档，仍要更重。
+   */
+  --border: oklch(0.86 0 0);
+  --border-muted: oklch(0.91 0 0);
+  --border-strong: oklch(0.78 0 0);
+
+  /*
+   * 界面缩放倍数：1 = 原始尺寸，1.25 = 125%（当前默认）。
+   * Tailwind 的字号 / 间距 / 圆角 / 控件尺寸几乎都是 rem 基准，改根字号就能整体等比放大；
+   * 由「设置 → 偏好 → 外观 → 界面缩放」写这个变量（applyUIScale），
+   * 默认值必须与 bun/db/settings.ts 的 DEFAULTS.UI_SCALE 一致，否则首屏会先按旧值渲染一帧。
+   */
+  --ui-scale: 1.25;
+
+  /*
+   * 全应用统一系统字体栈（Windows 11 = Segoe UI Variable，Windows 10 = Segoe UI；
+   * macOS = 苹方；中文回退微软雅黑 UI）。此前拉丁字用 Plus Jakarta Sans、中文靠浏览器
+   * 回落到雅黑，两套字体 x 高度/字宽不一致，同一行里中英文大小观感不齐。
+   * 字面值与下方 @theme inline 保持一致（inline 不发 CSS 变量，两处都得写）；
+   * island.css / pet.css 是独立入口，各自写同一份栈。
+   */
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Helvetica Neue", Arial, sans-serif;
+
+  /*
+   * 排版语气（Linear 纪律）：标题收敛字距，眉标反向正字距。
+   * 覆盖 Tailwind 4 内置 tracking token（默认 -0.025em），这样已有的
+   * tracking-tight 用法（21 处标题/数值）自动收紧、无需逐处改业务代码。
+   * 本规则未分层， specificity 压过 @layer theme 的默认值；单位用 em，
+   * 随字号/ui-scale 等比缩放，避免大标题用固定 px 导致缩放后字距失真。
+   * 负字距只对拉丁标题有意义，中文标题本身无字距可收，不会因此挤在一起。
+   */
+  --tracking-tighter: -0.04em;
+  --tracking-tight: -0.032em;
+  --tracking-display: -0.03em;
+  --tracking-eyebrow: 0.04em;
+
+  --muted: var(--background-muted);
+  --muted-foreground: var(--foreground-muted);
+  --accent: var(--background-strong);
+  --accent-foreground: var(--foreground-intense);
+  --card: var(--background-subtle);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --destructive: var(--error-intense);
+  --destructive-foreground: var(--error-foreground);
+  --input: var(--border-strong);
+  --ring: var(--focus-ring);
+
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+
+  --sidebar: var(--background-subtle);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--background-strong);
+  --sidebar-accent-foreground: var(--foreground-intense);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--focus-ring);
+}
+
+.dark {
+  /* 深色模式：前景色对应提亮一档（与浅色模式的加深对称），intense 已是纯白保持不变 */
+  --foreground-strong: oklch(0.96 0.006 264.531);
+  --foreground-emphasis: oklch(0.98 0.003 264.542);
+  --foreground: oklch(0.93 0.01 258.338);
+  --foreground-muted: oklch(0.8 0.022 261.325);
+  --foreground-subtle: oklch(0.64 0.027 264.364);
+
+  /*
+   * 深色档描边同步提亮。Appica 深色 --border(0.278) 在 0.13 画布上对比约 1.5:1、
+   * --border-muted(0.21) 只有 1.25:1，分隔线在深底上几乎消失。
+   * 同样只动这三档，保持层级次序不变。
+   */
+  --border: oklch(0.33 0 0);
+  --border-muted: oklch(0.27 0 0);
+  --border-strong: oklch(0.42 0 0);
+
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+}
+
+@theme inline {
+  /* 与 :root 的 --font-sans 同一份系统字体栈（见上方注释） */
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Helvetica Neue", Arial, sans-serif;
+  /* 新增字距档：登记到 @theme 才会生成 tracking-display / tracking-eyebrow 工具类。
+   * 必须写字面值——写 var(--tracking-display) 会自引用成环、整条值失效。
+   * 值须与上方 :root 保持一致。tracking-tight/tighter 是覆盖内置值，无需登记。 */
+  --tracking-display: -0.03em;
+  --tracking-eyebrow: 0.04em;
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/*
+ * 字号阶梯重映射（不改 1100 处调用点）。
+ * 审计：业务代码混用 text-[9px]/[10px]/[11px]/[13px] 与 text-xs / text-sm，乘 1.25 缩放后
+ * 实际落在 11.25 / 12.5 / 13.75 / 15 / 16.25 / 17.5px 六档 —— 相邻只差 1.25px，
+ * 「几乎一样又不一样」正是字号别扭的根源。这里把 14px 以下的任意值整体上移一档，
+ * 收成四级阶梯（缩放后）：12.5 注脚 / 13.75 标签 / 15 次要正文（= text-xs）/ 17.5 正文（= text-sm）。
+ *
+ * · 不放进 @layer：Tailwind 的 .text-\[10px\] 在 utilities 层，分层规则压不过它。
+ * · Tailwind 任意值只设 font-size 不设 line-height，行高靠继承 —— 父级一旦写了
+ *   leading-tight / leading-none，子级小字就挤成一团。给没写 leading-* 的元素补行高；
+ *   显式写了 leading-* 的仍由工具类决定。
+ * · 用 [class~=...] 精确匹配整个类名，不会误伤 hover:/md: 等变体前缀。
+ */
+[class~="text-[9px]"] {
+  font-size: calc(10px * var(--ui-scale));
+}
+[class~="text-[10px]"] {
+  font-size: calc(11px * var(--ui-scale));
+}
+[class~="text-[11px]"] {
+  font-size: calc(12px * var(--ui-scale));
+}
+[class~="text-[13px]"] {
+  font-size: calc(14px * var(--ui-scale));
+}
+[class~="text-[9px]"]:not([class*="leading-"]),
+[class~="text-[10px]"]:not([class*="leading-"]),
+[class~="text-[11px]"]:not([class*="leading-"]),
+[class~="text-[13px]"]:not([class*="leading-"]) {
+  line-height: 1.4;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* 用 100% 高度链锁定视口：Electrobun 内嵌 WebKit 可能不支持 svh 单位，
+     若外层容器高度塌缩为 auto，消息列表会把整页撑高、输入框被 body 裁掉 */
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html {
+    @apply font-sans;
+    /* 浏览器默认根字号 16px；乘 --ui-scale 后所有 rem 单位（text-* / p-* / gap-* / h-* / size-*）
+       一起放大 —— 这是「整界面放大」的单一开关。 */
+    font-size: calc(16px * var(--ui-scale));
+  }
+
+  /* Re-enable text selection for content areas */
+  [data-streamdown],
+  pre,
+  code,
+  input,
+  textarea,
+  [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Input/textarea 边框可见性提升：浅色模式下 --border-strong(0.872) 在白底上
+     对比度仅 ~1.15:1，几乎不可见。将默认边框提升一档到 --border-emphasis，
+     hover 再提升一档到 --border-intense，保持层次感。
+     仅影响 input/textarea 元素，不影响 Select/Combobox 等其他组件。 */
+  input,
+  textarea {
+    --border-strong: var(--border-emphasis);
+    --border-emphasis: var(--border-intense);
+  }
+
+  /*
+   * ---- 可点击元素的手型光标 ----
+   * 审计：业务代码 882 处 onClick，却只有 22 处写了 cursor-pointer —— 绝大多数
+   * 按钮、侧栏行、列表项、卡片要「点一下才知道能点」。这里按语义角色统一兜住，
+   * 业务侧不必逐处补类；仍显式写了 cursor-* 的元素（如拖拽手柄的 grab）后者胜出。
+   */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [data-slot$="trigger"],
+  a[href],
+  select,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"],
+  button[disabled] {
+    cursor: not-allowed;
+  }
+
+  /*
+   * ---- 统一按下态 ----
+   * 审计：hover: 387 处、active: 只有 35 处，按下时几乎没有反馈，「点没点上」全靠看结果。
+   * 用独立的 scale 属性（CSS Transforms L2，与 transform 正交叠加）而不是改 transform，
+   * 这样侧栏行、已用 translateX 定位的元素不会被按下态顶回原位。
+   * role=switch / input[type=range] 本身有位移与拖动逻辑，排除在外。
+   */
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  [role="tab"]:not([aria-disabled="true"]):active,
+  [role="menuitem"]:active,
+  [role="option"]:active {
+    scale: 0.97;
+  }
+
+  /*
+   * ---- 全局焦点环 ----
+   * Appica 的 base 里已有 `* { focus-visible:outline-3 }`（3px），但颜色来自
+   * `outline-ring/50`，而 --focus-ring 在彩色包里是 28% alpha 的品牌色 ——
+   * 键盘 Tab 时的焦点环基本看不见。这里只加深颜色与偏移，保留 3px 宽度，
+   * 不覆盖 width/style，避免与 Appica 自身的聚焦样式互相踩踏。
+   */
+  :focus-visible {
+    outline-color: color-mix(in oklab, var(--primary) 72%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* Radix ScrollArea viewport uses display:table which expands to content width,
+     breaking overflow constraints for wide content like code blocks */
+  [data-slot="scroll-area-viewport"] > div {
+    display: block !important;
+  }
+
+  [data-streamdown] pre {
+    overflow-x: auto !important;
+  }
+}
+
+@layer components {
+  /*
+   * 弹窗正文水平内边距兜底。
+   * Appica 的 DialogHeader / DialogFooter 自带 p-6（24px），但 [data-slot=dialog-content]
+   * 中间内容区没有任何水平内边距 —— 直接子元素（描述段落、表单、列表）会整段贴到弹窗边缘，
+   * 与标题的缩进错位。这里给所有非 Header/Footer 的直接子元素统一补 padding-inline，
+   * 放在 components 层：某个子元素自己写了 px-* 工具类时仍能按需覆盖。
+   * 自绘全幅弹窗（如 prompt-screen）在 DialogContent 上带 p-0 即可豁免；
+   * 注意不要给 DialogContent 加含 "p-0" 子串的其他类（如 top-0），会误触发豁免。
+   */
+  [data-slot="dialog-popup"]:not(.p-0)
+    [data-slot="dialog-content"]
+    > :not([data-slot="dialog-header"]):not([data-slot="dialog-footer"]):not(
+      [data-slot="dialog-close-button"]
+    ) {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* AI 生图 — 生成中的动画（小鱼跳跳 + 气泡 + 闪光）                      */
+/* ------------------------------------------------------------------ */
+@keyframes gen-fish-leap {
+  0%,
+  100% {
+    transform: translate(-50%, 0) rotate(0deg);
+  }
+  22% {
+    transform: translate(-50%, -58%) rotate(0deg);
+  }
+  38% {
+    transform: translate(48%, -92%) rotate(18deg);
+  }
+  52% {
+    transform: translate(74%, -14%) rotate(4deg);
+  }
+  68% {
+    transform: translate(-50%, 0) rotate(0deg);
+  }
+}
+@keyframes gen-fish-tail {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+  60% {
+    transform: rotate(24deg);
+  }
+  80% {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes gen-fish-body {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.92);
+  }
+}
+@keyframes gen-bubble {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-120px) scale(1.05);
+    opacity: 0;
+  }
+}
+@keyframes gen-spark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(180deg);
+  }
+}
+@keyframes gen-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@keyframes gen-canvas {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in oklab, var(--primary) 22%, transparent),
+      0 0 40px 0 color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 14px color-mix(in oklab, var(--primary) 0%, transparent),
+      0 0 70px 8px color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+}
+@keyframes gen-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.gen-fish {
+  animation: gen-fish-leap 2.4s ease-in-out infinite;
+}
+.gen-fish-tail {
+  transform-origin: 78% 50%;
+  animation: gen-fish-tail 0.7s ease-in-out infinite;
+}
+.gen-fish-body {
+  animation: gen-fish-body 0.7s ease-in-out infinite;
+}
+.gen-bubble {
+  animation: gen-bubble 2.6s ease-in infinite;
+}
+.gen-spark {
+  animation: gen-spark 1.8s ease-in-out infinite;
+}
+.gen-canvas {
+  animation: gen-canvas 2.4s ease-in-out infinite;
+}
+.gen-ring {
+  animation: gen-ring 2.4s ease-out infinite;
+}
+.gen-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--foreground) 14%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-attachment: scroll;
+  animation: gen-shimmer 1.6s linear infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* 语音合成 — 生成中的动画（跳动的频谱条）                                */
+/* ------------------------------------------------------------------ */
+@keyframes tts-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.tts-eq {
+  transform-origin: 50% 100%;
+  animation: tts-eq 1.1s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* 实时语音 — GPT-4o 风格语音球（随声音律动的蓝色光球）                  */
+/* ------------------------------------------------------------------ */
+@keyframes orb-halo {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+.orb-halo {
+  animation: orb-halo 2.6s ease-out infinite;
+}
+
+@keyframes orb-speaking {
+  0%,
+  100% {
+    box-shadow:
+      0 0 70px rgba(56, 189, 248, 0.55),
+      0 0 140px rgba(56, 189, 248, 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 110px rgba(125, 211, 252, 0.85),
+      0 0 200px rgba(56, 189, 248, 0.4);
+  }
+}
+.orb-speaking {
+  animation: orb-speaking 1.4s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* 激活入口 — 绿色胶囊的呼吸光晕 + 周期性扫光                            */
+/* ------------------------------------------------------------------ */
+@keyframes activation-glow-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 6px rgba(16, 185, 129, 0.25),
+      0 0 14px rgba(16, 185, 129, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 0 10px rgba(16, 185, 129, 0.5),
+      0 0 24px rgba(16, 185, 129, 0.25);
+  }
+}
+
+@keyframes activation-glow-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  55%,
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.activation-glow {
+  position: relative;
+  overflow: hidden;
+  animation: activation-glow-breathe 2.4s ease-in-out infinite;
+}
+
+/* 扫光条：斜向高光从左到右掠过，循环间留半拍空白，避免太频闪。 */
+.activation-glow::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 45%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0.22) 55%,
+    transparent 100%
+  );
+  animation: activation-glow-sweep 3.2s ease-in-out infinite;
+}
+
+/* 系统开了「减少动态效果」：退化为静态光晕，不做呼吸与扫光。 */
+@media (prefers-reduced-motion: reduce) {
+  .activation-glow,
+  .activation-glow::after {
+    animation: none;
+  }
+  .activation-glow::after {
+    display: none;
+  }
+  .activation-glow {
+    box-shadow:
+      0 0 8px rgba(16, 185, 129, 0.35),
+      0 0 18px rgba(16, 185, 129, 0.15);
+  }
+}
+
+/*
+ * 主界面层装饰动画的「减少动态效果」全局兜底。
+ * Agent 工作台（.pi-agent）已自带完整降级与功能性动画例外（见 agent-pi.css 末节），
+ * 但生图 / 语音 / 激活这些动画在 .pi-agent 之外，之前只有 activation-glow 单独降级。
+ * 这里一次覆盖全部装饰动画；「系统还活着」的功能反馈是各自的常驻状态类，不在此列。
+ * 静态可见态用中性前景派生，避免主题切换后留下突兀的彩色光晕。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .gen-fish,
+  .gen-fish-tail,
+  .gen-fish-body,
+  .gen-bubble,
+  .gen-spark,
+  .gen-canvas,
+  .gen-ring,
+  .gen-shimmer,
+  .tts-eq,
+  .orb-halo,
+  .orb-speaking {
+    animation: none !important;
+  }
+  .orb-speaking,
+  .gen-canvas {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 14%, transparent);
+  }
+  .gen-ring,
+  .gen-bubble,
+  .gen-spark {
+    display: none;
+  }
+}
+
+@layer utilities {
+  /*
+   * 写死 px 的字号（`text-[11px]` 这类任意值）不受根字号影响，不补这一张表就会出现
+   * 「标题和正文变大了、旁边的小字还是原尺寸」。取值就集中在 9 / 10 / 11 / 13px 四档，
+   * 按子串匹配 class 补一条换算规则即可（带行高修饰符的 `text-[11px]/[16px]` 同样命中）。
+   * 只改 font-size，不动间距与布局，容器尺寸仍然由各自的 rem / px 决定。
+   */
+  [class*="text-[9px]"] {
+    font-size: calc(9px * var(--ui-scale));
+  }
+  [class*="text-[10px]"] {
+    font-size: calc(10px * var(--ui-scale));
+  }
+  [class*="text-[11px]"] {
+    font-size: calc(11px * var(--ui-scale));
+  }
+  [class*="text-[12px]"] {
+    font-size: calc(12px * var(--ui-scale));
+  }
+  [class*="text-[13px]"] {
+    font-size: calc(13px * var(--ui-scale));
+  }
+
+  /*
+   * 图标跟着一起放大。
+   * lucide 用 size={16} 时写的是 svg 的 px 属性，不受 --ui-scale 影响 —— 只放大文字会出现
+   * 「字变大、图标还是原样」。这里对**没有**用 h-* / w-* / size-* 定尺寸的图标补一次 zoom：
+   * 带这些类的图标本身是 rem，已经随根字号放大了，再 zoom 会变两倍。
+   */
+  svg.lucide:not([class*=" h-"]):not([class*=" w-"]):not([class*=" size-"]) {
+    zoom: var(--ui-scale);
+  }
+}
+/* ------------------------------------------------------------------ */
+/* 技能详情弹窗 — SKILL.md 正文排版                                     */
+/* ------------------------------------------------------------------ */
+.skill-doc-body [data-streamdown] {
+  gap: 0.75rem;
+}
+.skill-doc-body h1 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+.skill-doc-body h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+.skill-doc-body h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--foreground);
+}
+.skill-doc-body p {
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+.skill-doc-body ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+  counter-reset: step;
+  padding-left: 0;
+}
+.skill-doc-body ol > li {
+  counter-increment: step;
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.skill-doc-body ol > li::before {
+  content: counter(step);
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.skill-doc-body ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  list-style: none;
+  padding-left: 0;
+}
+.skill-doc-body ul > li {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.skill-doc-body ul > li::before {
+  content: "·";
+  font-weight: 700;
+  color: var(--foreground-subtle);
+  flex-shrink: 0;
+}
+
+/* 自动提炼技能：引用块 → 琥珀色提示条（跟随主题 warning 色阶） */
+.skill-doc-auto [data-streamdown] blockquote {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  border: 1px solid var(--warning-soft);
+  border-left: 3px solid var(--warning-emphasis);
+  border-radius: 0.5rem;
+  background: var(--warning-subtle);
+  padding: 0.625rem 0.75rem;
+  color: var(--warning-emphasis);
+  font-style: normal;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}

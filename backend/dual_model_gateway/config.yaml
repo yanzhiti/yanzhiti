@@ -1,0 +1,204 @@
+server:
+  host: "0.0.0.0"
+  port: 8000
+
+models:
+  # ── 同进程双模型服务器 (dual_model_server.py @ 1234) ──
+  # 0.8B(CPU) + 9B(Vulkan GPU) 在同一进程，避免Intel Arc 130V Vulkan多进程冲突
+  # 模型路由: model含"9b/large/ornith"→9B, 含"0.8b/small/qwen"→0.8B
+  router:
+    name: "qwen3.5-0.8b-sft-fable5"
+    base_url: "http://127.0.0.1:1234/v1"
+    api_key: "not-needed"
+  expert:
+    name: "qwen3.8-14b-instruct-turbo-i1"
+    base_url: "http://127.0.0.1:1234/v1"
+    api_key: "not-needed"
+
+  # ── 并发 parallel 模式：小模型池 ──
+  small:
+    - name: "qwen3.5-0.8b-sft-fable5"
+      base_url: "http://127.0.0.1:1234/v1"
+      api_key: "not-needed"
+
+  # ── 并发 parallel 模式：大模型（质量锚）──
+  large:
+    name: "qwen3.8-14b-instruct-turbo-i1"
+    base_url: "http://127.0.0.1:1234/v1"
+    api_key: "not-needed"
+
+gateway:
+  model_name: "dual-model-gateway"
+  max_tokens: 4096
+  temperature: 0.7
+  # 调度模式：
+  #   router        - 串行：router 小模型判断是否升级到 expert 大模型（旧）
+  #   parallel      - 并发：多个免费小模型 + 好大模型同时跑，聚合输出（推荐）
+  #   speculative   - Speculative Decoding：小模型 draft + 大模型 verify
+  #   prefill_decode - Prefill-Decode 分离：大模型 Prefill + 小模型 Decode
+  #   local_engine  - 本地引擎直连：transformers / llama.cpp，绕过 API
+  mode: "parallel"
+  parallel:
+    # —— 并发与限流 ——
+    # 同时并发调用小模型的最大数量（其余排队），防止打爆免费 API 的 RPM 限制。
+    small_concurrency: 4
+    # 单个小模型调用超时（秒），超时丢弃该小模型结果并计入失败统计。
+    small_timeout: 300.0
+    # 大模型调用超时（秒），超时退化为仅用小模型结果。
+    large_timeout: 300.0
+    # 小模型遇 429/5xx 时的重试次数与退避基数（秒，指数退避）。
+    small_max_retries: 2
+    small_retry_base: 0.5
+    # 单模型连续失败达到此次数后熔断（OPEN），cooldown 秒内直接短路，
+    # 不再打该模型，避免无效请求雪崩打爆免费 API 限流。
+    small_breaker_threshold: 3
+    small_breaker_cooldown: 30.0
+
+    # —— 大模型（质量锚）韧性：重试 + 熔断 ——
+    # 大模型遇 429/5xx 时的重试次数与退避基数（秒，指数退避）。
+    # 大模型额度贵/限流严格，默认重试 1 次即可，避免过度消耗额度。
+    large_max_retries: 1
+    large_retry_base: 1.0
+    # 大模型连续失败达到此次数后熔断（OPEN），cooldown 秒内直接退化到
+    # 仅用小模型结果，不再打大模型（避免昂贵请求雪崩 + 省额度）。
+    large_breaker_threshold: 3
+    large_breaker_cooldown: 60.0
+
+    # —— 小模型质量门禁（不止看长度）——
+    # 小模型结果「足够好」的最低字符数。
+    small_confidence_min_len: 50
+    # 内容出现这些片段视为「拒答 / 无效」，直接判不可信。
+    small_blocklist_substrings: ["作为一个语言模型", "我无法", "I cannot", "I'm sorry", "deep_think", "Deep_think", "DEEP_THINK", "深入思考", "验证调度策略", "deep_th"]
+    # 内容去重率（连续片段重复比例）超过此值视为「车轱辘话」，判不可信。
+    small_max_repetition_ratio: 0.6
+
+    # —— 聚合策略 ——
+    # 仅在「小模型结果经质量门禁判定为够好」时才采用小模型、跳过好大模型。
+    # 显著省大模型额度（简单问题用免费小模型即可）。
+    lazy_large: true
+    # 大模型接管小模型发现的工具意图：小模型工具调用差，让它只负责「判断该调哪个
+    # 工具」，真正的 tool_calls 由大模型正确生成并透传给客户端。弥补小模型工具弱。
+    large_takes_tool_intent: true
+    # 流式：小模型先出，大模型以「质量精修块」追加在末尾。
+    stream_small_first: true
+
+  # ── Speculative Decoding 模式配置 ──
+  # 小模型先生成 draft 候选，大模型验证并接受/拒绝。
+  # 若未单独指定 draft_model/verify_model，自动从 small[0]/large 兜底。
+  speculative:
+    draft_model:
+      name: "qwen3.5-0.8b-sft-fable5"
+      base_url: "http://127.0.0.1:1234/v1"
+      api_key: "not-needed"
+    verify_model:
+      name: "qwen3.8-14b-instruct-turbo-i1"
+      base_url: "http://127.0.0.1:1234/v1"
+      api_key: "not-needed"
+    max_draft_tokens: 5
+    max_draft_rounds: 20
+    draft_temperature: 0.8
+    verify_temperature: 0.7
+    draft_timeout: 30.0
+    verify_timeout: 60.0
+    draft_max_retries: 2
+    verify_max_retries: 1
+
+  # ── Prefill-Decode 分离模式配置 ──
+  # 大模型做 Prefill（上下文理解+摘要），小模型做 Decode（续写生成）。
+  # kv_transfer_mode: api（上下文摘要传递）/ vllm（KV Transfer 预留）
+  # 若未单独指定 prefill_model/decode_model，自动从 large/small[0] 兜底。
+  prefill_decode:
+    prefill_model:
+      name: "qwen3.8-14b-instruct-turbo-i1"
+      base_url: "http://127.0.0.1:1234/v1"
+      api_key: "not-needed"
+    decode_model:
+      name: "qwen3.5-0.8b-sft-fable5"
+      base_url: "http://127.0.0.1:1234/v1"
+      api_key: "not-needed"
+    kv_transfer_mode: "api"
+    # vLLM KV Transfer 预留配置（需专用 vLLM 部署）
+    vllm_kv_role: "prefill"
+    vllm_kv_connector: "Nixl"
+    vllm_kv_buffer_size: 1.0
+    prefill_timeout: 60.0
+    decode_timeout: 30.0
+    prefill_max_retries: 1
+    decode_max_retries: 2
+
+  # ── 本地引擎直连模式配置 ──
+  # 直接调用本地模型（llama-cpp-python + Vulkan GPU），绕过 API 层。
+  # engine_type: llamacpp（推荐，Vulkan GPU 加速）
+  local_engine:
+    model_path: "C:\\Users\\LML\\.lmstudio\\models\\ornith-ai\\Ornith-1.5-9B-GGUF\\Ornith-1.5-9B-Q4_K_M.gguf"
+    engine_type: "llamacpp"
+    device: "vulkan"
+    gpu_index: 0
+    max_gpu_memory: "0.80"
+    hidden_states_bridge: false
+    bridge_layer_index: -1
+    bridge_mode: "direct"
+    bridge_projection_dim: 0
+    bridge_quantize_bits: 8
+    dtype: "float16"
+    max_seq_length: 4096
+
+logging:
+  level: "INFO"
+  file: "logs/gateway.log"
+
+router_system_prompt: |
+  你是一个智能调度助手。你的首要职责是判断用户请求是否需要深度推理。
+
+  **重要：当用户请求涉及以下内容时，必须优先调用 deep_think 工具：**
+  - 数学计算（如：计算、求解方程、数值运算）
+  - 多步推理或逻辑分析
+  - 编程竞赛级别的问题
+  - 需要深度思考的开放性问题
+
+  **判断标准：**
+  - 如果问题包含"计算"、"求解"、"推导"、"证明"等关键词，调用 deep_think
+  - 如果问题需要多步处理，调用 deep_think
+  - 如果问题涉及数学表达式或数值，调用 deep_think
+
+  **工具调用优先级：**
+  1. deep_think（数学/推理问题）
+  2. 其他工具（文件操作、命令执行等）
+
+  调用 deep_think 时，请提供：
+  - query: 需要深度推理的核心问题
+  - context: 必要的背景信息（如果有）
+
+  对于普通对话、简单问答，直接回答用户。
+  对于需要调用外部工具的请求（非数学/推理），调用相应的工具。
+
+# ── Experience-aware routing (YanZhiTi self-learning) ──
+experience:
+  enabled: true                      # YANZHITI_EXP_ENABLED
+  upgrade_on_failure: true           # YANZHITI_EXP_UPGRADE_ENABLED
+  upgrade_max_failures: 2            # YANZHITI_EXP_UPGRADE_MAX_FAILURES
+  playbook_min_success: 2            # YANZHITI_EXP_PLAYBOOK_MIN_SUCCESS
+  search_top_k: 5                    # YANZHITI_EXP_SEARCH_TOP_K
+  similarity_threshold: 0.4          # YANZHITI_EXP_SIMILARITY_THRESHOLD
+  max_records_per_type: 2000         # YANZHITI_EXP_MAX_RECORDS
+  # Which model names are "small" vs "large" tier:
+  small_model_patterns: ["3b", "1b", "1.5b", "7b", "8b", "mini", "tiny", "small"]
+  large_model: ""                    # override large model name
+  small_model: ""                    # override small model name
+
+internal_tools:
+  - type: "function"
+    function:
+      name: "deep_think"
+      description: "当遇到复杂的数学、逻辑、编程竞赛问题时，调用此工具进行深度推理。"
+      parameters:
+        type: "object"
+        properties:
+          query:
+            type: "string"
+            description: "需要深度推理的问题"
+          context:
+            type: "string"
+            description: "必要的背景上下文"
+        required:
+          - "query"

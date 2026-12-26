@@ -1,0 +1,1 @@
+ALTER TABLE `messages` ADD `queue_state` text;
