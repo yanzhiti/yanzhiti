@@ -6,7 +6,7 @@
 python scripts/ci-gate.py
 ```
 
-结果写入 `reports/ci-gate-latest.json`（时间、git HEAD、setup/verify 摘要、pass/fail）。
+结果写入 `reports/ci-gate-latest.json`（时间、git HEAD、setup/verify 摘要、pass/fail）。其中 `git_head` 记录门禁实际运行时的 HEAD；若随后另有文档/报告提交，快照 HEAD 会滞后一个提交，应重新运行门禁刷新，不要把旧快照当作最新代码证据。
 成功退出码 0；setup 失败、verify 非零退出或缺少 `OVERALL: PASS` 都会写失败摘要并非零退出。
 
 ## 依赖
@@ -34,7 +34,7 @@ python tests/test_ci_gate_negative.py
 
 ## M12 收口记录（2026-12-27）
 
-- 提交：`e411d61` 收口 M10/M11（负向单测 + 只读 RSI/Foundry 面板），`e13b703` 清理一次性 ops 脚本；磁盘 `*.bak_p*`、`venv_cpu`、`desktop/dist`、`desktop/.rsi`、`backend/_patch_*.py` 已清理，`.hutch` 与 `desktop/CHANGELOG.md` 为 typecheck/build 必需依赖保留跟踪。
+- 提交：`e411d61` 收口 M10/M11（负向单测 + 只读 RSI/Foundry 面板），`e13b703` 清理一次性 ops 脚本；磁盘 `*.bak_p*`、`venv_cpu`、`desktop/dist`、`desktop/.rsi`、`backend/_patch_*.py` 已清理，`.hutch`（实际路径 `desktop/apps/studio/.hutch`，218 文件）与 `desktop/CHANGELOG.md` 为 typecheck/build 必需依赖保留跟踪。
 - 真实门禁实跑：`python scripts/ci-gate.py` → `gate: PASS`，`exit=0`，墙钟约 292s；`reports/ci-gate-latest.json` 为最新摘要。
 - 离线负向单测：`python tests/test_ci_gate_negative.py` → 5 tests OK。
 - 真实跨栈 live：backend 临时端口 `59742` 启动 `13.87s`，healthz/health/rsi 均 200、无业务写入、进程回收、端口释放；desktop sidecar 真实拉起 pid=143132 port=8670 → running → stopped，退出后 pid 不存在、端口关闭、无 pidfile；降级场景 17 项单测全过。详见 `reports/m12-final-convergence.md`。

@@ -42,7 +42,7 @@ FLAGS = CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP
 #: 兜底仍为本地自管 llama-server（Vulkan，t1），外网限流时自动接管。
 PRIMARY_BASE_URL = "https://ark.cn-beijing.volces.com/api/plan/v3"
 PRIMARY_MODEL = "kimi-k3.2-flash"
-PRIMARY_API_KEY = "REDACTED"
+PRIMARY_API_KEY = os.environ.get("YZT_RSI_LLM_API_KEY", "")
 LOG_FILE = "rsi_local_run.log"
 
 #: 兜底端点：本地自管 llama-server（scripts/start_local_llm_server.py，

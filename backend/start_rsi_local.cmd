@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 REM ============================================================
 REM RSI continuous evolution launcher - LOCAL FIRST (ASCII only)
 REM
@@ -25,7 +25,7 @@ REM --- HTTP mode, talking to the local server ---
 set "YZT_LLM_MODE=http"
 set "YZT_RSI_LLM_BASE_URL=https://ark.cn-beijing.volces.com/api/plan/v3"
 set "YZT_RSI_LLM_MODEL=kimi-k3.2-flash"
-set "YZT_RSI_LLM_API_KEY=REDACTED"
+REM API key from env: YZT_RSI_LLM_API_KEY (never commit plaintext)
 
 REM --- context / budget ---
 set "YZT_LLM_MAX_CONTEXT=16384"
@@ -79,7 +79,7 @@ set "YZT_LLM_FALLBACK_API_KEY="
     --no-model-pool ^
     --base-url https://ark.cn-beijing.volces.com/api/plan/v3 ^
     --model kimi-k3.2-flash ^
-    --api-key REDACTED ^
+    --api-key %YZT_RSI_LLM_API_KEY% ^
     --max-rounds 999999 ^
     --sleep 30 ^
     > rsi_local_run.log 2> rsi_local_run.err

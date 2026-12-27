@@ -1,5 +1,5 @@
 {
-  "python": "C:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "python": "D:\\GIT\\YANZHITI\\MERGED\\backend\\.venv\\Scripts\\python.exe",
   "backend": "D:\\GIT\\YANZHITI\\MERGED\\backend",
   "steps": {
     "healthz": {
@@ -16,8 +16,8 @@
     },
     "health_ok": true,
     "health_legacy": {
-      "status": 404,
-      "ok": false
+      "status": 200,
+      "ok": true
     },
     "rsi_status": {
       "status": 200,
@@ -36,18 +36,20 @@
         "halted",
         "human_review_every"
       ],
-      "elapsed_ms": 913.5
+      "elapsed_ms": 1097.0
     }
   },
   "ok": true,
-  "port": 55238,
-  "isolated_data_dir": "C:\\Users\\LML\\AppData\\Local\\Temp\\m1-07-probe-dixrk7hz",
-  "pid": 121436,
-  "startup_seconds": 18.91,
+  "port": 61403,
+  "isolated_data_dir": "C:\\Users\\LML\\AppData\\Local\\Temp\\m1-07-probe-39n2oabr",
+  "pid": 81740,
+  "startup_seconds": 15.91,
   "exit_code": 1,
+  "child_pid": 81740,
+  "child_reaped": true,
   "port_released": true,
-  "backend_files_snapshot_count": 3427,
+  "backend_files_snapshot_count": 2955,
   "backend_changed_files": [],
   "no_business_writes": true,
-  "log_tail": "C:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\websockets\\legacy\\__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions\n  warnings.warn(  # deprecated in 14.0 - 2024-11-09\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\uvicorn\\protocols\\websockets\\websockets_impl.py:17: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated\n  from websockets.server import WebSocketServerProtocol\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\aibot\\ws.py:28: DeprecationWarning: websockets.client.WebSocketClientProtocol is deprecated\n  from websockets.client import WebSocketClientProtocol\nWARNING src\\yanzhiti\\app\\_app.py:1170 | 2026-12-27 02:57:59 | Console static directory not found. Falling back to 'D:\\GIT\\YANZHITI\\MERGED\\backend\\console\\dist'.\nCredentialManager alert: SMTP config self-check missing: host, port, username, password\nCredentialManager alert: SMTP config self-check missing: host, port, username, password\n"
+  "log_tail": "C:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\websockets\\legacy\\__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions\n  warnings.warn(  # deprecated in 14.0 - 2024-11-09\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\uvicorn\\protocols\\websockets\\websockets_impl.py:17: DeprecationWarning: websockets.server.WebSocketServerProtocol is deprecated\n  from websockets.server import WebSocketServerProtocol\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\aibot\\ws.py:28: DeprecationWarning: websockets.client.WebSocketClientProtocol is deprecated\n  from websockets.client import WebSocketClientProtocol\nWARNING src\\yanzhiti\\app\\_app.py:1170 | 2026-12-27 13:16:29 | Console static directory not found. Falling back to 'D:\\GIT\\YANZHITI\\MERGED\\backend\\console\\dist'.\nCredentialManager alert: SMTP config self-check missing: host, port, username, password\nCredentialManager alert: SMTP config self-check missing: host, port, username, password\n"
 }

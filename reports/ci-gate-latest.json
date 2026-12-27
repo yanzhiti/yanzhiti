@@ -1,23 +1,23 @@
 {
   "gate": "merged-ci-gate",
-  "started_at": "2026-12-27T12:44:39.160922+08:00",
-  "finished_at": "2026-12-27T12:49:31.276404+08:00",
-  "git_head": "e13b7031d8fa7203d8f56ba9d33a5e948002c5a0",
+  "started_at": "2026-12-27T13:07:21.620912+08:00",
+  "finished_at": "2026-12-27T13:09:58.329829+08:00",
+  "git_head": "6f2eee6df3ef8f16b346d9eb4bd24aa36aadde30",
   "pass": true,
   "setup": {
     "exit": 0,
     "ok": true,
-    "elapsed_s": 2.76,
+    "elapsed_s": 2.68,
     "output_tail": [
       "      \"httpx>=0.27.0\",",
       "      \"uvicorn>=0.40.0\",",
       "      \"python-dotenv>=1.0.0\"",
       "    ]",
       "  },",
-      "  \"disk_free_mb_before\": 5469.6,",
+      "  \"disk_free_mb_before\": 5298.5,",
       "  \"reused\": true,",
       "  \"import_origin\": \"D:\\\\GIT\\\\YANZHITI\\\\MERGED\\\\backend\\\\src\\\\yanzhiti\\\\__init__.py\",",
-      "  \"elapsed_s\": 2.53",
+      "  \"elapsed_s\": 2.46",
       "}"
     ],
     "summary_line": "}"
@@ -28,37 +28,37 @@
         "status": "PASS",
         "name": "desktop-affected-bun-test",
         "exit": 0,
-        "elapsed_s": 80.71
+        "elapsed_s": 94.44
       },
       {
         "status": "PASS",
         "name": "studio-typecheck",
         "exit": 0,
-        "elapsed_s": 8.57
+        "elapsed_s": 6.37
       },
       {
         "status": "PASS",
         "name": "studio-vite-build",
         "exit": 0,
-        "elapsed_s": 15.64
+        "elapsed_s": 4.42
       },
       {
         "status": "PASS",
         "name": "backend-unit-app",
         "exit": 0,
-        "elapsed_s": 18.28
+        "elapsed_s": 18.1
       },
       {
         "status": "PASS",
         "name": "backend-auto-evolve-subset",
         "exit": 0,
-        "elapsed_s": 150.06
+        "elapsed_s": 15.39
       },
       {
         "status": "PASS",
         "name": "cross-stack-e2e-probe",
         "exit": 0,
-        "elapsed_s": 15.09
+        "elapsed_s": 14.27
       }
     ],
     "overall": "PASS",
@@ -75,42 +75,42 @@
           "name": "desktop-affected-bun-test",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 80.71
+          "elapsed_s": 94.44
         },
         {
           "name": "studio-typecheck",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 8.57
+          "elapsed_s": 6.37
         },
         {
           "name": "studio-vite-build",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 15.64
+          "elapsed_s": 4.42
         },
         {
           "name": "backend-unit-app",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 18.28
+          "elapsed_s": 18.1
         },
         {
           "name": "backend-auto-evolve-subset",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 150.06
+          "elapsed_s": 15.39
         },
         {
           "name": "cross-stack-e2e-probe",
           "ok": true,
           "exit": 0,
-          "elapsed_s": 15.09
+          "elapsed_s": 14.27
         }
       ]
     },
     "exit": 0,
-    "elapsed_s": 289.34,
+    "elapsed_s": 154.01,
     "ok": true
   },
   "errors": []

@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 REM ============================================================
 REM RSI 快速自进化启动脚本 (火山方舟 Ark Plan 端点)
 REM 主模型: deepseek-v4-pro (代码进化能力最强)
@@ -31,12 +31,12 @@ set "YZT_LLM_REASONING_ONLY_TIMEOUT=120"
 REM --- 主 LLM: 火山方舟 Ark Plan (deepseek-v4-pro 代码进化最强) ---
 set "YZT_RSI_LLM_BASE_URL=https://ark.cn-beijing.volces.com/api/plan/v3"
 set "YZT_RSI_LLM_MODEL=deepseek-v4-pro"
-set "YZT_RSI_LLM_API_KEY=REDACTED"
+REM API key from env: YZT_RSI_LLM_API_KEY (never commit plaintext)
 
 REM --- 兜底 LLM: glm-5.3-flash (Ark 同端点最快模型, 主模型限流时切换) ---
 set "YZT_LLM_FALLBACK_BASE_URL=https://ark.cn-beijing.volces.com/api/plan/v3"
 set "YZT_LLM_FALLBACK_MODEL=glm-5.3-flash"
-set "YZT_LLM_FALLBACK_API_KEY=REDACTED"
+REM fallback key from env: YZT_LLM_FALLBACK_API_KEY (never commit plaintext)
 
 REM --- 真 fitness 裁判: 跑真实 pytest 做全量回归(元进化防 wireheading) ---
 set "YZT_EVOLVE_FITNESS_JUDGE=1"
@@ -61,7 +61,7 @@ python -m auto_evolve.engine.rsi_daemon ^
     --no-model-pool ^
     --base-url https://ark.cn-beijing.volces.com/api/plan/v3 ^
     --model deepseek-v4-pro ^
-    --api-key REDACTED ^
+    --api-key %YZT_RSI_LLM_API_KEY% ^
     --max-rounds 999999 ^
     --sleep 5 ^
     > rsi_ark_run.log 2> rsi_ark_run.err

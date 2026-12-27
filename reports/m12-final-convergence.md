@@ -17,7 +17,7 @@
 - 删除磁盘遗留 `*.bak_p*` 共 115 个（本来就命中 `.gitignore:34`，从未入库）。
 - 删除 `backend/dual_model_gateway/venv_cpu/`（约 4.7MB，`.gitignore:11` 已忽略）、`backend/_patch_*.py`（3 个，`backend/.gitignore` 的 `/_*` 规则覆盖）、`backend/.yanzhiti-data/`、`desktop/.rsi/`、`desktop/apps/studio/dist/`（均已被 ignore / 运行产物，可重建）。
 - 从 `backend/scripts/` 移除 15 个一次性调试/探针/临时脚本（`tmp_evo_*.py`、`tmp_feedback_debug.py`、`_be_probe.py`、`_bonsai_probe.py`、`_lmstudio_probe.py`、`_round1.py`、`_set_model.py`、`_test_nanojev_*.py`、`_test_laya_nanojev.py`、`_tmp_dump_msgs.py`、`_trace_bonsai.py`）；全仓检索确认无测试/脚本引用，清理后 CI 门禁全绿。
-- `desktop/.hutch/`（218 个 Electrobun devkit 文件，M4 补齐）与 `desktop/CHANGELOG.md` 是 `tsc --noEmit`、`vite build` 与打包形态测试的真实依赖（见 `reports/m4-merge-iteration.md`），按“不误删源码/依赖”保留为已跟踪文件，未删除也未新增 ignore。
+- `desktop/apps/studio/.hutch/`（218 个 Electrobun devkit 文件，M4 补齐）与 `desktop/CHANGELOG.md` 是 `tsc --noEmit`、`vite build` 与打包形态测试的真实依赖（见 `reports/m4-merge-iteration.md`），按“不误删源码/依赖”保留为已跟踪文件，未删除也未新增 ignore。
 
 ### 1.3 P1/P2 遗留核对
 - M5 报告点名的两处原 07 硬编码路径已在 M5 提交 `00452f6` 修掉，本轮复核当前实现：
@@ -80,7 +80,7 @@ bun test --isolate --timeout 90000 src/bun/yanzhiti07-sidecar.test.ts src/bun/ya
 
 ## 4. 遗留与风险
 
-1. `.hutch/`（约 1.4MB，218 文件）与 `desktop/CHANGELOG.md` 仍作为已跟踪依赖保留在 git；若未来改为构建时安装 devkit，需要同步调整 `vite.config.ts`/测试 fixture 后再移出。
+1. `desktop/apps/studio/.hutch/`（约 1.4MB，218 文件）与 `desktop/CHANGELOG.md` 仍作为已跟踪依赖保留在 git；若未来改为构建时安装 devkit，需要同步调整 `vite.config.ts`/测试 fixture 后再移出。
 2. `m1_cross_stack_probe.py:26` 与 `test_evolution_credit` 之外仍有历史启动/调试脚本带本机用户名路径（如 `backend/scripts/rsi_daemon_launch.cmd`、`desktop/apps/studio/scripts/simul-*.py` 等），不在 CI/主链路内，本轮未动；如需产品化应另行收敛。
 3. 未做打包后 Electrobun 窗口实机走查与真实模型调用；live 验证覆盖 FastAPI 直起 + sidecar 模块真实拉起/探活/停止与降级，未联网、未调模型。
 4. 源仓 `YANZHITI07` / `YANZHITIDESK10` 未写入、未重启进程；后续如需回写需在源仓单独评审。
