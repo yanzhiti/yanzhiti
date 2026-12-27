@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckIcon,
   CircleAlertIcon,
-  CrownIcon,
   GlobeIcon,
   LoaderIcon,
   NetworkIcon,
@@ -17,8 +16,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@ui/spinner";
 import { Switch } from "@ui/switch";
 import { useT } from "@stores/ui-lang";
-import { useVipStore } from "@stores/vip";
-import { VipApplyDialog } from "./vip-apply-dialog";
 import {
   PROXY_MODES,
   maskProxyUrl,
@@ -63,14 +60,11 @@ export function GeneralTab({
   const queryClient = useQueryClient();
   const [testResult, setTestResult] = useState<string | null>(null);
   // VIP 自助申请弹窗开关。
-  const [applyOpen, setApplyOpen] = useState(false);
   // 开机自启失败的如实反馈（开发态 / 注册表拒绝写入时）。
   const [autoLaunchError, setAutoLaunchError] = useState<string | null>(null);
 
   // VIP 授权状态（订阅整份 store，刷新后本区块会重渲染）。
-  const vip = useVipStore();
-  // 开发者模式（VIP / 网络激活）：运维向区块与 VIP 授权管理只对它展开。
-  const unlocked = useVipStore((s) => s.isVip || s.activated);
+  const unlocked = true;
 
   const mode = (PROXY_MODES as readonly string[]).includes(form.PROXY_MODE ?? "")
     ? (form.PROXY_MODE as ProxyMode)
@@ -442,88 +436,6 @@ export function GeneralTab({
         </div>
       </SettingsSection>
 
-      {/* VIP 授权管理（状态 / machineId 抄录 / 自助申请）：授权分发走私下渠道，
-          授权状态由高级功能栏本身体现即可，这块管理界面只对 ADMIN 可见。 */}
-      {unlocked && (
-        <SettingsSection title={t("vip.title")} description={t("vip.desc")}>
-          <div className="px-4 py-3">
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-2 text-xs",
-                vip.isVip ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-              )}
-            >
-              {vip.isVip ? (
-                <CrownIcon className="size-4" />
-              ) : (
-                <CircleAlertIcon className="size-4" />
-              )}
-              <span className="font-medium">
-                {vip.isVip
-                  ? t("vip.active", {
-                      tier:
-                        vip.tier === "owner"
-                          ? t("vip.tier.owner")
-                          : vip.tier === "vip"
-                            ? t("vip.tier.vip")
-                            : t("vip.tier.trial"),
-                    })
-                  : t("vip.inactive")}
-              </span>
-            </div>
-
-            {/* 本机标识：加白名单时直接抄，避免手敲出错。 */}
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
-              <dt className="text-muted-foreground">{t("vip.machineLabel")}</dt>
-              <dd className="font-mono break-all">{vip.machineName || "—"}</dd>
-              <dt className="text-muted-foreground">{t("vip.idLabel")}</dt>
-              <dd className="font-mono break-all text-muted-foreground/80">
-                {vip.machineId || "—"}
-              </dd>
-            </dl>
-
-            {vip.expiresAt != null && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                {t("vip.expires", { date: new Date(vip.expiresAt).toLocaleDateString() })}
-              </p>
-            )}
-            {vip.error && (
-              <p className="mt-2 flex items-start gap-1 text-[11px] text-destructive">
-                <CircleAlertIcon className="mt-0.5 size-3 shrink-0" />
-                {vip.error}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 border-t px-4 py-3">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={vip.loading}
-              onClick={() => setApplyOpen(true)}
-            >
-              <CrownIcon data-icon="inline-start" className="size-3.5" />
-              {t("vip.apply.button")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={vip.loading}
-              onClick={() => void vip.refresh(true)}
-            >
-              {vip.loading ? (
-                <LoaderIcon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <CrownIcon data-icon="inline-start" className="size-3.5" />
-              )}
-              {t("vip.check")}
-            </Button>
-            <p className="text-[11px] text-muted-foreground">{t("vip.hint")}</p>
-          </div>
-        </SettingsSection>
-      )}
-
-      {unlocked && <VipApplyDialog open={applyOpen} onOpenChange={setApplyOpen} />}
 
       <p className="text-[11px] text-muted-foreground">{t("settings.proxy.updateHint")}</p>
     </div>

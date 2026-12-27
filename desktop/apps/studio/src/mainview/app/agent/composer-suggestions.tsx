@@ -4,7 +4,6 @@ import { CornerDownLeftIcon, CpuIcon, FileIcon, LayoutGridIcon, PlugIcon } from 
 
 import { rpcClient } from "@lib/rpc";
 import { useT } from "@stores/ui-lang";
-import { useVipStore } from "@stores/vip";
 import type { AppId } from "@stores/app";
 import type { WorkspaceTreeNode } from "../../../bun/agent-artifacts";
 import { modelCommandDetail, modelCommandOptions } from "../../../shared/model-command";
@@ -22,8 +21,7 @@ export type SlashCommandId =
   | "status"
   | "tools"
   | "clear"
-  | "help"
-  | "vip";
+  | "help";
 
 export type SlashCommand = {
   id: SlashCommandId;
@@ -66,7 +64,6 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { id: "help", command: "help", labelKey: "help" },
   // /vip：触发本机授权校验（拉取服务端签名名单、按计算机名 / 硬件指纹匹配），
   // 结果直接回显到对话里，不必去设置页。仅开发者模式（VIP / 网络激活）可见。
-  { id: "vip", command: "vip", labelKey: "agent.slash.vip", unlockedOnly: true },
 ];
 
 /** 把工作区文件树摊平成文件路径列表（@ 提及的候选）。 */
@@ -114,20 +111,6 @@ const ALL_APP_IDS: AppId[] = [
   "benchmark",
 ];
 
-/** VIP 专属应用（未解锁时不进 @app: 候选）。 */
-const VIP_APP_IDS: Set<AppId> = new Set([
-  "voicecall",
-  "simul",
-  "voice",
-  "image",
-  "video",
-  "ocr",
-  "translate",
-  "prompt",
-  "command",
-  "workflow",
-  "benchmark",
-]);
 
 /**
  * 输入框的补全：`/` 开头给命令，`@` 之后的片段给工作区文件。
@@ -143,7 +126,6 @@ export function useComposerSuggestions(input: string, workspace: string) {
   const mentionMatch = /@([^\s@]*)$/.exec(input);
 
   // 开发者专属命令只在解锁后进补全列表；这里是 UI 过滤，真正的执行拦截在 composer。
-  const unlocked = useVipStore((s) => s.isVip || s.activated);
 
   const filesQuery = useQuery({
     queryKey: ["agent-workspace-files", workspace],
@@ -185,7 +167,7 @@ export function useComposerSuggestions(input: string, workspace: string) {
     if (slashMatch) {
       const query = slashMatch[1]!.toLowerCase();
       const items = SLASH_COMMANDS.filter(
-        (command) => command.command.startsWith(query) && (unlocked || !command.unlockedOnly),
+        (command) => command.command.startsWith(query),
       );
       if (items.length === 0) return null;
       return {
@@ -204,7 +186,7 @@ export function useComposerSuggestions(input: string, workspace: string) {
       if (query.startsWith("app:")) {
         const filter = raw.slice(4).toLowerCase();
         const apps = ALL_APP_IDS.filter(
-          (id) => (unlocked || !VIP_APP_IDS.has(id)) && (!filter || id.includes(filter)),
+          (id) => (!filter || id.includes(filter)),
         )
           .slice(0, 12)
           .map((id) => ({ type: "app" as const, label: t(`apps.${id}`), value: id }));
@@ -247,7 +229,7 @@ export function useComposerSuggestions(input: string, workspace: string) {
       };
     }
     return null;
-  }, [slashMatch, modelMatch, mentionMatch, files, models, mcpQuery.data, unlocked, t]);
+  }, [slashMatch, modelMatch, mentionMatch, files, models, mcpQuery.data, t]);
 }
 
 /** `/model` 的候选项：与 `ChatModelOption` 的结构子集一致（列表由 RPC 给）。 */

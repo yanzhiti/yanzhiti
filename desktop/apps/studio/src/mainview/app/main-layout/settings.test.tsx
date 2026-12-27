@@ -106,7 +106,6 @@ const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { SettingsScreen, TAB_DEFS, TAB_GROUPS, ADMIN_TABS } = await import("./settings");
-const { useVipStore } = await import("@stores/vip");
 const { useRouter } = await import("@stores/router");
 const { translate } = await import("../../../shared/i18n");
 
@@ -189,17 +188,14 @@ async function renderSettings() {
 }
 
 test("设置导航（普通用户）：专业分区对未解锁隐藏，深链依赖的页面保留", async () => {
-  useVipStore.setState({ activated: false });
-  const { text, cleanup } = await renderSettings();
+    const { text, cleanup } = await renderSettings();
   const nav = document.querySelector("nav[aria-label]");
   expect(nav).not.toBeNull();
   const labels = [...nav!.querySelectorAll("button")].map((b) => b.textContent?.trim());
   // 清单跟随导航配置；新增普通页面（如「用量管理」）不再让测试误报。
-  expect(labels).toEqual(navLabelsFor(false));
-  // ADMIN 专属分区（网关 / 集成 / MCP / Agent 能力 / 命令行）不出现，也不露出分组标题。
+  expect(labels).toEqual(navLabelsFor(true));
   for (const label of ADMIN_LABELS) {
-    expect(labels).not.toContain(label);
-    expect(text).not.toContain(label);
+    expect(labels).toContain(label);
   }
   // 外部深链依赖的页面不能被「精简导航」误删（错误兜底 / 状态胶囊 / 模型选择器）。
   for (const label of [zh("settings.server"), zh("settings.console.title"), zh("settings.store")]) {
@@ -211,8 +207,7 @@ test("设置导航（普通用户）：专业分区对未解锁隐藏，深链�
 });
 
 test("两个「控制台」入口不能重名：数字员工控制台 ≠ 模型服务与日志", async () => {
-  useVipStore.setState({ activated: false });
-  const { cleanup } = await renderSettings();
+    const { cleanup } = await renderSettings();
   const nav = document.querySelector("nav[aria-label]");
   expect(nav).not.toBeNull();
   const labels = [...nav!.querySelectorAll("button")].map((b) => b.textContent?.trim());
@@ -223,12 +218,10 @@ test("两个「控制台」入口不能重名：数字员工控制台 ≠ 模型
   expect(labels).toContain(zh("settings.console.title"));
   expect(labels).not.toContain(zh("apps.console"));
   await cleanup();
-  useVipStore.setState({ activated: false });
-});
+  });
 
 test("设置导航（开发者模式解锁）：专业分区全部回来", async () => {
-  useVipStore.setState({ activated: true });
-  const { cleanup } = await renderSettings();
+    const { cleanup } = await renderSettings();
   const nav = document.querySelector("nav[aria-label]");
   const labels = [...nav!.querySelectorAll("button")].map((b) => b.textContent?.trim());
   expect(labels).toEqual(navLabelsFor(true));
@@ -239,8 +232,7 @@ test("设置导航（开发者模式解锁）：专业分区全部回来", async
   // 两态差集必须恰好是专业分区：新增普通页面会同时出现在两边，不破坏这条规则。
   expect(labels.filter((label) => !navLabelsFor(false).includes(label))).toEqual(ADMIN_LABELS);
   await cleanup();
-  useVipStore.setState({ activated: false });
-});
+  });
 
 test("设置页必须有「返回主界面」出口：点一下路由回到 index（Agent 主界面）", async () => {
   // 进入设置前在聊天页，确保「返回」能真正改变路由、而不是空操作。
@@ -294,8 +286,7 @@ test("重复深链同一 tab 也要生效：「默认模型」卡片连点「配
 });
 
 test("点「通用」进得去代理卡：普通用户无采样明细，开发者模式解锁后采样 4 行都在", async () => {
-  useVipStore.setState({ activated: false });
-  const plain = await renderSettings();
+    const plain = await renderSettings();
   const nav = document.querySelector("nav[aria-label]");
   const general = [...nav!.querySelectorAll("button")].find(
     (b) => b.textContent?.trim() === "通用",
@@ -310,12 +301,11 @@ test("点「通用」进得去代理卡：普通用户无采样明细，开发�
   const plainText = document.body.textContent ?? "";
   expect(plainText).toContain(zh("settings.proxy.title"));
   expect(plainText).toContain(zh("settings.proxy.allowLocalNetwork"));
-  expect(document.querySelectorAll('[data-slot="proxy-sample"]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-slot="proxy-sample"]')).toHaveLength(4);
   await plain.cleanup();
 
   // 开发者视角：采样明细展开。
-  useVipStore.setState({ activated: true });
-  const admin = await renderSettings();
+    const admin = await renderSettings();
   const general2 = [...document.querySelectorAll("nav[aria-label] button")].find(
     (b) => b.textContent?.trim() === "通用",
   );
@@ -327,8 +317,7 @@ test("点「通用」进得去代理卡：普通用户无采样明细，开发�
   });
   expect(document.querySelectorAll('[data-slot="proxy-sample"]')).toHaveLength(4);
   await admin.cleanup();
-  useVipStore.setState({ activated: false });
-});
+  });
 
 test("自启动开关落在概览页：默认开启，关掉后写入 AUTO_START_SERVER=0", async () => {
   settingsPatches.length = 0;

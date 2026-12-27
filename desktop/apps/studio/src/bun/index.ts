@@ -73,13 +73,11 @@ import {
   initSkillsBroadcast,
   initEvolutionBroadcast,
   initBackupBroadcast,
-  initActivationBroadcast,
   initMountsBroadcast,
   broadcastCurrentStatus,
   registerBroadcastWindow,
   broadcastWindow,
 } from "./rpc";
-import { initActivation } from "./activation";
 import { initBrowserPanel } from "./browser-panel";
 import { seedIfNeeded } from "./prompt-library";
 import { seedCraftAnythingMcpServer } from "./craftanything-mcp";
@@ -367,7 +365,6 @@ initSkills();
 
 // 网络激活（开发者模式）：加载本地激活态（三重校验 + 激活码复验），
 // 已激活机器调度启动即查 + 每 24h 的撤销复查。失败不阻塞启动。
-initActivation();
 
 // 崩溃恢复：把上次中断时 status='running' 的派生规格任务标 error。
 // reconcilePlanTasks 原只在 startQueuedTasks 内调，崩溃重启后若用户不再派生新任务，
@@ -593,7 +590,6 @@ initSglangInstallBroadcast(broadcastWindow);
 initSkillsBroadcast(broadcastWindow);
 initEvolutionBroadcast(broadcastWindow);
 initBackupBroadcast(broadcastWindow);
-initActivationBroadcast(broadcastWindow);
 initMountsBroadcast(broadcastWindow);
 
 // 灵动岛只在 Windows 提供。macOS 的窗口层级 / 光标采样链路与岛的交互模型冲突：

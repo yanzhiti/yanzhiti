@@ -9,7 +9,6 @@ import { SidebarResizer } from "@components/sidebar-resizer";
 import { rpcClient } from "@lib/rpc";
 import { useRouter } from "@stores/router";
 import { useAppStore } from "@stores/app";
-import { useVipStore } from "@stores/vip";
 import { useUILang, useT } from "@stores/ui-lang";
 import { resolveUILang } from "@/shared/i18n";
 import { WORKSPACES, useActiveWorkspace } from "@/mainview/lib/nav-workspace";
@@ -50,7 +49,6 @@ import { MarkdownScreen } from "../markdown-screen";
 import { ModelDetailScreen } from "../model-detail";
 import { DownloadsButton } from "@components/download-panel";
 import { WindowControls } from "@components/window-controls";
-import { ActivationButton } from "@components/activation-button";
 import { NotificationBell } from "../agent/notification-bell";
 import { useViewStateReport } from "../../hooks/use-view-state-report";
 import { MediaSetupDialog } from "@components/media-setup-dialog";
@@ -177,7 +175,6 @@ function ContextHeader() {
       </div>
       {/* 右侧留出窗口控制三键的固定宽度（3×46px），避免小字体档位下被盖住。 */}
       <div className="mr-[142px] ml-auto flex shrink-0 items-center gap-2">
-        <ActivationButton />
         <StatusPill />
         {/* 窄窗口下顶栏放不下全部入口：次要按钮隐藏，避免叠到窗口控制键上 */}
         <div className="max-md:hidden">
@@ -201,8 +198,6 @@ export function MainLayout() {
 
   // 启动即校验授权：VIP 名单 + 网络激活，共同决定创作工作区与开发者功能是否显示。
   useEffect(() => {
-    void useVipStore.getState().refresh();
-    void useVipStore.getState().refreshActivation();
     // Casdoor 登录态：登录门（未登录且未跳过时的全屏遮罩）与侧栏账号入口都读它。
     void useAuthStore.getState().refresh();
     // 账号中心：顶栏账号入口读当前账号 + 账号列表。

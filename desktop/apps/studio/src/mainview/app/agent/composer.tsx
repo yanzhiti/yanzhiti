@@ -30,7 +30,6 @@ import {
 } from "@lib/workspace";
 import { useChatStore } from "@stores/chat";
 import { useAgentStore } from "@stores/agent";
-import { useVipStore } from "@stores/vip";
 import { useT, useUILang } from "@stores/ui-lang";
 import { PiTip } from "./pi-tip";
 import { activateNewSession } from "./new-session";
@@ -1381,57 +1380,9 @@ export function AgentComposer({
       setShowTools(true);
       return;
     }
-    if (id === "vip") {
-      // 执行侧兜底（补全列表过滤只是 UI）：未解锁（非 VIP 且未激活）手敲 /vip 时
-      // 当普通消息发给模型，不回显「无此命令」。
-      if (!useVipStore.getState().isVip && !useVipStore.getState().activated) {
-        handleSend("send", "/vip");
-        return;
-      }
-      runVipCheck();
-      return;
-    }
     modeMutation.mutate(id);
   };
 
-  /** `/vip`：触发本机授权校验，把结果回显成一条助手消息（不发给模型）。 */
-  const runVipCheck = () => {
-    clearInput();
-    const reply = (text: string) =>
-      useChatStore.getState().finalizeMessage(conversationId, Date.now(), text);
-    useVipStore
-      .getState()
-      .refresh(true)
-      .then((status) => {
-        if (!status) {
-          reply(t("vip.checkError"));
-          return;
-        }
-        const tierLabel =
-          status.tier === "owner"
-            ? t("vip.tier.owner")
-            : status.tier === "vip"
-              ? t("vip.tier.vip")
-              : t("vip.tier.trial");
-        const lines = [
-          status.isVip ? t("vip.active", { tier: tierLabel }) : t("vip.inactive"),
-          t("vip.machine", { name: status.machineName }),
-          status.expiresAt
-            ? t("vip.expires", { date: new Date(status.expiresAt).toLocaleDateString() })
-            : t("vip.permanent"),
-          status.source === "server"
-            ? t("vip.source.server")
-            : status.source === "cache"
-              ? t("vip.source.cache")
-              : t("vip.source.offline"),
-          status.error ? t("vip.error", { error: status.error }) : "",
-        ].filter(Boolean);
-        reply(lines.join("\n"));
-      })
-      .catch((e: unknown) =>
-        reply(t("vip.checkError") + (e instanceof Error ? `: ${e.message}` : "")),
-      );
-  };
 
   /**
    * 输入正好是一条斜杠命令时执行它，返回是否命中。

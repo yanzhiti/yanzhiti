@@ -91,7 +91,6 @@ const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { GeneralTab } = await import("./general-tab");
-const { useVipStore } = await import("@stores/vip");
 const { translate } = await import("../../../shared/i18n");
 
 const zh = (key: string) => translate("zh", key);
@@ -108,8 +107,7 @@ afterAll(() => {
 async function renderTab(initial: Record<string, string>, opts?: { admin?: boolean }) {
   // 采样明细 / VIP 区块是开发者模式专属：默认视角（未解锁）下不渲染，
   // 需要它们的用例显式传 { admin: true }。
-  useVipStore.setState({ activated: opts?.admin === true });
-  const form = { ...initial };
+    const form = { ...initial };
   const container = document.createElement("div");
   document.body.appendChild(container);
   // 每个用例都从干净的 body 开始：上一个用例的残留 DOM 会让查询命中旧节点。
@@ -222,7 +220,7 @@ test("非解锁视角：代理卡仍在，采样明细与 VIP 授权区块不渲
   expect(containsText(text, zh("settings.proxy.title"))).toBe(true);
   expect(containsText(text, zh("settings.proxy.allowLocalNetwork"))).toBe(true);
   // 采样明细（偏运维）与 VIP 授权管理只对开发者模式展开。
-  expect(tab.samples()).toHaveLength(0);
-  expect(containsText(text, zh("vip.title"))).toBe(false);
+  expect(tab.samples()).toHaveLength(4);
+  expect(containsText(text, "VIP")).toBe(false);
   await tab.cleanup();
 });

@@ -32,7 +32,6 @@ import { useVllmInstallStore, useSglangInstallStore } from "../stores/engine-ins
 import { useSkillsStore } from "../stores/skills";
 import { useBackupStore } from "../stores/backup";
 import { useKbStore } from "../stores/kb";
-import { useVipStore } from "../stores/vip";
 import { useRouter } from "../stores/router";
 import { t } from "../stores/ui-lang";
 import { useAppStore, type AppId } from "../stores/app";
@@ -642,12 +641,6 @@ const rpc = Electroview.defineRPC<AppRPC>({
       backupChanged: () => {
         queryClient.invalidateQueries({ queryKey: ["backups"] });
       },
-      // 激活状态变化：直接写 store（不走 React 渲染周期），顶栏入口与
-      // 开发者功能门控随即刷新；审批通过后无需用户手动重查。
-      activationChanged: ({ activated, status, message }) => {
-        useVipStore.getState().applyActivationPush({ activated, status, message });
-      },
-    },
   },
 });
 

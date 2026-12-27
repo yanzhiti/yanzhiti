@@ -6,7 +6,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@ui/to
 import { useAppStore } from "@stores/app";
 import { useChatStore } from "@stores/chat";
 import { useAgentStore } from "@stores/agent";
-import { useVipStore, isUnlocked } from "@stores/vip";
 import { useAuthStore } from "@stores/auth";
 import { useT } from "@stores/ui-lang";
 import { useRouter } from "@stores/router";
@@ -92,7 +91,6 @@ export function WorkspaceRail() {
   const route = useRouter((s) => s.route);
   const setRoute = useRouter((s) => s.setRoute);
   // 开发者模式（VIP 名单 / 网络激活任一解锁）才显示「创作」工作区。
-  const unlocked = useVipStore(isUnlocked);
   // Casdoor 统一登录：未登录显示「登录」图标、已登录显示头像圈，
   // 点击都弹出锚定的账号小窗（未登录时窗口内是登录按钮）。
   const authStatus = useAuthStore((s) => s.status);
@@ -119,7 +117,6 @@ export function WorkspaceRail() {
         <div className="electrobun-webkit-app-region-drag h-10 w-full shrink-0" />
 
         {WORKSPACES.map((ws) => {
-          if (ws.vip && !unlocked) return null;
           const label = t(ws.labelKey);
           // 设置是全页路由：此时只高亮「设置」入口，所在工作区不重复高亮
           //（两个蓝块会让人以为同时选中了两个页面）。

@@ -52,7 +52,6 @@ export type Workspace = {
   labelKey: string;
   icon: LucideIcon;
   /** 整个工作区仅开发者模式（VIP 名单 / 网络激活）可见。 */
-  vip?: boolean;
   apps: WorkspaceApp[];
 };
 
@@ -67,7 +66,6 @@ export const WORKSPACES: Workspace[] = [
     id: "create",
     labelKey: "ws.create",
     icon: WandSparklesIcon,
-    vip: true,
     apps: [
       { id: "image", labelKey: "apps.image", icon: ShapesIcon },
       { id: "video", labelKey: "apps.video", icon: ClapperboardIcon },

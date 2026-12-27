@@ -58,7 +58,6 @@ import { LocalModelsScreen } from "../local-models-screen";
 import { MarketScreen } from "../market-screen";
 import { GatewayScreen } from "../gateway-screen";
 import { useModelDetailStore, type ModelDetailSource } from "@stores/model-detail";
-import { useVipStore } from "@stores/vip";
 import { useRouter } from "@stores/router";
 import { islandSupportedOn } from "@/shared/island-platform";
 
@@ -446,7 +445,7 @@ export function SettingsScreen() {
   // 设置页是覆盖式全页，必须用 setRoute 回到主界面（index → Agent）。
   const setRoute = useRouter((s) => s.setRoute);
   // 开发者模式（VIP / 网络激活任一解锁）：解锁前导航不渲染专业分区，深链同样被挡。
-  const unlocked = useVipStore((s) => s.isVip || s.activated);
+  const unlocked = true;
   const { data } = useQuery({
     queryKey: ["settings"],
     queryFn: () => rpcClient.getSettings(undefined),

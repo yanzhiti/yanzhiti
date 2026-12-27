@@ -40,14 +40,6 @@ export const USER_AGREEMENT: { zh: LegalDoc; en: LegalDoc } = {
         ],
       },
       {
-        heading: "账号与激活",
-        body: [
-          "本软件的核心功能不要求注册账号，您可以匿名方式在本地使用。",
-          "如本软件或其发行渠道提供激活码、VIP 或类似的增值机制，相关凭证仅限您本人使用，不得转让、出售或用于商业化分发。",
-          "凭证对应权益由发放方承诺并兑现；本软件不存储、不处理您的支付信息。",
-        ],
-      },
-      {
         heading: "可接受的使用规范",
         body: [
           "您不得利用本软件生成、复制、传播违反您所在司法辖区法律法规的内容，包括但不限于侵犯他人知识产权、名誉权、隐私权，或危害国家安全、传播淫秽色情与暴力恐怖信息的行为。",
@@ -106,14 +98,6 @@ export const USER_AGREEMENT: { zh: LegalDoc; en: LegalDoc } = {
           "The software grants you a free, non-exclusive, non-transferable license to install and use it on your own local devices.",
           "You may copy and run the software on multiple devices you own for personal or internal business purposes, but you may not sell or rent the software on its own, or package it as the primary component of a paid offering.",
           "The software is composed of multiple components; those distributed under open-source licenses are provided under their respective license terms. Except to the extent permitted by applicable law or by the relevant license, you may not reverse engineer, decompile, or attempt to extract the source code of the software.",
-        ],
-      },
-      {
-        heading: "Accounts and Activation",
-        body: [
-          "The core features of the software do not require an account; you may use it locally and anonymously.",
-          "If the software or its distribution channel offers activation keys, VIP access, or similar premium mechanisms, such credentials are for your personal use only and may not be transferred, sold, or used for commercial redistribution.",
-          "Benefits tied to such credentials are promised and honored by their issuer. The software does not store or process your payment information.",
         ],
       },
       {

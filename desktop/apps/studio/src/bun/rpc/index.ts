@@ -203,9 +203,6 @@ import {
 import { exportDocument } from "../export";
 import { loadMarkdownDraft, saveMarkdownDraft } from "../markdown-draft";
 import type { ExportDocumentParams, ExportDocumentResult } from "../../shared/export-document";
-import { checkVip, getMachineInfo, createVipApplication } from "../vip";
-import { getActivationSnapshot, requestActivation, subscribeActivation } from "../activation";
-import type { VipApplication, VipTier } from "../../shared/vip";
 import * as Agent from "../agent";
 import { isDiskFullError } from "../disk-space-level";
 import { orchestrateTurn } from "../agent-orchestrator";
@@ -830,48 +827,6 @@ export type AppRPC = {
       notifyUiFirstPaint: {
         params: undefined;
         response: { ok: boolean };
-      };
-      /**
-       * VIP 机器授权校验：主进程拉取服务端签名名单、用内嵌公钥验 Ed25519 签名、
-       * 按本机计算机名 / 硬件指纹匹配档位与到期时间。前端据 `isVip` 决定是否显示
-       * 左侧高级功能栏。私钥只在签名机，绝不下发。
-       */
-      checkVip: {
-        params: { force?: boolean } | undefined;
-        response: import("../../shared/vip").VipStatus;
-      };
-      /**
-       * 本机标识 + 设备公钥（自助申请 VIP 用）。设备私钥只在本机数据目录，绝不下发。
-       */
-      getMachineInfo: {
-        params: undefined;
-        response: { machineName: string; machineId: string; devicePublicKey: string };
-      };
-      /**
-       * 生成 VIP 自助申请码：用本机设备私钥对「计算机名 + 硬件指纹 + 档位 + 联系方式」
-       * 签名，开发者端验签即可确认申请方确实控制这台机器，再签发进名单。
-       */
-      createVipApplication: {
-        params: { tier: VipTier; contact: string; note?: string };
-        response: { code: string; application: VipApplication };
-      };
-      /**
-       * 网络激活（开发者模式）：读当前激活状态快照。主进程持有本地状态文件
-       * 与轮询循环，webview 只经这里读。
-       */
-      getActivationState: {
-        params: undefined;
-        response: import("../activation").ActivationSnapshot;
-      };
-      /**
-       * 提交激活申请：主进程与激活服务器通信（pending 时自动 8s 轮询，
-       * approved 验签落盘后经 activationChanged 推送解锁）。
-       * note = 必填「申请人」，原样作为激活站点的「用户备注」随申请提交；
-       * licenseId = 选填激活码。主进程会再次校验 note 非空（fail-closed）。
-       */
-      requestActivation: {
-        params: { note: string; licenseId?: string };
-        response: import("../activation").ActivationSnapshot;
       };
       /** 代理（设置 → 偏好 → 通用）：当前生效的地址与「谁走代理、谁直连」的采样。 */
       getProxyStatus: {
@@ -5729,15 +5684,6 @@ export type AppRPC = {
       /** 备份文件列表发生变化（创建 / 删除 / 恢复完成）。 */
       backupChanged: { reason?: string };
       /**
-       * 激活状态变化（申请提交 / 审批通过 / 被拒 / 被撤销）：顶栏入口与
-       * 开发者功能门控据此实时刷新，不必等用户手动重查。
-       */
-      activationChanged: {
-        activated: boolean;
-        status: import("../activation").ActivationStatus;
-        message: string | null;
-      };
-      /**
        * 闲时自进化（RSI）状态变化（每轮跑完 / 状态变更推一次）：前端据此刷新
        * 自进化面板，避免"后台在偷偷改我技能库"的黑盒观感。payload 与
        * `getAgentEvolution` 的 state + recent 同构。
@@ -5990,18 +5936,6 @@ export const appRPC = BrowserView.defineRPC<AppRPC>({
         return { ok: true };
       },
 
-      checkVip: async (params) => checkVip(params?.force),
-
-      getMachineInfo: async () => getMachineInfo(),
-
-      createVipApplication: async (params) => {
-        const { code, application } = await createVipApplication(params);
-        return { code, application };
-      },
-
-      getActivationState: async () => getActivationSnapshot(),
-
-      requestActivation: async (params) => requestActivation(params),
 
       getProxyStatus: async () => Proxy.proxyStatus(),
 
@@ -11268,18 +11202,6 @@ export function initBackupBroadcast(win: BrowserWindowWithRPC) {
   });
 }
 
-/** 激活状态变化（提交 / 通过 / 拒绝 / 撤销）推送到 webview。 */
-export function initActivationBroadcast(win: BrowserWindowWithRPC) {
-  subscribeActivation((snapshot) => {
-    try {
-      win.webview.rpc?.send.activationChanged({
-        activated: snapshot.activated,
-        status: snapshot.status,
-        message: snapshot.message,
-      });
-    } catch {}
-  });
-}
 
 /**
  * webview 重新加载（刷新 / HMR）后补推一次当前状态。
@@ -11303,15 +11225,6 @@ export function broadcastCurrentStatus(win: BrowserWindowWithRPC) {
   // 刷新 / HMR 后 webview 的 store 是空的：正在跑的引擎下载要补推一次快照。
   try {
     win.webview.rpc?.send.engineDownloadProgress(EngineProgress.getEngineDownloads());
-  } catch {}
-  // 激活状态同样要补推：否则刷新后顶栏入口 / 门控退回未激活的默认渲染。
-  try {
-    const snapshot = getActivationSnapshot();
-    win.webview.rpc?.send.activationChanged({
-      activated: snapshot.activated,
-      status: snapshot.status,
-      message: snapshot.message,
-    });
   } catch {}
 }
 

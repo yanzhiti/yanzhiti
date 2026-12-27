@@ -34,7 +34,6 @@ import {
   DialogTitle,
 } from "@ui/dialog";
 import { useT } from "@stores/ui-lang";
-import { useVipStore } from "@stores/vip";
 import { isBackupRunning, useBackupStore } from "@stores/backup";
 import {
   BACKUP_NEVER_INCLUDED,
@@ -142,7 +141,7 @@ export function BackupTab() {
   const { progress, last, notice, setNotice, clearFinished } = useBackupStore();
   const running = isBackupRunning(progress);
   // 开发者模式（VIP / 网络激活）：远端存储配置只对它展开。
-  const unlocked = useVipStore((s) => s.isVip || s.activated);
+  const unlocked = true;
 
   const [scopes, setScopes] = useState<BackupScopeId[]>(
     BACKUP_SCOPES.filter((s) => s.defaultOn).map((s) => s.id),

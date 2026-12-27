@@ -1,13 +1,12 @@
 <p align="center">
-  <img src=".github/assets/logo.png" alt="YANZHITI DESK" width="128" />
+  <img src=".github/assets/logo.png" alt="YANZHITI 衍智体" width="128" />
 </p>
 
-<h1 align="center">YANZHITI DESK</h1>
+<h1 align="center">YANZHITI · 衍智体</h1>
 
 <p align="center">
-  <b>端侧 AI 原生组织实例 · 本地大模型一体化桌面工作台</b><br/>
-  管理模型、运行推理服务，内置 Agent（Chat / Agent / Plan / Goal）与语音 / 图片 / 视频 / OCR / 翻译 / 同传 / CAD / 邮件 / 工作流 / Markdown 应用，<br/>
-  集成本地知识库、共享记忆、Skills、MCP 生态，以及可审计、可回滚的 RSI 自进化引擎。
+  <b>会自己改源代码、会自己长出新能力的 AI 原生桌面工作台</b><br/>
+  本地模型 · 统一推理网关 · 多模态 Agent 应用 · 知识库与记忆 · RSI 自进化引擎
 </p>
 
 <p align="center">
@@ -17,13 +16,79 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub 组织</a> ·
   <a href="https://github.com/yanzhiti/YanZhiTi">GitHub 仓库</a> ·
-  <a href="https://gitee.com/minglinli/yanzhiti/releases/download/stable/YANZHITI-Setup.exe">下载 Windows</a> ·
-  <a href="./desktop/CHANGELOG.md">更新日志</a>
+  <a href="LICENSE">MIT License</a> ·
+  <a href="./docs/OPEN_SOURCE_GROWTH.md">开源共建 / 增长计划</a>
 </p>
 
-<p align="center">
-  License: <a href="LICENSE">MIT</a> · Copyright © 2026 XINGZIER · LML
-</p>
+---
+
+## 「衍」是什么意思？
+
+**衍**，本义是水流行布、延展不绝；在《周易》里，“**大衍之数五十，其用四十有九**”讲的是用有限的数推演无限的变化——从已有的规则中不断演生出新的可能。
+
+我们把项目命名为 **衍智体（YANZHITI）**，正是因为它不只回答你的问题，而是：
+
+> **给 AI 时间、算力和真实的反馈，它可以阅读自己的源代码、提出改进、验证、改写自己，并持续长出新功能。**
+
+我们相信下一代 AI 产品不是“一个更漂亮的聊天框”，而是一个**能够持续演化自己的软件生命体**。YANZHITI 把这条路线做成了可运行、可审计、可回滚的真实系统，而不只是概念 Demo。
+
+---
+
+## ✨ 为什么是 YANZHITI？
+
+### 1. 真正的源码级自进化（RSI）
+- 观察 → 反思 → 提案 → 验证 → 采纳/回滚 的完整闭环。
+- 不只是改提示词/记忆：自进化引擎可以**修改自己的源代码**，新增可复用能力。
+- 机器门禁：真实 fitness、回归测试、held-out 验证、配对验证、检查点与安全回滚。
+- 接线检查防止“只写代码不接入生产”；失败分支保留谱系，可追溯、可复现。
+- 默认保守、可控；这是“会自我进化的软件”，不是不可控的自动改代码。
+
+### 2. 本地优先的完整 AI 工作台
+- 模型市集、下载管理、四引擎（llama.cpp / vLLM / SGLang / MLX）统一运行时。
+- 统一 OpenAI 兼容网关，本地与 20+ 云端厂商并存，数据与模型都在你掌控之中。
+- Agent（Chat / Agent / Plan / Goal）+ 语音 / 图片 / 视频 / OCR / 翻译 / 同传 / CAD / 邮件 / 工作流等内置应用。
+- 本地 RAG 知识库、共享长期记忆、Skills 管理、MCP 插件生态、自动化任务。
+
+### 3. 桌面端 + 后端引擎一体化开源
+- 大多数项目只有聊天壳、只有框架库、或只有云服务。
+- YANZHITI 把桌面 UI、推理服务、Agent、网关、知识库、RSI 引擎放在同一个 MIT 开源项目中，可直接拿来当产品，也可拆开复用。
+
+---
+
+## 🆚 与其他方案的差异
+
+| 方案 | 常见形态 | YANZHITI 的不同 |
+|---|---|---|
+| Chat 客户端 / AI 套壳 | 只做对话 UI，依赖外部 API | 本地模型运行时 + 网关 + Agent + 内置应用全套 |
+| 单点 AI 助手 | 只解决聊天或单一场景 | 桌面工作台覆盖多模态创作、办公、知识、自传与 RSI |
+| Agent 框架 / 库 | 给开发者的代码框架 | 可立即使用的桌面产品 + 可研究可扩展的后端引擎 |
+| 云优先平台 | 数据托管在云端 | 本地优先、可离线、模型与记忆留在本机，云端可选 |
+| 自动改代码工具 | 关注单次代码生成 | 自进化闭环 + 机器裁决 + 谱系/回滚 + 能力接线验证 |
+
+**一句话差异化：** 一个开源、可本地部署、真正能修改自身源码并靠机器验证安全进化的 AI 原生桌面系统。
+
+---
+
+## 🚀 核心能力
+
+### 模型与推理
+- **模型市集**：ModelScope / HuggingFace 搜索、详情、整仓或单文件下载、断点续传。
+- **统一运行时**：llama.cpp（GGUF）、vLLM、SGLang、MLX，多引擎热切换。
+- **统一网关**：单端点按模型路由，兼容 Chat Completions / Responses / Anthropic Messages。
+- **云端并存**：20+ OpenAI 兼容厂商预设，也可直连任意私有端点。
+
+### Agent 与内置应用
+- **Agent**：Chat / Agent / Plan / Goal 模式，工具调用、工作区读写、文件与终端能力。
+- **多模态**：语音通话、TTS/ASR、图片生成、视频生成、同传、翻译、OCR、CAD。
+- **知识与记忆**：BM25 + 向量混合检索本地 RAG、共享长期记忆、文档导入与引用。
+- **扩展生态**：Skills、MCP 插件市场、定时自动化、邮件、工作流、Markdown。
+
+### RSI 自进化引擎（`backend/auto_evolve`）
+- **反馈闭环**：成功/失败轨迹、失败账本、自愈、技能提炼。
+- **能力生成**：feature foundry、proposal、registry、wiring 执行与接线保险。
+- **验证门禁**：源码多层验证、真实 fitness、回归/held-out、门控自适应、回滚检查点。
+- **高层进化**：元学习、架构搜索、APEX 资产管线、训练/导出、Rust `rsi_kernel`。
+- **文档**：`backend/auto_evolve/engine/ENGINE_README.md`。
 
 ---
 
@@ -32,97 +97,61 @@
 <table>
   <tr>
     <th align="center">模型云服务</th>
-    <th align="center">集成 · 编码工具</th>
+    <th align="center">编码工具集成</th>
   </tr>
   <tr>
     <td><img src="docs/images/screenshot-cloud-service.png" alt="模型云服务" width="100%"/></td>
     <td><img src="docs/images/screenshot-integrations.png" alt="编码工具集成" width="100%"/></td>
   </tr>
   <tr>
-    <th align="center">语音 · 实时对话</th>
+    <th align="center">实时语音</th>
     <th align="center">语音合成 TTS</th>
   </tr>
   <tr>
-    <td><img src="docs/images/screenshot-voice.png" alt="语音实时对话" width="100%"/></td>
-    <td><img src="docs/images/screenshot-tts.png" alt="语音合成 TTS" width="100%"/></td>
+    <td><img src="docs/images/screenshot-voice.png" alt="实时语音" width="100%"/></td>
+    <td><img src="docs/images/screenshot-tts.png" alt="TTS" width="100%"/></td>
   </tr>
   <tr>
-    <th align="center" colspan="2">模型选择 · 引导向导</th>
+    <th align="center" colspan="2">模型引导向导</th>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/screenshot-model-chooser.png" alt="模型选择引导向导" width="100%" style="max-width:640px; margin:0 auto; display:block;"/></td>
+    <td colspan="2"><img src="docs/images/screenshot-model-chooser.png" alt="模型引导向导" width="100%"/></td>
   </tr>
 </table>
 
 ---
-
-## ✨ 这是什么
-
-YANZHITI DESK 把 **桌面端 AI 工作台** 与 **本地后端 / RSI 自进化引擎** 合并为一个项目：
-
-- `desktop/apps/studio`：Electrobun + React 桌面应用，管理模型、推理引擎、Agent、内置应用与系统能力。
-- `backend`：Python/FastAPI 后端、RSI 守护进程、自进化引擎、知识库与统一模型网关。
-- `contracts` / `scripts` / `tests`：跨栈 API 契约、验证与 CI 门禁脚本、自动化测试。
-- `reports`：关键里程碑、安全审计与发布验证记录。
-
-## 🚀 核心能力
-
-### 模型与推理
-- **模型市集**：ModelScope / HuggingFace 搜索、详情、整仓或单文件下载、断点续传与分类管理。
-- **统一运行时**：llama.cpp、vLLM、SGLang、MLX，多引擎热切换，兼容 OpenAI API 的本地或云端模型。
-- **统一网关**：单端点按模型路由，提供 Chat Completions / Responses / Anthropic Messages、`/v1/memories` 与 `/mcp`。
-- **云端与本地并存**：内置 20+ 主流厂商预设，也支持本地模型、私有端点与离线运行。
-
-### Agent 与内置应用
-- **Agent**：Chat / Agent / Plan / Goal 模式，工具调用、工作区读写、文件与终端能力。
-- **创作与多模态**：语音通话、TTS/ASR、图片生成、视频生成、实时同传、翻译、OCR、CAD。
-- **知识库与记忆**：本地 RAG（BM25 + 向量混合检索）、共享长期记忆、文档导入与引用。
-- **扩展生态**：Skills 管理、MCP 插件市场、自动化计划任务、邮件、工作流、Markdown 与数字员工。
-
-### RSI 自进化引擎
-- **闭环机制**：观察 → 反思 → 提案 → 验证 → 采纳/回滚，支持空闲自进化、守护进程与 watchdog。
-- **机器门禁**：真实 fitness、回归检查、held-out 验证、配对验证、检查点与失败回滚。
-- **能力沉淀**：技能提炼、失败账本、自愈、feature foundry、接线校验与经验档案。
-- **安全边界**：权限分层、预算、冷却、防空心化与防假闭环；默认保守，离线时展示真实降级状态。
-- **文档**：详见 `backend/auto_evolve/engine/ENGINE_README.md` 与 `backend/auto_evolve/RSI_SOURCE_EVOLUTION_MILESTONE.md`。
 
 ## 🧭 项目结构
 
 ```text
 YANZHITI_DESK/
 ├─ backend/                  # FastAPI 后端、auto_evolve 自进化引擎、rsi_kernel
-│  ├─ src/yanzhiti/          # 后端应用、路由、Agent、Providers
-│  ├─ auto_evolve/           # RSI / 自进化引擎与测试
-│  ├─ rsi_kernel/            # Rust 轻量 RSI 内核
-│  └─ scripts/               # 后端启动、巡检与验证脚本
+│  ├─ src/yanzhiti/          # 应用、路由、Agent、Providers
+│  ├─ auto_evolve/           # RSI / 自进化引擎、特征与测试
+│  ├─ rsi_kernel/            # Rust 轻量自进化内核
+│  └─ scripts/               # 启动、巡检、自进化脚本
 ├─ desktop/                  # Electrobun 桌面端（apps/studio + 配置）
-├─ contracts/                # 跨栈 API 与配置契约
+├─ contracts/                # 跨栈 API / 配置契约
 ├─ scripts/                  # 一键验证 / CI 门禁
 ├─ tests/                    # 跨栈与 CI 测试
-├─ docs/                     # 文档与截图
-├─ reports/                  # 审计与里程碑报告
+├─ docs/                     # 文档、截图与增长计划
+├─ reports/                  # 审计、里程碑与验证记录
 └─ LICENSE                   # MIT
 ```
 
 ## ⚡ 快速开始
 
-### 桌面端开发
-
+### 桌面端
 ```bash
 cd desktop/apps/studio
 bun install --frozen-lockfile
-bun x tsc --noEmit
 bun run dev
 ```
 
-> Windows 无签名 canary 可使用 `ELECTROBUN_NO_SIGN=1` 与离线模式构建；本地 Hutch 配置见 `desktop/hutch.config.ts`。
-
 ### 后端
-
 ```powershell
 cd backend
-# 准备隔离 Python 环境（可选，脚本会自动处理）
-python ..\scripts\setup-merged-runtime.py
+python ..\scripts\setup-merged-runtime.py   # 可选：准备隔离运行时
 python run_backend.py app --host 127.0.0.1 --port 8655
 ```
 
@@ -130,30 +159,40 @@ python run_backend.py app --host 127.0.0.1 --port 8655
 - `GET http://127.0.0.1:8655/api/healthz`
 - `GET http://127.0.0.1:8655/api/rsi/status`
 
-### 一键验证
-
+### 测试
 ```powershell
-python scripts/verify-merged.py
-# 全量：python scripts/verify-merged.py --full
+cd desktop/apps/studio
+bun test --isolate --timeout 60000
+
+cd ..\..\backend
+python -m pytest tests/unit/auto_evolve -q -p no:cacheprovider
 ```
 
-## 🔐 安全与开源说明
+---
 
-- 项目采用 **MIT License**，欢迎在 [github.com/yanzhiti](https://github.com/yanzhiti) 关注、Issue 与贡献。
-- 默认不启用高风险自动修改；RSI 提案必须通过机器验证门、回归测试与检查点机制。
-- 仓库不提交真实 API Key、生产账本与用户数据；本地配置请使用环境变量或 `.env.example`。
-- 本项目为端侧优先设计：模型、知识库与记忆可完全保存在本机；是否联网由你控制。
+## 🛡️ 自进化安全原则
 
-## 🤝 参与贡献
+1. **机器裁决优先**：模型自评只作参考，采纳必须过真实验证与回归门。
+2. **可回滚**：源码修改走检查点与谱系记录，失败自动回退。
+3. **真接线**：新能力必须被生产调用链引用，防止空心化 Demo。
+4. **有边界**：预算、冷却、权限分级与失败熔断；默认保守。
+5. **本地优先**：密钥、数据、模型默认留在本机，不提交真实凭据。
 
-1. 提交前运行相关测试与 `scripts/verify-merged.py`。
-2. 修改跨栈接口时同步更新 `contracts/`。
-3. 不要提交密钥、个人数据、生成物与本地运行时。
-4. 欢迎在 GitHub 组织提交 Issue / PR，或分享你的本地模型适配与 Skills。
+---
+
+## 🌍 开源共建
+
+- 许可证：**MIT**，欢迎自由使用、修改、分发与商业化集成。
+- 欢迎提交：模型/引擎适配、MCP/Skills、自进化门禁与评测、桌面体验、多语言文档。
+- 适合全球开发者的切入点：
+  - `good first issue`: 多语言 README / 文档、示例配置、UI 细节、测试补齐。
+  - `help wanted`: 新推理后端、新 Agent 工具、新 MCP 连接器、RSI 评测基准。
+  - `research`: 源码自进化的可验证性、回滚策略、安全边界与新进化算法。
+- 增长与合作计划见 [`docs/OPEN_SOURCE_GROWTH.md`](./docs/OPEN_SOURCE_GROWTH.md)。
 
 ---
 
 <p align="center">
-  懂你所需，伴你左右。<br/>
+  <b>衍，水行也；生生日新，谓之大衍。</b><br/>
   <a href="https://github.com/yanzhiti">github.com/yanzhiti</a>
 </p>
