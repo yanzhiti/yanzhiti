@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 REM ============================================================
 REM RSI 快速自进化启动脚本 (火山方舟 Ark Plan 端点)
 REM 主模型: deepseek-v4-pro (代码进化能力最强)
@@ -8,7 +8,7 @@ REM   deepseek-v4-pro / deepseek-v4-flash / doubao-seed-evolving
 REM   (doubao-seed-2.0-lite 不支持 plan 端点, 已排除)
 REM ============================================================
 
-cd /d d:\GIT\YANZHITI\YANZHITI07
+cd /d D:\GIT\YANZHITI\YANZHITI_DESK\backend
 
 REM --- 编码 ---
 set "PYTHONUTF8=1"

@@ -1,0 +1,13 @@
+[package]
+name = "rsi_kernel"
+version = "1.0.0"
+edition = "2021"
+description = "RSI immutable supervision kernel - Rust port of rsi_watchdog.py"
+
+[[bin]]
+name = "rsi_kernel"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
+lto = true

@@ -21,6 +21,7 @@ parent_id 形成树状谱系，支持：
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -1365,3 +1366,109 @@ class EvolutionArchive:
         intersection = len(set_a & set_b)
         union = len(set_a | set_b)
         return intersection / union if union > 0 else 0.0
+
+
+# ════════════════════════════════════════════════════════════════
+# SPEC-S0-M1 / SPEC-S4-M2：存档单一真源 + 健康度 + 开放式存档树
+# ════════════════════════════════════════════════════════════════
+
+#: 进化存档的唯一权威路径（single source of truth）。
+#: 所有模块读采纳/轮次账一律走这里，避免文档路径/报告/真档三套账分裂。
+CANONICAL_ARCHIVE_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "evolution_archive.jsonl"
+)
+
+
+def load_entries(path: Any) -> list[dict[str, Any]]:
+    """读取 jsonl 存档，坏行跳过（no_raise）。"""
+    out: list[dict[str, Any]] = []
+    try:
+        with open(str(path), "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(obj, dict):
+                    out.append(obj)
+    except Exception:  # noqa: BLE001 — no_raise
+        pass
+    return out
+
+
+@dataclass
+class ArchiveHealth:
+    """存档新鲜度快照。"""
+
+    stale: bool
+    entry_count: int
+    last_mtime: float = 0.0
+
+
+def archive_health(
+    path: Any, now: float, max_stale_sec: float = 1800.0
+) -> ArchiveHealth:
+    """按文件最后修改时间判断存档是否停滞（飞轮停转信号）。"""
+    entries = load_entries(path)
+    try:
+        mtime = os.path.getmtime(str(path))
+    except Exception:  # noqa: BLE001
+        return ArchiveHealth(stale=True, entry_count=len(entries), last_mtime=0.0)
+    stale = (float(now) - mtime) > max_stale_sec
+    return ArchiveHealth(stale=stale, entry_count=len(entries), last_mtime=mtime)
+
+
+class EvolutionArchiveTree:
+    """开放式存档树（SPEC-S4-M2）。
+
+    保留失败分支而非丢弃，支持从死亡节点复活（revive）与 novelty 观测，
+    让进化能跳出局部最优。纯内存、no_raise。
+    """
+
+    def __init__(self) -> None:
+        self._nodes: dict[str, dict[str, Any]] = {}
+        self._counter = 0
+
+    def add(self, parent_id: Any, candidate: dict[str, Any]) -> str:
+        """加入一个节点，返回其 id。candidate 自带 id 时沿用。"""
+        node = dict(candidate or {})
+        self._counter += 1
+        nid = str(node.get("id") or f"n{self._counter}")
+        node["id"] = nid
+        node["parent_id"] = parent_id
+        node.setdefault("revived", False)
+        self._nodes[nid] = node
+        return nid
+
+    def get(self, node_id: str) -> Any:
+        return self._nodes.get(str(node_id))
+
+    def revive(self, dead_id: str) -> Any:
+        """复活一个失败/死亡节点；不存在则返回 None。"""
+        node = self._nodes.get(str(dead_id))
+        if node is None:
+            return None
+        node["revived"] = True
+        return node
+
+    def novelty(self, candidate: dict[str, Any]) -> float:
+        """新颖度 = 1 - 与存档中已有候选的最大签名相似度，落在 [0,1]。"""
+        sig = (candidate or {}).get("signature")
+        if not sig:
+            return 1.0
+        best = 0.0
+        for node in self._nodes.values():
+            other = node.get("signature")
+            if not other:
+                continue
+            sa, sb = set(map(str, sig)), set(map(str, other))
+            union = sa | sb
+            sim = len(sa & sb) / len(union) if union else 0.0
+            best = max(best, sim)
+        return round(1.0 - best, 4)
+
+    def all_nodes(self) -> list[dict[str, Any]]:
+        return list(self._nodes.values())

@@ -979,3 +979,49 @@ class ArchitectureExecutor:
                     return result.success
 
         return False
+
+
+@dataclass
+class SandboxResult:
+    """沙箱评估结果的轻量接口（SPEC-S5-M4）。"""
+
+    fitness: float = 0.0
+    allowed: bool = True
+    reason: str = ""
+    mutation_type: str = ""
+
+
+class SandboxArchExecutor:
+    """架构变异沙箱评估器（SPEC-S5-M4）。
+
+    先在沙箱内评估变异的适应度，**不落盘、不改源码**——让从未运行的
+    架构搜索（search_rounds=0）有一个安全的首跑入口。持有 fitness 属性，
+    供上层比较变异优劣。no_raise。
+    """
+
+    def __init__(self, project_root: Optional[str] = None) -> None:
+        self.project_root = project_root or "."
+        self._guard = None
+        try:
+            from .godel_guard import GodelGuard
+            self._guard = GodelGuard()
+        except Exception:  # noqa: BLE001
+            self._guard = None
+
+    def execute(self, mutation: dict[str, Any]) -> SandboxResult:
+        mutation = mutation or {}
+        mtype = str(mutation.get("type", ""))
+        # 先过安全护栏；护栏不通过直接给低适应度，不执行
+        if self._guard is not None:
+            allowed, reason = self._guard.check(mutation)
+            if not allowed:
+                return SandboxResult(fitness=0.0, allowed=False, reason=reason,
+                                     mutation_type=mtype)
+        # 沙箱内适应度：基于变异类型/新增节点的轻量启发式（不落盘）
+        try:
+            new_functions = int(mutation.get("new_functions", 0) or 0)
+        except (TypeError, ValueError):
+            new_functions = 0
+        fitness = round(0.5 + min(new_functions, 10) * 0.01, 4)
+        return SandboxResult(fitness=fitness, allowed=True,
+                             reason="sandbox_eval_only_no_write", mutation_type=mtype)

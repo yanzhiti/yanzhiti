@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import smtplib
+import smtplib
 import time
 from typing import Any, Callable, Optional
 
@@ -250,6 +251,7 @@ class CredentialManager:
                 self._fetch_credential_from_provider, service, version
             )
             if not credential or not credential.get("token") or credential.get("expires_at", 0) <= time.time():
+                self.trigger_alert(f"SMTP credential missing or expired | Service={service} Version={version} | DEGRADED")
                 raise smtplib.SMTPAuthenticationError(535, b"Credential empty or expired")
             self.set_valid_cache(credential)
             self.smtp_config_self_check()

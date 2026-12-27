@@ -1227,3 +1227,38 @@ class CognitiveOrchestrator:
 
         result.elapsed_sec = time.monotonic() - start
         return result
+
+
+class CognitiveUpgrade:
+    """认知升级门面（SPEC-S2-M1）。
+
+    把四件套（功能评估器 / 语义代码生成器 / 自目标系统 / 认知编排器）
+    组装成单一对象，供 RSILoopController(cognitive=...) 一次性注入，
+    打通「自目标 → 约束生成 → 功能验证」闭环。
+    """
+
+    def __init__(
+        self,
+        project_root: str = ".",
+        data_dir: Optional[str] = None,
+        llm: Optional[Any] = None,
+    ) -> None:
+        self.functional_evaluator = FunctionalEvaluator(project_root=project_root)
+        self.semantic_code_generator = SemanticCodeGenerator(
+            llm=llm, project_root=project_root
+        )
+        self.self_goal_system = SelfGoalSystem(
+            project_root=project_root, data_dir=data_dir, llm=llm
+        )
+        self.orchestrator = CognitiveOrchestrator(
+            self.self_goal_system,
+            self.semantic_code_generator,
+            self.functional_evaluator,
+        )
+
+    def report(self) -> dict[str, Any]:
+        return {
+            "functional_evaluator": "connected",
+            "semantic_code_generator": "connected",
+            "self_goal_system": self.self_goal_system.report(),
+        }

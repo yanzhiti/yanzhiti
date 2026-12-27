@@ -284,13 +284,14 @@ def _lookup_probe_code(file_path: str) -> str | None:
 
 
 def _execute_probe_subprocess(probe_code: str, project_root: str, timeout_s: float) -> subprocess.CompletedProcess:
+    timeout_limit = max(0.1, min(timeout_s, 10.0))
     try:
         return subprocess.run(
             [sys.executable, "-X", "utf8", "-c", probe_code],
             cwd=project_root,
             capture_output=True,
             text=True,
-            timeout=max(0.1, min(timeout_s, 10.0)),
+            timeout=timeout_limit,
         )
     except subprocess.TimeoutExpired as exc:
         stdout = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")

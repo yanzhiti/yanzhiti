@@ -219,17 +219,29 @@ class JsonParserPipeline:
                 "pos": getattr(_exc, "pos", None),
                 "lineno": getattr(_exc, "lineno", None),
                 "colno": getattr(_exc, "colno", None),
-                "msg": getattr(_exc, "msg", None),
+                "msg": getattr(_exc, "msg", None) or str(_exc),
+                "error_type": type(_exc).__name__,
             }
             setattr(_exc, "structured_error", result.error_info)
             # 严格解析失败 → 尝试结构修复；修复成功视作 strict 层降级成功
             try:
                 data = self._repair_and_validate_json(text)
-            except Exception:
-                result.error_info["repair_error"] = "repair_failed"
-                return None
+            except Exception as _repair_exc:
+                result.error_info["repair_error"] = (
+                    f"{type(_repair_exc).__name__}: {_repair_exc}"
+                )
+                _s, _e = text.find("{"), text.rfind("}")
+                if _s < 0 or _e <= _s:
+                    return None
+                try:
+                    data = _strict_json_parse(text[_s:_e + 1])
+                except Exception:
+                    return None
             if not isinstance(data, expected_type):
-                result.error_info["repair_error"] = "unexpected_type"
+                result.error_info["repair_error"] = (
+                    f"unexpected_type: expected {expected_type.__name__}, "
+                    f"got {type(data).__name__}"
+                )
                 return None
             return self._success(result, data, "strict_repair", start, text)
 
@@ -239,8 +251,12 @@ class JsonParserPipeline:
         """Layer 2: 宽松修复解析。"""
         try:
             data = _lenient_json_parse(text.strip(), expected_type)
-        except Exception:
-            return None
+        except Exception as exc:
+            result.error_message = f"{result.error_message or ''} [lenient: {type(exc).__name__}: {exc}]".strip()
+            try:
+                data = _lenient_json_parse(text.strip(), expected_type)
+            except Exception:
+                return None
         if isinstance(data, expected_type):
             result.repair_attempts = 1
             return self._success(result, data, "lenient", start, text)
@@ -275,6 +291,9 @@ class JsonParserPipeline:
         colno = getattr(err, "colno", None)
         msg = getattr(err, "msg", str(err))
         snippet = raw[max(0, pos - 40):pos + 40]
+        if lineno is None or colno is None:
+            lineno = raw.count("\n", 0, pos) + 1
+            colno = pos - raw.rfind("\n", 0, pos)
         return f"{type(err).__name__}: {err} (pos={pos}, lineno={lineno}, colno={colno}, msg={msg!r}) snippet={snippet!r}"
 
     def _diagnose_json_failure(self, text: str, error: Exception = None) -> dict:
@@ -286,7 +305,7 @@ class JsonParserPipeline:
                 "pos": getattr(error, "pos", None),
                 "lineno": getattr(error, "lineno", None),
                 "colno": getattr(error, "colno", None),
-                "msg": getattr(error, "msg", None),
+                "msg": "%s: %s" % (type(error).__name__, getattr(error, "msg", None) or str(error)),
             }
         return issue
     def _repair_and_validate_json(

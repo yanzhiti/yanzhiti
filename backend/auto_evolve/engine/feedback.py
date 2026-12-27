@@ -165,7 +165,7 @@ class FeedbackLoop:
         a1 = self._all.filter(lambda r: r.get("kind") == "A1")
         tool_fail = [r for r in d1 if not r.get("meta", {}).get("success", True)]
         user_bad = [r for r in a1 if r.get("rating", 5) <= engine_config().negative_rating_threshold]
-        return {
+        result = {
             "total": total,
             "negatives": neg,
             "tool_calls": len(d1),
@@ -174,6 +174,23 @@ class FeedbackLoop:
             "user_negative": len(user_bad),
             "negative_rate": round(neg / total, 4) if total else 0.0,
         }
+        # RSI 重构 S3-M1：反馈因果归因（可选，默认关闭）。
+        # 开启 YZT_FEEDBACK_CAUSAL=1 后，用 FeedbackAnalyzer 把频率统计
+        # 升级为根因链，并明确否定「仅凭频次提权」。不改上面任何原有字段。
+        if os.environ.get("YZT_FEEDBACK_CAUSAL") == "1":
+            try:
+                analyzer = getattr(self, "_causal_analyzer", None)
+                if analyzer is None:
+                    analyzer = FeedbackAnalyzer()
+                    self._causal_analyzer = analyzer
+                signals = [
+                    {"type": r.get("tool_name", "failure"), "msg": str(r.get("error", ""))[:120], "count": 1}
+                    for r in tool_fail[:20]
+                ]
+                result["causal"] = analyzer.analyze(signals)
+            except Exception:  # noqa: BLE001 — no_raise
+                result["causal"] = None
+        return result
 
 def sample_fingerprint(proposal):
     import hashlib
@@ -198,3 +215,60 @@ def persist_action(target_tool, trace_id_or_error_hash, action_type, param_hash)
         os.makedirs(ACTION_HISTORY_PATH, exist_ok=True)
         with open(os.path.join(ACTION_HISTORY_PATH, key), "w") as f:
             f.write("1")
+
+
+class FeedbackAnalyzer:
+    """反馈因果归因分析器（SPEC-S3-M1）。
+
+    把频率统计升级为「根因链」：调用已有的 CausalAnalyzer 对每个失败信号
+    做因果归因，输出 causal_attribution（含根因链）。拿不准时给出保守归因，
+    但绝不把「仅凭频次」当作提权依据（priority_by_frequency_only 恒为 False）。
+    no_raise：任何异常都退化为保守归因，不打断调用方。
+    """
+
+    def __init__(self, data_dir: Optional[str] = None) -> None:
+        self._causal = None
+        try:
+            from .causal_analyzer import CausalAnalyzer
+            cfg = engine_config()
+            self._causal = CausalAnalyzer(data_dir=data_dir or cfg.data_dir)
+        except Exception:  # noqa: BLE001
+            self._causal = None
+
+    def analyze(self, signals: list[dict[str, Any]]) -> dict[str, Any]:
+        signals = signals or []
+        attribution: list[dict[str, Any]] = []
+        for sig in signals:
+            if not isinstance(sig, dict):
+                continue
+            kind = str(sig.get("type", ""))
+            msg = str(sig.get("msg", ""))
+            chain: list[str] = []
+            try:
+                if self._causal is not None:
+                    report = self._causal.audit(
+                        observed_errors=[{"tool": kind, "error": msg}]
+                    )
+                    if isinstance(report, dict):
+                        chain = [str(x) for x in report.get("root_causes", [])][:5]
+            except Exception:  # noqa: BLE001
+                chain = []
+            if not chain:
+                # 保守根因链：类型 → 症状 → 需验证的假设（不声称确定因果）
+                chain = [
+                    f"signal_type={kind or 'unknown'}",
+                    f"symptom={msg or 'unspecified'}",
+                    "hypothesis=requires_causal_verification",
+                ]
+            attribution.append({
+                "signal": kind,
+                "root_cause_chain": chain,
+                "count": int(sig.get("count", 0) or 0),
+                "causal_confidence": 0.0 if self._causal is None else 0.5,
+            })
+        return {
+            "causal_attribution": attribution,
+            # 明确否定「仅凭频次提权」——这是文章批评的刷指标行为
+            "priority_by_frequency_only": False,
+            "signal_count": len(signals),
+        }

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,7 +22,23 @@ logger = logging.getLogger("yzt.engine.feature_proposal")
 
 ROOT = Path(__file__).resolve().parents[2]
 
-__all__ = ["build_feature_proposal_prompt", "parse_feature_spec", "propose_feature"]
+__all__ = ["build_feature_proposal_prompt", "parse_feature_spec", "propose_feature",
+           "last_proposal_error"]
+
+_LAST_PROPOSAL_ERROR = ""
+
+
+def last_proposal_error() -> str:
+    """返回最近一次 propose_feature 失败原因（供 no_spec 记账附带诊断）。"""
+    return _LAST_PROPOSAL_ERROR
+
+
+def _reply_excerpt(reply: Any, limit: int = 500) -> str:
+    """截断的原始回复摘要，并抹掉疑似密钥片段。"""
+    text = "" if reply is None else str(reply)
+    text = re.sub(r"sk-[A-Za-z0-9_\-]{6,}", "sk-***", text)
+    text = re.sub(r"(?i)(api[_-]?key|token|secret)\s*[:=]\s*\S+", r"\1=***", text)
+    return text[:limit]
 
 
 def _safe(fn, default=None):
@@ -286,7 +303,7 @@ def build_feature_proposal_prompt(required_domain: str = "",
 
 ## 输出格式（严格 JSON 对象，不要任何解释或代码围栏）
 {{
-  "name": "snake_case_name",
+  "name": "snake_case_name（必须全小写 snake_case：仅 a-z、0-9、下划线，以字母开头，长度 4-40，合法 Python identifier）",
   "capability": "一句话能力描述",
   "rationale": "基于上面哪条证据 inventions 了它、解决什么瓶颈",
   "signature": "run(arg1: type, ...) -> rettype",
@@ -299,9 +316,31 @@ def build_feature_proposal_prompt(required_domain: str = "",
 """
 
 
+_EMPTY_REPLY_MARKER = "empty_model_response"
+_RETRY_MAX_TOKENS = 4096
+_COOLDOWN_WAIT_CAP_S = 20.0
+
+
+def _is_empty_reply(reply: Any) -> bool:
+    return not isinstance(reply, str) or not reply.strip()
+
+
+def _llm_cooldown_remaining(llm: Any) -> float:
+    state = getattr(llm, "_fail_state", None)
+    if not isinstance(state, dict):
+        return 0.0
+    try:
+        until = float(state.get("cooldown_until", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(0.0, until - time.time())
+
+
 def parse_feature_spec(text: str) -> dict:
     if not isinstance(text, str) or not text.strip():
-        raise ValueError("feature spec must be a JSON object")
+        raise ValueError(
+            "%s: model returned empty reply "
+            "(content=0 / reasoning exhausted / llm cooldown)" % _EMPTY_REPLY_MARKER)
     raw = text.strip()
     candidates: List[str] = [raw]
     fenced = re.search(r"```(?:json)?\s*(.*?)```", raw, flags=re.DOTALL | re.IGNORECASE)
@@ -327,8 +366,20 @@ def parse_feature_spec(text: str) -> dict:
         if not isinstance(scope, str) or not scope.strip():
             raise ValueError("feature spec missing non-empty scope")
     name = str(data.get("name") or "").strip()
-    if not name.isidentifier() or not name.islower() or len(name) < 4 or len(name) > 40:
-        raise ValueError("feature spec missing valid name")
+    name_reasons: List[str] = []
+    if not name:
+        name_reasons.append("missing name")
+    else:
+        if not name.isidentifier():
+            name_reasons.append("not a valid Python identifier")
+        if not name.islower():
+            name_reasons.append("not lowercase")
+        if len(name) < 4 or len(name) > 40:
+            name_reasons.append("length %d not in 4..40" % len(name))
+    if name_reasons:
+        raise ValueError(
+            "feature spec invalid name (%s): raw=%r" % (
+                "; ".join(name_reasons), name[:60]))
     capability = str(data.get("capability") or "").strip()
     if len(capability) < 6:
         raise ValueError("feature spec missing valid capability")
@@ -347,6 +398,8 @@ def _archive_safe():
 
 def propose_feature(llm, round_num: Optional[int] = None) -> Optional[Dict[str, Any]]:
     """调用 LLM 产出一项新功能规格；含 product 配额与能力档案记账。"""
+    global _LAST_PROPOSAL_ERROR
+    _LAST_PROPOSAL_ERROR = ""
     archive = _archive_safe()
     required_domain = ""
     sample_entry = None
@@ -359,16 +412,60 @@ def propose_feature(llm, round_num: Optional[int] = None) -> Optional[Dict[str, 
         except Exception as exc:  # noqa: BLE001
             logger.debug("[FeatureProposal] 配额采样降级: %s", exc)
     try:
+        prompt = build_feature_proposal_prompt(
+            required_domain=required_domain, sample_entry=sample_entry)
         reply = llm.chat(
-            [{"role": "user", "content": build_feature_proposal_prompt(
-                required_domain=required_domain, sample_entry=sample_entry)}],
+            [{"role": "user", "content": prompt}],
             temperature=0.3, max_tokens=1500,
         )
-        spec = parse_feature_spec(reply)
+        retry_max_tokens = _RETRY_MAX_TOKENS if _is_empty_reply(reply) else 1500
+        try:
+            spec = parse_feature_spec(reply)
+        except ValueError as exc:
+            first_reason = str(exc)
+            logger.warning(
+                "[FeatureProposal] 提案解析失败(第1次): %s | reply摘要=%s",
+                first_reason, _reply_excerpt(reply))
+            if _is_empty_reply(reply) and _EMPTY_REPLY_MARKER in first_reason:
+                remaining = _llm_cooldown_remaining(llm)
+                if remaining > _COOLDOWN_WAIT_CAP_S:
+                    logger.warning(
+                        "[FeatureProposal] 模型空回复且 LLM 冷却中(剩余 %.0fs > 上限 %.0fs)，"
+                        "跳过同冷却窗内的必然失败重试",
+                        remaining, _COOLDOWN_WAIT_CAP_S)
+                    _LAST_PROPOSAL_ERROR = (
+                        "%s; retry_skipped: llm cooldown %.0fs remaining"
+                        % (first_reason, remaining))
+                    return None
+                if remaining > 0:
+                    time.sleep(min(remaining, _COOLDOWN_WAIT_CAP_S) + 0.5)
+            retry_prompt = (
+                prompt
+                + "\n\n## 上次失败原因\n"
+                + "上次返回无法通过解析校验：" + first_reason + "\n"
+                + "请只返回一个合法 JSON 对象，不要解释或代码围栏；"
+                + "其中 name 必须为全小写 snake_case（仅 a-z、0-9、下划线，"
+                + "以字母开头，长度 4-40，合法 Python identifier）。"
+            )
+            reply2 = llm.chat(
+                [{"role": "user", "content": retry_prompt}],
+                temperature=0.3, max_tokens=retry_max_tokens,
+            )
+            try:
+                spec = parse_feature_spec(reply2)
+            except ValueError as exc2:
+                second_reason = str(exc2)
+                logger.warning(
+                    "[FeatureProposal] 提案解析失败(重试1/1): %s | reply摘要=%s",
+                    second_reason, _reply_excerpt(reply2))
+                _LAST_PROPOSAL_ERROR = "%s; retry_reason: %s" % (
+                    first_reason, second_reason)
+                return None
         if not spec:
             return None
         return _finalize_quota(spec, archive, required_domain, round_num)
     except Exception as exc:  # noqa: BLE001
+        _LAST_PROPOSAL_ERROR = str(exc)
         logger.warning("[FeatureProposal] 提案失败: %s", exc)
         return None
 

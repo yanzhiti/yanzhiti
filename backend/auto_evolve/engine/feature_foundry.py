@@ -40,8 +40,9 @@ import threading
 import time
 import uuid
 import io
+import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("yzt.engine.feature_foundry")
 
@@ -50,7 +51,12 @@ FEATURE_DIR = ROOT / "auto_evolve" / "engine" / "features"
 TEST_DIR = ROOT / "tests" / "unit" / "evolved_features"
 LEDGER = ROOT / "auto_evolve" / "engine" / "data" / "feature_foundry.jsonl"
 QUARANTINE_DIR = FEATURE_DIR / "_quarantine"
-PROBE_DIR = ROOT
+def _default_probe_dir() -> Path:
+    """P6-AK: 探针临时文件默认目录位于仓库外，避免中断/强杀污染仓库根。"""
+    return Path(tempfile.gettempdir()) / "yzt_foundry_probe"
+
+
+PROBE_DIR = _default_probe_dir()
 
 # P1-A/P3-A：unwired 达阈值后自动投递接线任务（只投递，不自动改代码）。
 # P3-A：adopted 能力的接线观察窗收紧为 5 轮；窗口到期（age > 5）的紧接下一轮必须入队。
@@ -79,7 +85,7 @@ _DIFF_LOCK = threading.Lock()
 __all__ = [
     "static_check", "run_once", "enabled", "FOUNDRY_EVERY",
     "sweep_orphans", "check_wiring", "parse_pytest_failures",
-    "ensure_seed_records",
+    "ensure_seed_records", "reconcile_inflight",
 ]
 
 
@@ -482,9 +488,20 @@ def _run_pytest(path: Path, timeout: int = 120) -> tuple[bool, str]:
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    target = Path(path)
+    try:
+        target.resolve().relative_to(ROOT.resolve())
+        inside_root = True
+    except ValueError:
+        inside_root = False
+    cmd = [sys.executable, "-m", "pytest", str(target), "-q", "--no-header", "--tb=short", "-p", "no:cacheprovider"]
+    if not inside_root:
+        # 仓库外探针（如系统 temp）需显式指定 rootdir，避免 Windows 上推断到受保护路径。
+        cmd += ["--rootdir", str(target.parent)]
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", str(path), "-q", "--no-header", "--tb=short"],
+            cmd,
             cwd=str(ROOT), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout,
         )
@@ -537,6 +554,99 @@ def _record(entry: Dict[str, Any]) -> None:
     _record_to(LEDGER, entry)
     if getattr(_LEDGER_STATE, "active", False):
         _LEDGER_STATE.written = True
+
+
+def _inflight_path() -> Path:
+    """P6-CB：跨进程进行中标记，跟随 LEDGER 同目录，便于测试隔离。"""
+    return Path(str(LEDGER) + ".inflight.json")
+
+
+def _write_inflight(round_num: int, name: str = "") -> None:
+    try:
+        p = _inflight_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(json.dumps({
+            "round": int(round_num), "name": name or "",
+            "ts": time.time(), "pid": os.getpid(),
+        }, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, p)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("[FeatureFoundry] 写 inflight 标记失败: %s", exc)
+
+
+def _clear_inflight() -> None:
+    try:
+        _inflight_path().unlink()
+    except FileNotFoundError:
+        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("[FeatureFoundry] 清理 inflight 标记失败: %s", exc)
+
+
+_FOUNDRY_TERMINAL_STATUSES = frozenset({
+    "adopted", "rejected", "error", "no_spec", "duplicate", "interrupted",
+})
+
+
+def reconcile_inflight(ledger_path: Optional[Path] = None,
+                       inflight_path: Optional[Path] = None
+                       ) -> Optional[Dict[str, Any]]:
+    """P6-CB：daemon 启动时对账残留 inflight 标记，补落被中断终态行。
+
+    进程被 taskkill 硬杀时 finally 无法执行；若账本中该 round 尚无终态行，
+    在此追加 status=rejected/interrupted 行（不伪造 adopted/IMPROVED），
+    并清理标记。已存在终态行时只清标记不重复落账；不改历史行。
+    """
+    path = Path(inflight_path) if inflight_path else _inflight_path()
+    try:
+        if not path.is_file():
+            return None
+        try:
+            marker = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            marker = {}
+        if isinstance(marker, dict) and marker:
+            rnd = int(marker.get("round") or 0)
+            name = str(marker.get("name") or "")
+            ledger = Path(ledger_path) if ledger_path else LEDGER
+            rows = _read_ledger(ledger)
+            has_terminal = any(
+                isinstance(r, dict)
+                and int(r.get("round") or 0) == rnd
+                and str(r.get("status") or "") in _FOUNDRY_TERMINAL_STATUSES
+                for r in rows)
+            if rnd > 0 and not has_terminal:
+                pid = marker.get("pid")
+                row: Dict[str, Any] = {
+                    "ts": time.time(), "round": rnd,
+                    "status": "rejected", "interrupted": True,
+                    "recovered_from_inflight": True,
+                    "inflight_pid": pid, "inflight_ts": marker.get("ts"),
+                    "reason": (
+                        "interrupted: inflight round %d (%s) left by pid=%s "
+                        "without terminal row; reconciled on daemon startup"
+                        % (rnd, name or "unknown", pid)),
+                }
+                if name:
+                    row["name"] = name
+                _record_to(ledger, row)
+                logger.warning(
+                    "[FeatureFoundry] 启动对账补落被中断终态行: round=%d name=%s pid=%s",
+                    rnd, name or "unknown", pid)
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                return row
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        return None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[FeatureFoundry] inflight 对账失败: %s", exc)
+        return None
 
 
 def _read_ledger(ledger_path: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -592,13 +702,29 @@ def _gen_contract_prompt(spec: Dict[str, Any]) -> str:
   未在 spec 出现的判定优先级/阈值/排序口径、未在 cases 中出现的字段名或枚举字面值；
   条款数量控制在 3~4 条，优先写确定性、不可变、结果与 cases 一致等可机械核对的不变量。
 - `args` 是 JSON 数组，按 spec.signature 的位置参数顺序一一对应，元素必须是可 JSON
-  序列化的确定性输入；`expect` 是 `run(*args)` 的完整精确返回值，必须写出所有必选字段，
+  序列化的确定性输入；每个位置参数的值类型必须严格符合 signature 标注（例如
+  `dict[str, list[str]]` 必须传 JSON 对象而不是列表，`list[dict]` 必须传对象列表）；
+  声明为 `dict`/`dict[K, V]` 的参数必须传 JSON 对象、声明为 `list`/`list[X]` 的参数
+  必须传 JSON 数组，禁止把两类容器互换书写；未传的可选参数用 null。
+  `expect` 是 `run(*args)` 的完整精确返回值，必须写出所有必选字段，
   并覆盖 spec.acceptance 要求的全部字段（规格要求的字段不得遗漏；规格未要求的字段不得擅自添加）。
+- 输出桶语义必须自洽且明确：同一标识不得同时出现在处理/放行桶与延迟/阻塞映射桶；
+  若输出包含分组/嵌套对象，必须在 spec 或 rubric 中明确分组归属条件、元素键与排序口径。
+- **waves/blocked 上游判定口径必须唯一（P6-AO）**：当输出同时包含 waves（波次/放行列表）
+  与 blocked（阻断映射）时，必须在 rubric 中明确上游是否以输入 `status=completed` 为准，
+  还是以本轮是否被排入更早波次为准；若某记录进入 waves 而其直接下游进入 blocked，
+  必须与 rubric 声明的口径一致并有唯一读法，禁止两种解释并存（歧义契约会被判
+  contract_invalid 并重新生成）。
 - `expect` 中的值必须能由规格唯一推导：优先用整数、布尔、排序列表、简单分数或
   两位小数；禁止循环小数（如 0.6666666667）、任意权重和自由文本解释字段。
 - 禁止在 `expect` 中出现规格未定义的自由文本解释（如 `demote_if` 的条件句）、阈值表达式
   （如 `recent_failures>=2 or available==false`）、魔法阈值，以及规格未给出公式的分配/
   取整/排序等算法细节；若规格未规定具体算法，则只选取能由规格唯一推导的简单输入。
+- **列表字段排序口径必须声明（P6-AW）**：expect 中任何长度 ≥2 的列表字段（如
+  `auto_replay`、`planned`、`order`、`sequence`、`waves`、`replay_groups` 等语义顺序
+  敏感键）必须在 rubric 中以字段名明确写出排序口径（字典序/输入序/依赖序/逆序/按
+  causality_layers 正序等）；未声明排序口径的契约会被判 contract_invalid 并重新生成，
+  因此若无法唯一确定顺序，请改用单元素列表或减少该字段。
 - **expect 字段必须可机械验证（歧义收紧）**：每个字段都必须能从 spec 与 args 按明确规则
   唯一算出。数值/计数字段（如 `retry_limit`、`priority`、`confidence`、预算/阈值类）必须
   在 spec 中写明由哪些输入、阈值与公式算出；分类/排序字段（如 `filtered`、`demoted`、
@@ -606,6 +732,25 @@ def _gen_contract_prompt(spec: Dict[str, Any]) -> str:
   边界阈值与 `reason` 枚举取值。禁止调用方未给定的隐式假设、默认值或自由推断字段；
   若某字段的语义无法从 spec 唯一确定，改用更少但无歧义的字段（仍保持 cases ≤ 2）。
 - 只用确定性数据：禁止时间、随机、文件、网络、环境依赖。
+- **边界覆盖强制清单（P6-BE，回放/补偿/收敛/恢复类能力必须覆盖）**：
+  * 若 spec.signature 或规格含 `max_rounds`（或同类最大轮次参数），必须包含
+    「非空输入 + max_rounds=0」边界用例，并在 rubric 明确该情形下 rounds/verdict/其余必选字段
+    的确定返回值（不得因循环未执行而缺字段或抛异常）。
+  * 若输入含 `precondition`（前置条件）字段，必须覆盖 `precondition=None`（无前置条件）
+    与一条非空字符串 precondition 的用例，并在 rubric 明确字符串/表达式前置条件的真值判定
+    规则，以及补偿修改字段后被改写状态再次复判前置条件的语义。
+  * 若规格涉及 `compensation` / `compensable` / 冲突 `resolved`（补偿或已解决冲突）语义，
+    必须覆盖「前置记录已完成补偿或冲突已 resolved」的边界用例，并在 rubric 明确已补偿/
+    已解决记录是否计入前置依赖已满足，以及 cursors/顺序计数是否包含它们。
+  * 若为回放/恢复/收敛规划类输出，在 rubric 明确同一实体多版本、同层记录是否互为前置依赖，
+    以及不收敛/隔离时的确定判定口径。
+- **一致性机械对账（P6-BG）**：若 rubric 写了差值/汇总等式（如 `remaining_budget 等于
+  total_budget 减去 immediate_replay 数量`），expect 中该数值必须与 args 和列表长度
+  精确对账；`isolated_*` 列表与 `replay_groups` 展开字段不得重叠（除非 rubric 明示
+  已 `resolved`/已解决字段豁免）；列表排序口径必须以目标字段名在同句声明，禁止用
+  其它字段的顺序条款豁免。若 rubric 写明「超过 max_cost 时另起批次」，expect 中
+  cost ≤ max_cost 的 ready 记录必须另起批次，不得放入 deferred(reason=budget)。
+  违反会被判 contract_invalid 并重新生成。
 - 契约一旦输出即冻结：后续只允许改实现来满足它，不允许改契约迁就实现。
 """
     return _apply_harness_prompt_variant(base_prompt, "contract")
@@ -691,6 +836,113 @@ def _contract_ambiguity_notes(cases: List[Dict[str, Any]], spec: Optional[Dict[s
                 "expect 高风险字段 '%s' 未在 spec 文本中定义取值/判定口径"
                 "（请机械写明公式、判定顺序与 reason 枚举，或改用更少无歧义字段）" % field
             )
+    return notes
+
+
+def _iter_keyed_arg_values(value: Any, key: str) -> List[Any]:
+    """P6-BE：递归收集 args 中指定键名的取值。"""
+    out: List[Any] = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if str(k).lower() == key.lower():
+                out.append(v)
+            out.extend(_iter_keyed_arg_values(v, key))
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_iter_keyed_arg_values(item, key))
+    return out
+
+
+def _signature_param_index(spec: Optional[Dict[str, Any]], name: str) -> int:
+    """P6-BE：返回 signature 中位置参数 name 的下标；不存在返回 -1。"""
+    for idx, param in enumerate(
+            _parse_signature_params((spec or {}).get("signature"))):
+        if param[0] == name:
+            return idx
+    return -1
+
+
+def _contract_edge_coverage_notes(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BE：非阻断提示缺失的回放/补偿边界用例（r8544/r8568 暴露的契约盲区）。"""
+    spec_text = json.dumps(spec or {}, ensure_ascii=False).lower()
+    rubric_text = " ".join(str(x) for x in (rubric or [])).lower()
+    args_text = json.dumps(
+        [c.get("args") for c in (cases or []) if isinstance(c, dict)],
+        ensure_ascii=False).lower()
+    notes: List[str] = []
+
+    max_rounds_idx = _signature_param_index(spec, "max_rounds")
+    if "max_rounds" in spec_text or max_rounds_idx >= 0:
+        zero_values: List[Any] = []
+        for c in cases or []:
+            if not isinstance(c, dict) or not isinstance(c.get("args"), list):
+                continue
+            args = c["args"]
+            if max_rounds_idx >= 0 and len(args) > max_rounds_idx:
+                zero_values.append(args[max_rounds_idx])
+            zero_values.extend(_iter_keyed_arg_values(args, "max_rounds"))
+        has_zero = any(v == 0 for v in zero_values)
+        has_zero_with_entities = False
+        for c in cases or []:
+            if not isinstance(c, dict) or not isinstance(c.get("args"), list):
+                continue
+            args = c["args"]
+            zero = False
+            if max_rounds_idx >= 0 and len(args) > max_rounds_idx:
+                zero = (args[max_rounds_idx] == 0)
+            if not zero:
+                zero = any(v == 0 for v in _iter_keyed_arg_values(args, "max_rounds"))
+            other_nonempty = any(
+                isinstance(a, (list, dict)) and len(a) > 0
+                for i, a in enumerate(args) if i != max_rounds_idx)
+            if zero and other_nonempty:
+                has_zero_with_entities = True
+        if not has_zero:
+            notes.append("契约缺少 max_rounds=0 边界用例（建议覆盖非空输入 + max_rounds=0）")
+        elif not has_zero_with_entities:
+            notes.append(
+                "契约已有 max_rounds=0 用例但缺少「非空输入 + max_rounds=0」边界，"
+                "无法约束零轮循环的裁定/返回结构")
+
+    if "precondition" in spec_text or "precondition" in args_text:
+        pre_values: List[Any] = []
+        for c in cases or []:
+            if not isinstance(c, dict):
+                continue
+            pre_values.extend(_iter_keyed_arg_values(c.get("args"), "precondition"))
+        has_none = any(v is None for v in pre_values)
+        has_str = any(isinstance(v, str) and v.strip() for v in pre_values)
+        if not has_none:
+            notes.append("契约缺少 precondition=None（无前置条件）边界用例，字符串/None 真值语义未覆盖")
+        if not has_str:
+            notes.append("契约缺少非空字符串 precondition 边界用例，补偿改写字段后的复判语义未覆盖")
+
+    if any(kw in spec_text or kw in rubric_text
+           for kw in ("compensable", "compensation", "补偿", "conflict_resolution", "resolved")):
+        has_resolved = bool(_iter_keyed_arg_values(
+            [c.get("args") for c in (cases or []) if isinstance(c, dict)], "compensable"))
+        has_conflict_resolved = bool(_iter_keyed_arg_values(
+            [c.get("args") for c in (cases or []) if isinstance(c, dict)], "resolved"))
+        if not has_resolved and not has_conflict_resolved:
+            notes.append(
+                "契约缺少 compensable/已解决冲突（resolved）依赖边界用例，"
+                "补偿后依赖是否满足与游标计数口径未覆盖")
+        else:
+            clarified = (
+                ("已补偿" in rubric_text or "compensated" in rubric_text)
+                and ("已解决" in rubric_text or "resolved" in rubric_text)
+                and any(k in rubric_text for k in (
+                    "依赖已满足", "完成依赖", "计入已满足", "视为已满足",
+                    "satisfied", "计为已完成"))
+            )
+            if not clarified:
+                notes.append(
+                    "rubric 未明确已补偿/已解决冲突（resolved）记录是否计为前置依赖已满足，"
+                    "以及游标/依赖判定是否包含它们")
     return notes
 
 
@@ -817,6 +1069,1394 @@ def _contract_expect_contradictions(
     return problems
 
 
+def _is_quarantined_outcome(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    low = value.strip().lower()
+    return "quarantin" in low or "隔离" in low
+
+
+def _case_dependency_and_outcomes(
+    args: Any,
+) -> tuple[Dict[str, List[str]], Dict[str, Any]]:
+    """P6-AH：从位置 args 中识别依赖图与状态映射（按值形状，不依赖参数名）。"""
+    deps: Dict[str, List[str]] = {}
+    outcomes: Dict[str, Any] = {}
+    if not isinstance(args, list):
+        return deps, outcomes
+    for arg in args:
+        if not isinstance(arg, dict) or not arg:
+            continue
+        vals = list(arg.values())
+        if all(isinstance(v, list) for v in vals):
+            if not deps:
+                deps = {str(k): [str(x) for x in v] for k, v in arg.items()}
+        elif all(isinstance(v, str) for v in vals):
+            if not outcomes:
+                outcomes = {str(k): v for k, v in arg.items()}
+    return deps, outcomes
+
+
+def _rows_depending_on(
+    records: set, deps: Dict[str, List[str]], roots: set
+) -> set:
+    affected = set()
+    changed = True
+    while changed:
+        changed = False
+        for rec in records - affected:
+            if any(d in roots or d in affected for d in deps.get(rec, [])):
+                affected.add(rec)
+                changed = True
+    return affected
+
+
+_BUCKET_EXCLUDE_RE = re.compile(
+    r"(?:不得|不应|不能|禁止)[^。；,;]*?进入\s*([A-Za-z_][A-Za-z0-9_]*)"
+)
+_BUCKET_REQUIRE_RE = re.compile(
+    r"直接依赖被隔离[^。；,;]*?进入\s*([A-Za-z_][A-Za-z0-9_]*)"
+)
+
+
+def _contract_bucket_contradictions(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-AH：分类桶 expect 与 rubric 隔离/依赖条款的机械矛盾守卫。
+
+    针对 bucket 型输出（如 immediate_release / quarantine_review）：
+    若 rubric 声明「被隔离或其依赖方不得进入某桶」，而冻结 expect 把
+    quarantine 状态或其（传递）依赖记录放进该桶，则该契约不可满足/歧义。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    exclude_buckets = _BUCKET_EXCLUDE_RE.findall(rubric_text)
+    require_buckets = _BUCKET_REQUIRE_RE.findall(rubric_text)
+    if not exclude_buckets and not require_buckets:
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        deps, outcomes = _case_dependency_and_outcomes(c.get("args"))
+        if not deps and not outcomes:
+            continue
+        records = set(outcomes) | set(deps)
+        for ds in deps.values():
+            records.update(ds)
+        quarantined = {r for r, v in outcomes.items() if _is_quarantined_outcome(v)}
+        affected = quarantined | _rows_depending_on(records, deps, quarantined)
+        direct_dependents = {
+            r for r in records
+            if any(d in quarantined for d in deps.get(r, []))
+        }
+        for bucket in exclude_buckets:
+            bucket_val = expect.get(bucket)
+            if not isinstance(bucket_val, list):
+                continue
+            bucket_set = {str(x) for x in bucket_val}
+            bad = sorted(bucket_set & affected)
+            if bad:
+                problems.append(
+                    "用例#%d expect.%s 含隔离记录或其依赖方 %s，与 rubric「被隔离/"
+                    "依赖方不得进入 %s」矛盾" % (idx, bucket, bad[:4], bucket))
+        for bucket in require_buckets:
+            bucket_val = expect.get(bucket)
+            if not isinstance(bucket_val, list):
+                continue
+            bucket_set = {str(x) for x in bucket_val}
+            missing = sorted(direct_dependents - bucket_set)
+            if missing:
+                problems.append(
+                    "用例#%d expect.%s 缺少直接依赖被隔离记录的 %s，与 rubric"
+                    "「直接依赖被隔离记录进入 %s」矛盾"
+                    % (idx, bucket, missing[:4], bucket))
+    return problems
+
+
+_SIG_TYPE_MAP = {
+    "list": ("list",),
+    "List": ("list",),
+    "dict": ("dict",),
+    "Dict": ("dict",),
+    "set": ("set",),
+    "Set": ("set",),
+    "str": ("str",),
+    "int": ("int",),
+    "float": ("float", "int"),
+    "bool": ("bool",),
+}
+
+
+def _split_signature_params(body: str) -> List[str]:
+    parts: List[str] = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(body):
+        if ch in "[({":
+            depth += 1
+        elif ch in "])}":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            parts.append(body[start:i])
+            start = i + 1
+    tail = body[start:]
+    if tail.strip():
+        parts.append(tail)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _parse_signature_params(
+    signature: Any,
+) -> List[tuple]:
+    """P6-AM：从 spec.signature 解析位置参数名、允许类型类与是否可省略。"""
+    if not isinstance(signature, str):
+        return []
+    m = re.search(r"\w+\s*\((.*)\)", signature, flags=re.S)
+    if not m:
+        return []
+    params: List[tuple] = []
+    for raw in _split_signature_params(m.group(1)):
+        has_default = "=" in raw
+        head = raw.split("=", 1)[0].strip()
+        if ":" in head:
+            name, ann = head.split(":", 1)
+        else:
+            name, ann = head, ""
+        name = name.strip()
+        ann = ann.strip()
+        if not name or name in ("*", "/"):
+            continue
+        allowed: set = set()
+        default_none = (
+            has_default
+            and raw.split("=", 1)[1].strip() == "None"
+        )
+        if ann:
+            optional = ("|" in ann and "None" in ann) or default_none
+            for part in ann.split("|"):
+                outer = part.strip().split("[", 1)[0].strip()
+                if outer in _SIG_TYPE_MAP:
+                    allowed.update(_SIG_TYPE_MAP[outer])
+            if not allowed:
+                allowed = set()  # 未标注/Any：跳过类型校验
+        else:
+            optional = True
+        params.append((name, ann, allowed, has_default, optional))
+    return params
+
+
+def _args_type_name(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "bool"
+    if isinstance(value, int):
+        return "int"
+    if isinstance(value, float):
+        return "float"
+    if isinstance(value, str):
+        return "str"
+    if isinstance(value, dict):
+        return "dict"
+    if isinstance(value, list):
+        return "list"
+    return type(value).__name__
+
+
+def _split_generic_annotation(inner: str) -> List[str]:
+    parts: List[str] = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(inner):
+        if ch in "[({":
+            depth += 1
+        elif ch in "])}":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            parts.append(inner[start:i].strip())
+            start = i + 1
+    tail = inner[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _annotation_container_shape(ann: str) -> Optional[tuple]:
+    """P6-AQ：返回 (外层容器, 元素/值 schema)；无泛型时 schema 为空串。"""
+    for part in str(ann or "").split("|"):
+        p = part.strip()
+        if not p or p == "None":
+            continue
+        outer = p.split("[", 1)[0].strip()
+        if outer in ("dict", "Dict"):
+            generic = p[len(outer):].strip()
+            value_schema = ""
+            if generic.startswith("[") and generic.endswith("]"):
+                args = _split_generic_annotation(generic[1:-1])
+                if len(args) == 2:
+                    value_schema = args[1]
+            return ("dict", value_schema)
+        if outer in ("list", "List"):
+            generic = p[len(outer):].strip()
+            inner = ""
+            if generic.startswith("[") and generic.endswith("]"):
+                inner = generic[1:-1].strip()
+            return ("list", inner)
+    return None
+
+
+def _value_matches_annotation(value: Any, ann: str) -> bool:
+    """P6-AQ：判断值是否符合注解（支持 None 联合与一层容器泛型）。"""
+    choices = [p.strip() for p in str(ann or "").split("|") if p.strip()]
+    if not choices:
+        return True
+    for choice in choices:
+        if choice == "None":
+            if value is None:
+                return True
+            continue
+        outer = choice.split("[", 1)[0].strip()
+        if outer not in _SIG_TYPE_MAP:
+            return True
+        actual = _args_type_name(value)
+        allowed = _SIG_TYPE_MAP[outer]
+        if actual == "list" and "set" in allowed:
+            continue
+        if actual not in allowed:
+            continue
+        generic = choice[len(outer):].strip()
+        if generic.startswith("[") and generic.endswith("]"):
+            args = _split_generic_annotation(generic[1:-1])
+            if outer in ("list", "List"):
+                if args and not all(
+                    _value_matches_annotation(item, args[0]) for item in value
+                ):
+                    continue
+            elif outer in ("dict", "Dict"):
+                if len(args) == 2:
+                    if not all(
+                        _value_matches_annotation(k, args[0])
+                        and _value_matches_annotation(v, args[1])
+                        for k, v in value.items()
+                    ):
+                        continue
+        return True
+    return False
+
+
+def _container_shape_normalizable(ann: str, value: Any) -> bool:
+    """P6-AQ：仅接受可明确归一的 dict/list 容器歧义。
+
+    - 声明裸 dict，实参为非空 list[dict]（LLM 将字典归一化为记录列表）；
+    - 声明 dict[K, V]，实参 list[V]（每元素符合值 schema）；
+    - 声明 list[X]，实参非空 dict[K, X]（每个值符合元素 schema）；
+    - 声明裸 list，实参非空 dict[K, dict]。
+    其它类型/结构矛盾一律不接受。
+    """
+    shape = _annotation_container_shape(ann)
+    if not shape:
+        return False
+    outer, inner = shape
+    if outer == "dict" and isinstance(value, list):
+        if not value:
+            return False
+        if inner:
+            return all(_value_matches_annotation(item, inner) for item in value)
+        return all(isinstance(item, dict) for item in value)
+    if outer == "list" and isinstance(value, dict):
+        if not value:
+            return False
+        if inner:
+            return all(_value_matches_annotation(v, inner) for v in value.values())
+        return all(isinstance(v, dict) for v in value.values())
+    return False
+
+
+def _contract_args_signature_contradictions(
+    cases: List[Dict[str, Any]], spec: Optional[Dict[str, Any]]
+) -> List[str]:
+    """P6-AM：契约用例 args 必须符合 spec.signature 的位置参数数量与顶层类型。"""
+    params = _parse_signature_params((spec or {}).get("signature"))
+    if not params:
+        return []
+    required = sum(1 for _n, _a, _c, has_def, _o in params if not has_def)
+    min_args = next(
+        (i for i, p in enumerate(params) if p[3]), len(params))
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        args = c.get("args") if isinstance(c, dict) else None
+        if not isinstance(args, list):
+            continue
+        if len(args) < min_args or len(args) > len(params):
+            problems.append(
+                "用例#%d args 数量=%d，与 signature 位置参数数量（%d~%d）不符"
+                % (idx, len(args), min_args, len(params)))
+            continue
+        for i, value in enumerate(args):
+            name, ann, allowed, _has_def, optional = params[i]
+            if value is None:
+                if not optional and allowed:
+                    problems.append(
+                        "用例#%d args[%d] 对应参数 '%s' 为 None，但 signature 标注 %s"
+                        % (idx, i, name, ann))
+                continue
+            if not allowed:
+                continue
+            actual = _args_type_name(value)
+            if actual == "list" and "set" in allowed:
+                continue
+            if actual not in allowed:
+                if _container_shape_normalizable(ann, value):
+                    continue
+                problems.append(
+                    "用例#%d args[%d] 类型=%s，与 signature 参数 '%s' 的声明 %s 不符"
+                    % (idx, i, actual, name, ann))
+    return problems
+
+
+def _collect_bucket_tokens(bucket: Any) -> List[str]:
+    tokens: List[str] = []
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, str):
+            tokens.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+        elif isinstance(value, dict):
+            for key in value:
+                if isinstance(key, str):
+                    tokens.append(key)
+
+    _walk(bucket)
+    return tokens
+
+
+_RESULT_DEP_MAP_NAME_RE = re.compile(
+    r"(?:blocked|delayed|deferred|quarantin|pending|hold)", re.IGNORECASE
+)
+
+_BUCKET_EXCLUDE_BUCKET_RE = re.compile(
+    r"(?:不得|不应|不能|禁止)[^。；,;]*?进入\s*([A-Za-z_][A-Za-z0-9_]*)"
+)
+
+
+def _contract_result_bucket_contradictions(
+    cases: List[Dict[str, Any]],
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-AM/P6-AO：仅对确证互斥的处理桶与延迟/阻塞映射桶判矛盾。
+
+    P6-AO 收窄：仅当映射桶键名明确属于 delayed/blocked/quarantined 等语义
+    （或 rubric 明确声明某桶不得进入）时才视为互斥，避免 ordered/groups 等
+    合法共享标识的契约被误伤。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    rubric_excluded = set(_BUCKET_EXCLUDE_BUCKET_RE.findall(rubric_text))
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        list_bucket_names = [
+            k for k, v in expect.items()
+            if isinstance(v, list)
+        ]
+        all_dep_maps = [
+            k for k, v in expect.items()
+            if isinstance(v, dict)
+            and all(isinstance(dv, list) for dv in v.values())
+        ]
+        semantic_dep_maps = [
+            k for k in all_dep_maps
+            if _RESULT_DEP_MAP_NAME_RE.search(str(k))
+        ]
+        if not list_bucket_names:
+            continue
+        # 语义化映射桶按键名判定；否则仅当 rubric 明确排除某桶时才判定。
+        dep_map_names = semantic_dep_maps
+        if not dep_map_names and not rubric_excluded:
+            continue
+        if not dep_map_names:
+            dep_map_names = all_dep_maps
+        if not dep_map_names:
+            continue
+        dep_keys = {
+            str(key)
+            for name in dep_map_names
+            for key in expect[name].keys()
+        }
+        for bucket in list_bucket_names:
+            if bucket not in rubric_excluded and not semantic_dep_maps:
+                continue
+            tokens = set(_collect_bucket_tokens(expect[bucket]))
+            overlap = sorted(tokens & dep_keys)
+            if overlap:
+                problems.append(
+                    "用例#%d expect.%s 同时出现在延迟/阻塞映射桶 %s 的键中：%s"
+                    "（同一标识不得既被处理又被延迟/阻塞）"
+                    % (idx, bucket, "/".join(dep_map_names), overlap[:4]))
+    return problems
+
+
+_WAVE_UPSTREAM_EXPLICIT_MARKERS = (
+    "status=completed", "status == completed", "status 为 completed",
+    "以 status", "状态字段", "以本轮", "本轮波次", "本轮是否",
+    "本轮被排入", "排入更早波次为准", "更早波次为准",
+)
+
+
+def _contract_wave_block_clarity_notes(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-AO：waves/blocked 上游判定口径必须明确，否则判 contract_invalid。"""
+    context = (
+        json.dumps(spec or {}, ensure_ascii=False) + "\n"
+        + "\n".join(str(x) for x in (rubric or []))
+    )
+    context_low = context.lower()
+    explicit = any(m in context_low for m in _WAVE_UPSTREAM_EXPLICIT_MARKERS)
+    if explicit:
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        waves = expect.get("waves")
+        blocked = expect.get("blocked")
+        if not isinstance(waves, list) or not isinstance(blocked, dict):
+            continue
+        wave_tokens = set(_collect_bucket_tokens(waves))
+        blocked_refs = set()
+        for value in blocked.values():
+            blocked_refs.update(_collect_bucket_tokens(value))
+        overlap = sorted(wave_tokens & blocked_refs)
+        if overlap:
+            problems.append(
+                "用例#%d expect.waves 含记录 %s 而其直接下游出现在 blocked 映射值中；"
+                "spec/rubric 未明确上游判定口径（以 status=completed 为准还是以本轮更早"
+                "波次为准），存在两种自洽读法，请明确口径后再冻结契约"
+                % (idx, overlap[:4]))
+    return problems
+
+
+_LIST_ORDER_CLAUSE_KEYWORDS = (
+    "顺序", "逆序", "正序", "升序", "降序", "字典序", "原序", "原始序",
+    "排序", "排列", "同层", "有序", "按依赖", "依赖序", "输入序", "输入顺序",
+    "相对顺序", "保持原始", "按字母", "逆拓扑", "拓扑序",
+    "sorted", "lexicographic", "input order", "reverse order", "order by",
+)
+_NON_ORDER_LIST_KEY_RE = re.compile(
+    r"(?:reasons?|warnings?|errors?|messages?|notes?|explanations?|issues?|violations?)$",
+    re.I,
+)
+_ORDER_SENSITIVE_LIST_KEY_RE = re.compile(
+    r"(?:order|sequence|seq|planned|plan|replay|wave|batch|sched|queue|rank|step|path|chain|timeline|history)",
+    re.I,
+)
+_BUCKET_LIKE_LIST_KEY_RE = re.compile(
+    r"(?:review|bucket|quarantine|isolated|releasable|filter|demote|keep|pending|rejected|blocked|allowed|excluded)",
+    re.I,
+)
+
+
+def _contract_list_order_clarity_notes(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-AW：多元素列表字段必须声明排序口径，否则判 contract_invalid。
+
+    仅检查 expect 顶层的字符串列表（长度 ≥2），并对 reasons/warnings 等
+    诊断性集合字段豁免；rubric/spec 中必须存在同时提及该字段名与排序
+    关键词的条款，才视为口径明确。
+    """
+    spec_obj = spec or {}
+    clauses: List[str] = [str(x) for x in (rubric or [])]
+    for key in ("acceptance", "capability", "signature"):
+        val = spec_obj.get(key)
+        if isinstance(val, str) and val:
+            clauses.append(val)
+    # P6-BG：按句级片段判定字段名与排序关键词必须同句出现，禁止跨字段/跨句豁免。
+    segments_low: List[str] = []
+    for clause in clauses:
+        for seg in re.split(r"[。；;\n]+", clause):
+            seg = seg.strip()
+            if seg:
+                segments_low.append(seg.lower())
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        for field, value in expect.items():
+            if not isinstance(value, list) or len(value) < 2:
+                continue
+            if not all(isinstance(item, str) for item in value):
+                continue
+            field_name = str(field)
+            if _NON_ORDER_LIST_KEY_RE.search(field_name):
+                continue
+            if (_BUCKET_LIKE_LIST_KEY_RE.search(field_name)
+                    and not _ORDER_SENSITIVE_LIST_KEY_RE.search(field_name)):
+                continue
+            fl = str(field).lower()
+            declared = any(
+                fl in seg and any(k in seg for k in _LIST_ORDER_CLAUSE_KEYWORDS)
+                for seg in segments_low
+            )
+            if declared:
+                continue
+            problems.append(
+                "用例#%d expect.%s 为多元素有序列表，但 rubric/spec 未定义排序口径"
+                "（例如按输入序/字典序/依赖序/逆序，需以字段名明确声明），请补齐后"
+                "再冻结契约" % (idx, field))
+    return problems
+
+
+_RUBRIC_NUMERIC_REL_RE = re.compile(
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|==|等于|equals?|应为|必须等于)\s*"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:减去|-|－|minus)\s*"
+    r"(?:len\s*\(\s*)?([A-Za-z_][A-Za-z0-9_]*)",
+    re.IGNORECASE,
+)
+
+
+def _collect_case_arg_numbers(args: Any) -> Dict[str, float]:
+    """P6-BG：递归收集用例 args 中的数值键（用于 rubric 数值关系对账）。"""
+    out: Dict[str, float] = {}
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, val in value.items():
+                if isinstance(val, bool):
+                    _walk(val)
+                    continue
+                if isinstance(val, (int, float)) and str(key) not in out:
+                    out[str(key)] = float(val)
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _contract_rubric_numeric_consistency(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BG：rubric 明示的差值/汇总等式与 expect 数值不一致时判无效。
+
+    仅对形如「A 等于 B 减去 C」（C 为 expect 列表字段，取其长度）的明示关系
+    对账，且 A/B/C 与 args 数值均可机械取得时才判定，避免误伤。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    relations: List[tuple] = []
+    for m in _RUBRIC_NUMERIC_REL_RE.finditer(rubric_text):
+        rel = (m.group(1), m.group(2), m.group(3))
+        if rel not in relations:
+            relations.append(rel)
+    if not relations:
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        numbers = _collect_case_arg_numbers(c.get("args"))
+        for lhs, rhs, sub in relations:
+            lval = expect.get(lhs)
+            if isinstance(lval, bool) or not isinstance(lval, (int, float)):
+                continue
+            if rhs not in numbers:
+                continue
+            sub_val = expect.get(sub)
+            if isinstance(sub_val, list):
+                sub_count = len(sub_val)
+            elif isinstance(sub_val, (int, float)) and not isinstance(sub_val, bool):
+                sub_count = sub_val
+            else:
+                continue
+            expected = numbers[rhs] - sub_count
+            if abs(float(lval) - expected) > 1e-6:
+                problems.append(
+                    "用例#%d expect.%s=%s，与 rubric「%s = %s - %s」及 args.%s=%s、"
+                    "%s 数量=%d 矛盾（应为 %s）"
+                    % (idx, lhs, lval, lhs, rhs, sub, rhs,
+                       _fmt_num(numbers[rhs]), sub, sub_count,
+                       _fmt_num(expected)))
+    return problems
+
+
+def _fmt_num(value: float) -> str:
+    return str(int(value)) if float(value).is_integer() else str(value)
+
+
+_ISOLATED_BUCKET_KEY_RE = re.compile(r"(?:isolated|quarantine)", re.I)
+_REPLAY_GROUPS_KEY_RE = re.compile(r"(?:^replay_groups$|^replay_group$)", re.I)
+_GROUP_FIELD_KEYS = ("field", "record_id", "id", "name")
+_RESOLVED_EXEMPT_RE = re.compile(
+    r"(?:已解决|resolved)[^。；;\n]{0,40}(?:允许|可以|豁免|除外|仍可|同时|不互斥)"
+    r"|(?:允许|可以|豁免|除外|仍可|同时|不互斥)[^。；;\n]{0,40}(?:已解决|resolved)",
+    re.I,
+)
+
+
+def _collect_group_field_tokens(value: Any) -> set:
+    tokens = set()
+    if isinstance(value, list):
+        for item in value:
+            tokens.update(_collect_group_field_tokens(item))
+    elif isinstance(value, dict):
+        for key in _GROUP_FIELD_KEYS:
+            val = value.get(key)
+            if isinstance(val, str) and val:
+                tokens.add(val)
+    elif isinstance(value, str) and value:
+        tokens.add(value)
+    return tokens
+
+
+_OVERFLOW_NEW_BATCH_RE = re.compile(
+    r"超过[^。；;\n]{0,50}?(?:时|则|就|，|,)[^。；;\n]{0,20}?"
+    r"(?:另起|另开|新开|新建|另建|切分(?:为|成|至)?新)[^。；;\n]{0,8}批",
+)
+
+
+def _collect_case_record_costs(args: Any) -> Dict[str, Dict[str, Any]]:
+    """P6-BI：收集用例 args 中带 id 与 cost 的记录及其 status。"""
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            rid = value.get("id")
+            cost = value.get("cost")
+            if (isinstance(rid, str) and rid
+                    and isinstance(cost, (int, float)) and not isinstance(cost, bool)):
+                out[rid] = {"cost": float(cost), "status": value.get("status")}
+            for val in value.values():
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _collect_case_numbers_by_key(args: Any, key: str) -> List[float]:
+    out: List[float] = []
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for k, val in value.items():
+                if str(k) == key and isinstance(val, (int, float)) and not isinstance(val, bool):
+                    out.append(float(val))
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _collect_deferred_budget_ids(expect: Dict[str, Any]) -> List[str]:
+    ids: List[str] = []
+    for key, val in expect.items():
+        if "defer" not in str(key).lower():
+            continue
+        if isinstance(val, list):
+            for item in val:
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    if item.get("reason") == "budget":
+                        ids.append(item["id"])
+        elif isinstance(val, dict):
+            for rid, info in val.items():
+                if not isinstance(rid, str):
+                    continue
+                reason = info.get("reason") if isinstance(info, dict) else info
+                if reason == "budget":
+                    ids.append(rid)
+    return ids
+
+
+def _contract_rubric_overflow_batch_contradictions(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BI：rubric 明示「超过 max_cost 时另起批次」而 expect 单批 deferred 矛盾。
+
+    仅当 rubric 出现「超过…时另起/新开…批」口径、expect 的批次列表至多一批、
+    且 deferred(reason=budget) 的记录为 ready 且 cost <= max_cost 时判定，
+    cost > max_cost 时允许 deferred，避免误伤合法多批/超预算契约。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    if not _OVERFLOW_NEW_BATCH_RE.search(rubric_text):
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        deferred_ids = _collect_deferred_budget_ids(expect)
+        if not deferred_ids:
+            continue
+        batch_lists = [val for key, val in expect.items()
+                       if "batch" in str(key).lower() and isinstance(val, list)]
+        if len(batch_lists) != 1 or len(batch_lists[0]) > 1:
+            continue
+        records = _collect_case_record_costs(c.get("args"))
+        max_costs = _collect_case_numbers_by_key(c.get("args"), "max_cost")
+        if not records or not max_costs:
+            continue
+        max_cost = max_costs[0]
+        for rid in deferred_ids:
+            rec = records.get(rid)
+            if rec is None:
+                continue
+            status = rec.get("status")
+            if isinstance(status, str) and status and status != "ready":
+                continue
+            if rec["cost"] > max_cost:
+                continue
+            problems.append(
+                "用例#%d expect deferred %s(reason=budget) 但记录 cost=%s ≤ max_cost=%s，"
+                "与 rubric「超过 max_cost 时另起批次」矛盾（应另起批次而非单批延后）"
+                % (idx, rid, _fmt_num(rec["cost"]), _fmt_num(max_cost)))
+    return problems
+
+
+_RUBRIC_CLAUSE_SPLIT_RE = re.compile(r"[。；;\n]")
+_RUBRIC_DEP_NONEMPTY_NO_DEFER_RE = re.compile(
+    r"deps[^。；;\n]{0,12}非空[^。；;\n]{0,80}?(?:不|不得|不会|不能|不应)"
+    r"[^。；;\n]{0,12}?(?:进入|放入|归入|计入|列入|纳入)[^。；;\n]{0,8}defer",
+    re.I,
+)
+_RUBRIC_COMPLETED_DEFER_ALLOW_RE = re.compile(
+    r"(?:completed|已完成)", re.I)
+_RUBRIC_DEFER_ALLOW_RE = re.compile(r"(?:允许|可以|可|仍可|豁免)")
+_RUBRIC_DEFER_TOKEN_RE = re.compile(r"defer", re.I)
+
+
+def _collect_case_record_deps(args: Any) -> Dict[str, Dict[str, Any]]:
+    """P6-BM：收集用例 args 中带 id 的记录的 status 与 deps。"""
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            rid = value.get("id")
+            if isinstance(rid, str) and rid:
+                deps = value.get("deps")
+                out[rid] = {
+                    "status": value.get("status"),
+                    "deps": deps if isinstance(deps, list) else [],
+                }
+            for val in value.values():
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _collect_expect_execute_ids(expect: Dict[str, Any]) -> set:
+    ids = set()
+    for key, val in expect.items():
+        if str(key).lower() != "execute" or not isinstance(val, list):
+            continue
+        for item in val:
+            if isinstance(item, str) and item:
+                ids.add(item)
+            elif isinstance(item, dict) and isinstance(item.get("id"), str):
+                ids.add(item["id"])
+    return ids
+
+
+def _collect_expect_defer_ids(expect: Dict[str, Any]) -> List[str]:
+    ids: List[str] = []
+    for key, val in expect.items():
+        if str(key).lower() != "defer":
+            continue
+        if isinstance(val, list):
+            for item in val:
+                if isinstance(item, str) and item:
+                    ids.append(item)
+                elif isinstance(item, dict) and isinstance(item.get("id"), str):
+                    ids.append(item["id"])
+        elif isinstance(val, dict):
+            for rid in val.keys():
+                if isinstance(rid, str):
+                    ids.append(rid)
+    return ids
+
+
+def _contract_rubric_dep_defer_contradictions(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BM：rubric 明示「deps 非空且未进入 execute 的 ready 记录不进入 defer」
+    且 expect.defer 含此类 ready 记录时判契约自相矛盾。
+
+    仅在 rubric 出现该条款、deferred 记录为 ready（或未标 status）、deps 非空、
+    且不在 expect.execute 中时命中；deps 为空、已进 execute、或 rubric 明示
+    允许 deps 指向 completed 输入的合法延后均不误伤。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    if not _RUBRIC_DEP_NONEMPTY_NO_DEFER_RE.search(rubric_text):
+        return []
+    allows_completed_defer = False
+    for sentence in _RUBRIC_CLAUSE_SPLIT_RE.split(rubric_text):
+        if (_RUBRIC_COMPLETED_DEFER_ALLOW_RE.search(sentence)
+                and _RUBRIC_DEFER_ALLOW_RE.search(sentence)
+                and _RUBRIC_DEFER_TOKEN_RE.search(sentence)):
+            allows_completed_defer = True
+            break
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        deferred_ids = _collect_expect_defer_ids(expect)
+        if not deferred_ids:
+            continue
+        execute_ids = _collect_expect_execute_ids(expect)
+        records = _collect_case_record_deps(c.get("args"))
+        for rid in deferred_ids:
+            if rid in execute_ids:
+                continue
+            rec = records.get(rid)
+            if rec is None:
+                continue
+            status = rec.get("status")
+            if isinstance(status, str) and status and status != "ready":
+                continue
+            deps = rec.get("deps") or []
+            if not deps:
+                continue
+            if allows_completed_defer:
+                dep_records = [records.get(str(d)) for d in deps]
+                if dep_records and all(
+                        dr is not None and dr.get("status") == "completed"
+                        for dr in dep_records):
+                    continue
+            problems.append(
+                "用例#%d expect.defer 含 %s（status=ready, deps=%s）但未进入 execute，"
+                "与 rubric「deps 非空且未进入 execute 的 ready 记录不进入 defer」矛盾"
+                % (idx, rid, deps))
+    return problems
+
+
+_RUBRIC_BLOCKED_CLAUSE_SPLIT_RE = re.compile(r"[。；;\n]")
+_RUBRIC_BLOCKED_TOKEN_RE = re.compile(r"blocked", re.I)
+_RUBRIC_DIRECT_UPSTREAM_RE = re.compile(r"直接上游|direct[\s_-]*upstream", re.I)
+_RUBRIC_ISOLATED_UPSTREAM_RE = re.compile(r"isolated|隔离", re.I)
+_RUBRIC_ADMITTED_RE = re.compile(r"admitted|准入", re.I)
+
+
+def _rubric_mentions_blocked_isolated_upstream(rubric: Any) -> bool:
+    """P6-BP：仅当 rubric 同句明示 blocked 键/值来自 isolated 直接上游时返回 True。"""
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    for sentence in _RUBRIC_BLOCKED_CLAUSE_SPLIT_RE.split(rubric_text):
+        if (_RUBRIC_BLOCKED_TOKEN_RE.search(sentence)
+                and _RUBRIC_DIRECT_UPSTREAM_RE.search(sentence)
+                and _RUBRIC_ISOLATED_UPSTREAM_RE.search(sentence)
+                and _RUBRIC_ADMITTED_RE.search(sentence)):
+            return True
+    return False
+
+
+def _collect_case_record_statuses(args: Any) -> Dict[str, str]:
+    """P6-BP：收集用例 args 中带 record_id/id 与 status 的记录标识→状态。"""
+    out: Dict[str, str] = {}
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            rid = value.get("record_id")
+            if not isinstance(rid, str) or not rid:
+                rid = value.get("id")
+            status = value.get("status")
+            if (isinstance(rid, str) and rid
+                    and isinstance(status, str) and status):
+                out.setdefault(rid, status)
+            for val in value.values():
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _collect_case_dependency_edges(args: Any) -> List[Any]:
+    """P6-BP：收集用例 args 中带字符串 from/to 的依赖边（from→to）。"""
+    edges: List[Any] = []
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            src = value.get("from")
+            dst = value.get("to")
+            if isinstance(src, str) and src and isinstance(dst, str) and dst:
+                edges.append((src, dst))
+            for val in value.values():
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return edges
+
+
+def _blocked_value_ids(value: Any) -> List[str]:
+    if isinstance(value, list):
+        return [str(x) for x in value
+                if isinstance(x, (str, int)) and not isinstance(x, bool)]
+    if isinstance(value, str) and value:
+        return [value]
+    return []
+
+
+def _contract_rubric_blocked_edge_consistency(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BP：rubric 明示 blocked 键为存在直接上游位于 isolated 的 admitted 记录、
+    值为这些直接上游标识，而 expect.blocked 与该依赖边/状态定义不符时判契约矛盾。
+
+    收窄口径：仅当 rubric 同句出现 blocked + 直接上游 + isolated/隔离 + admitted、
+    args 可机械提取记录 status 与 from→to 依赖边，且 expect.blocked 非空时检查。
+    拒绝：值非 key 的直接上游、值为非 isolated 记录、遗漏 isolated 直接上游、
+    键非 admitted。合法 isolated 直接上游 blocked、无条款、空输入/空 blocked、
+    无可解析边或记录时均不误伤。
+    """
+    if not _rubric_mentions_blocked_isolated_upstream(rubric):
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        blocked = c["expect"].get("blocked")
+        if not isinstance(blocked, dict) or not blocked:
+            continue
+        records = _collect_case_record_statuses(c.get("args"))
+        edges = _collect_case_dependency_edges(c.get("args"))
+        if not records or not edges:
+            continue
+        for key, val in blocked.items():
+            key_id = str(key)
+            if key_id not in records:
+                continue
+            if records.get(key_id) != "admitted":
+                problems.append(
+                    "用例#%d expect.blocked 键 %s 在 args 中 status=%s 非 admitted，"
+                    "与 rubric「blocked 的键为存在直接上游位于 isolated 的 admitted 记录」矛盾"
+                    % (idx, key_id, records.get(key_id)))
+                continue
+            value_ids = _blocked_value_ids(val)
+            upstream = {src for src, dst in edges if dst == key_id}
+            isolated_upstreams = {
+                u for u in upstream if records.get(u) == "isolated"}
+            bad_non_edge = [v for v in value_ids if v not in upstream]
+            if bad_non_edge:
+                problems.append(
+                    "用例#%d expect.blocked.%s 值 %s 不是其直接上游（args 无对应 from→to 依赖边），"
+                    "与 rubric「值为这些直接上游标识」矛盾"
+                    % (idx, key_id, bad_non_edge))
+                continue
+            bad_non_isolated = [
+                v for v in value_ids if records.get(v) != "isolated"]
+            if bad_non_isolated:
+                problems.append(
+                    "用例#%d expect.blocked.%s 值 %s 在 args 中 status 非 isolated，"
+                    "与 rubric「直接上游位于 isolated」矛盾"
+                    % (idx, key_id, bad_non_isolated))
+                continue
+            missing = sorted(isolated_upstreams - set(value_ids))
+            if missing:
+                problems.append(
+                    "用例#%d expect.blocked.%s 遗漏 isolated 直接上游 %s，"
+                    "与 rubric 定义的 blocked 值不符"
+                    % (idx, key_id, missing))
+    return problems
+
+
+def _contract_list_bucket_overlap(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-BG：isolated/quarantine 列表与 replay_groups 展开字段重叠判无效。
+
+    若 rubric 明确豁免 resolved/已解决字段同时出现在两处，则不拦截。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    if _RESOLVED_EXEMPT_RE.search(rubric_text):
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        isolated = {}
+        for key, val in expect.items():
+            if not isinstance(val, list) or not val:
+                continue
+            if not _ISOLATED_BUCKET_KEY_RE.search(str(key)):
+                continue
+            toks = {str(x) for x in val if isinstance(x, (str, int))}
+            if toks:
+                isolated[str(key)] = toks
+        groups = {}
+        for key, val in expect.items():
+            if not isinstance(val, list):
+                continue
+            if not _REPLAY_GROUPS_KEY_RE.search(str(key)):
+                continue
+            toks = _collect_group_field_tokens(val)
+            if toks:
+                groups[str(key)] = toks
+        if not isolated or not groups:
+            continue
+        for ikey, itoks in isolated.items():
+            for gkey, gtoks in groups.items():
+                overlap = sorted(itoks & gtoks)
+                if overlap:
+                    problems.append(
+                        "用例#%d expect.%s 与 %s 展开字段重叠 %s（同一字段不得同时"
+                        "被隔离又进入重放分组；若已 resolved 豁免需在 rubric 明示）"
+                        % (idx, ikey, gkey, overlap[:4]))
+    return problems
+
+
+_RUBRIC_DEADLINE_CLAUSE_RE = re.compile(
+    r"deadline_ms|deadlines|截止时间|累计完成|累计[^。；;\n]{0,8}(?:耗时|时间)"
+    r"|不超过[^。；;\n]{0,8}deadline",
+    re.I,
+)
+_RUBRIC_SIDE_EFFECT_RE = re.compile(r"side_effect|副作用", re.I)
+_RUBRIC_ISOLATED_RE = re.compile(r"isolated|隔离", re.I)
+
+
+def _collect_case_deadline_records(args: Any) -> Dict[str, Dict[str, Any]]:
+    """P6-CC：收集 args 中带 id 与 estimated_ms 的截止时间计划记录。"""
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def _walk(value: Any) -> None:
+        if isinstance(value, dict):
+            rid = value.get("id")
+            est = value.get("estimated_ms")
+            if (isinstance(rid, str) and rid
+                    and isinstance(est, (int, float)) and not isinstance(est, bool)):
+                rec: Dict[str, Any] = {"estimated_ms": float(est)}
+                dl = value.get("deadline_ms")
+                if isinstance(dl, (int, float)) and not isinstance(dl, bool):
+                    rec["deadline_ms"] = float(dl)
+                rec["side_effect"] = value.get("side_effect") is True
+                out[rid] = rec
+            for val in value.values():
+                _walk(val)
+        elif isinstance(value, list):
+            for item in value:
+                _walk(item)
+
+    _walk(args)
+    return out
+
+
+def _collect_deadline_planner_scalars(args: Any) -> Tuple[Optional[float], float]:
+    """P6-CC：从 args 提取 budget_ms 与 now_ms（键名优先，位置参数兜底）。"""
+    budget_vals = _collect_case_numbers_by_key(args, "budget_ms")
+    now_vals = _collect_case_numbers_by_key(args, "now_ms")
+    budget = budget_vals[0] if budget_vals else None
+    now = now_vals[0] if now_vals else 0.0
+    if isinstance(args, list) and args and isinstance(args[0], list):
+        if budget is None and len(args) >= 2:
+            val = args[1]
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                budget = float(val)
+        if not now_vals and len(args) >= 3:
+            val = args[2]
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                now = float(val)
+    return budget, now
+
+
+def _contract_rubric_deadline_consistency(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-CC：r8856 累计完成时间/截止时间数学校验。
+
+    仅当 rubric 提及 deadline/累计完成口径，expect 同时含 order(list) 与
+    deadlines(dict)，且 args 中可按 id 取到带 estimated_ms 的记录时触发：
+    按 order 顺序累加 estimated_ms（起点 now_ms，缺省 0），校验 deadlines[rid]
+    等于累计完成时间、不超过记录 deadline_ms（若有）与 budget_ms（若有）。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    if not _RUBRIC_DEADLINE_CLAUSE_RE.search(rubric_text):
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        order = expect.get("order")
+        deadlines = expect.get("deadlines")
+        if not isinstance(order, list) or not order or not isinstance(deadlines, dict):
+            continue
+        records = _collect_case_deadline_records(c.get("args"))
+        if not records:
+            continue
+        if any(not isinstance(rid, str) or rid not in records for rid in order):
+            continue
+        budget, now = _collect_deadline_planner_scalars(c.get("args"))
+        cumulative = now
+        for rid in order:
+            rec = records[rid]
+            cumulative += rec["estimated_ms"]
+            declared = deadlines.get(rid)
+            if (not isinstance(declared, (int, float)) or isinstance(declared, bool)
+                    or abs(float(declared) - cumulative) > 1e-6):
+                problems.append(
+                    "用例#%d expect.deadlines.%s=%r 与按 order 累计 estimated_ms 的完成时间 %s 矛盾"
+                    % (idx, rid, declared, _fmt_num(cumulative)))
+            dl = rec.get("deadline_ms")
+            if dl is not None and cumulative > dl + 1e-6:
+                problems.append(
+                    "用例#%d expect.order 含 %s，按 order 累计完成时间 %s 超过记录 deadline_ms=%s，"
+                    "与 rubric「完成后不超过其 deadline_ms」矛盾"
+                    % (idx, rid, _fmt_num(cumulative), _fmt_num(dl)))
+            if budget is not None and cumulative > budget + 1e-6:
+                problems.append(
+                    "用例#%d expect.order 含 %s，累计完成时间 %s 超过 budget_ms=%s，"
+                    "与 rubric 预算约束矛盾"
+                    % (idx, rid, _fmt_num(cumulative), _fmt_num(budget)))
+    return problems
+
+
+def _contract_rubric_side_effect_isolation_contradictions(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-CC：side_effect=true 记录落 deferred 且 isolated 为空语义矛盾。
+
+    仅当 rubric 同时提及 side_effect/副作用与 isolated/隔离、expect 显式给出
+    isolated 空列表、deferred 列表含 args 中 side_effect=true 的记录时命中；
+    side_effect=false、isolated 非空（已隔离部分记录）均不误伤。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    if not (_RUBRIC_SIDE_EFFECT_RE.search(rubric_text)
+            and _RUBRIC_ISOLATED_RE.search(rubric_text)):
+        return []
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        if "isolated" not in expect:
+            continue
+        isolated = expect.get("isolated")
+        deferred = expect.get("deferred")
+        if not isinstance(isolated, list) or isolated or not isinstance(deferred, list):
+            continue
+        records = _collect_case_deadline_records(c.get("args"))
+        if not records:
+            continue
+        for rid in deferred:
+            if not isinstance(rid, str):
+                continue
+            rec = records.get(rid)
+            if rec is None or not rec.get("side_effect"):
+                continue
+            problems.append(
+                "用例#%d expect.deferred 含 side_effect=true 的 %s 且 expect.isolated=[]，"
+                "与 rubric「isolated 仅包含因副作用风险被隔离的记录」矛盾"
+                % (idx, rid))
+    return problems
+
+
+_ACTION_BUCKET_FORBIDDEN_RE = re.compile(
+    r"未进入\s*([A-Za-z_][A-Za-z0-9_]*)[^。；;\n]{0,60}?action\s*为\s*([A-Za-z_][A-Za-z0-9_]*)"
+)
+_ACTION_NOT_IN_BUCKET_RE = re.compile(
+    r"([A-Za-z_][A-Za-z0-9_]*)[^。；;\n]{0,20}?(?:不进入|不得进入|禁止进入)\s*"
+    r"([A-Za-z_][A-Za-z0-9_]*)"
+)
+
+
+def _collect_dedup_planner_args(args: Any) -> Optional[Dict[str, Any]]:
+    """P6-CD：按值形状识别去重规划用例的 records/admission/quarantine/prior_effects。"""
+    if not isinstance(args, list):
+        return None
+    records: Optional[List[Dict[str, Any]]] = None
+    admissions: Optional[List[Dict[str, Any]]] = None
+    quarantined: Optional[set] = None
+    prior_effects: Optional[List[Dict[str, Any]]] = None
+    for arg in args:
+        if isinstance(arg, dict):
+            qv = arg.get("quarantined")
+            if isinstance(qv, list):
+                quarantined = {str(x) for x in qv}
+            continue
+        if not isinstance(arg, list) or not arg:
+            continue
+        if all(isinstance(x, dict) for x in arg):
+            if records is None and all(
+                    "id" in x and "key" in x and isinstance(x.get("payload"), dict)
+                    for x in arg):
+                records = arg
+                continue
+            if admissions is None and all(
+                    "id" in x and isinstance(x.get("admitted"), bool) for x in arg):
+                admissions = arg
+                continue
+            if prior_effects is None and all(
+                    "key" in x and ("fields" in x or "payload" in x) for x in arg):
+                if not any("id" in x for x in arg):
+                    prior_effects = arg
+                    continue
+    if records is None or admissions is None:
+        return None
+    return {
+        "records": records,
+        "admissions": admissions,
+        "quarantined": quarantined or set(),
+        "prior_effects": prior_effects or [],
+    }
+
+
+def _contract_action_bucket_contradictions(
+    cases: List[Dict[str, Any]],
+    spec: Optional[Dict[str, Any]] = None,
+    rubric: Optional[List[str]] = None,
+) -> List[str]:
+    """P6-CD：r8880 decisions.action 与 executable 桶/custer 资格矛盾窄守卫。
+
+    分支1：rubric 规定某 action 不得进入某桶（如「未进入 executable ... action 为
+    fill_missing」），而冻结 expect 的该桶仍包含该 action 的记录 → contract_invalid。
+    分支2：仅当用例结构化 args 可机械识别 records/admission/quarantine/prior_effects、
+    expect 同时含 decisions 与 executable、且 rubric 提及 cluster 时：同 key+规范化
+    payload 簇中，明确 admitted/未隔离/未被 prior_effects 完全覆盖的成员不应全部
+    skip 而让 executable 无该簇成员；已隔离/拒绝/已生效记录 skip 不误伤。
+    """
+    rubric_text = "\n".join(str(x) for x in (rubric or []))
+    rubric_low = rubric_text.lower()
+    problems: List[str] = []
+    for idx, c in enumerate(cases or []):
+        if not isinstance(c, dict) or not isinstance(c.get("expect"), dict):
+            continue
+        expect = c["expect"]
+        decisions = expect.get("decisions")
+        if not isinstance(decisions, list) or not decisions:
+            continue
+        action_by_id: Dict[str, str] = {}
+        for d in decisions:
+            if not isinstance(d, dict):
+                continue
+            did = d.get("id")
+            act = d.get("action")
+            if isinstance(did, str) and isinstance(act, str):
+                action_by_id[did] = act
+        if not action_by_id:
+            continue
+        buckets = {k for k, v in expect.items() if isinstance(v, list)}
+        forbidden_pairs: set = set()
+        for m in _ACTION_BUCKET_FORBIDDEN_RE.finditer(rubric_text):
+            bucket, action = m.group(1), m.group(2)
+            if bucket in buckets:
+                forbidden_pairs.add((action, bucket))
+        for m in _ACTION_NOT_IN_BUCKET_RE.finditer(rubric_text):
+            action, bucket = m.group(1), m.group(2)
+            if bucket in buckets:
+                forbidden_pairs.add((action, bucket))
+        for action, bucket in sorted(forbidden_pairs):
+            tokens = {str(x) for x in _collect_bucket_tokens(expect.get(bucket))}
+            bad = sorted(
+                t for t in tokens if action_by_id.get(t) == action)
+            if bad:
+                problems.append(
+                    "用例#%d expect.%s 含 action=%s 的记录 %s，与 rubric"
+                    "「未进入 %s ... action 为 %s」矛盾"
+                    % (idx, bucket, action, bad[:4], bucket, action))
+        if "cluster" not in rubric_low or "executable" not in buckets:
+            continue
+        if not isinstance(expect.get("executable"), list):
+            continue
+        parsed = _collect_dedup_planner_args(c.get("args"))
+        if parsed is None:
+            continue
+        admissions = {
+            str(a["id"]): bool(a["admitted"]) for a in parsed["admissions"]
+        }
+        quarantined = parsed["quarantined"]
+        applied_by_key: Dict[str, set] = {}
+        for pe in parsed["prior_effects"]:
+            key = str(pe.get("key"))
+            fields = pe.get("fields")
+            if isinstance(fields, list) and fields:
+                applied_by_key.setdefault(key, set()).update(
+                    str(f) for f in fields)
+            elif isinstance(pe.get("payload"), dict):
+                applied_by_key.setdefault(key, set()).update(
+                    str(f) for f in pe["payload"].keys())
+        clusters: Dict[tuple, List[str]] = {}
+        record_by_id: Dict[str, Dict[str, Any]] = {}
+        for rec in parsed["records"]:
+            rid = str(rec["id"])
+            record_by_id[rid] = rec
+            norm_payload = json.dumps(
+                rec.get("payload") or {}, ensure_ascii=False, sort_keys=True,
+                default=str)
+            clusters.setdefault((str(rec.get("key")), norm_payload), []).append(rid)
+        executable_set = {str(x) for x in expect.get("executable") or []}
+        for (key, _payload), members in clusters.items():
+            eligible: List[str] = []
+            for rid in members:
+                if rid not in action_by_id:
+                    continue
+                if admissions.get(rid) is not True:
+                    continue
+                if rid in quarantined:
+                    continue
+                rec = record_by_id.get(rid) or {}
+                payload_keys = {
+                    str(k) for k in (rec.get("payload") or {}).keys()
+                }
+                applied = applied_by_key.get(key, set())
+                if payload_keys and payload_keys <= applied:
+                    continue
+                eligible.append(rid)
+            if not eligible:
+                continue
+            if any(rid in executable_set for rid in eligible):
+                continue
+            if all(action_by_id.get(rid) == "skip" for rid in eligible):
+                problems.append(
+                    "用例#%d cluster=%s 的合法成员 %s（已 admitted/未隔离/未被"
+                    "prior_effects 完全覆盖）均被判 skip 且未进入 executable，"
+                    "与 rubric cluster/executable 资格条款自相矛盾"
+                    % (idx, key, eligible[:4]))
+    return problems
+
+
 def _validate_contract_cases(
     cases: List[Dict[str, Any]],
     spec: Optional[Dict[str, Any]] = None,
@@ -827,14 +2467,63 @@ def _validate_contract_cases(
 
     P6-Q：互斥 reason 枚举优先级歧义升级为阻断（contract_invalid），
     并检测 expect 与 args/rubric 的机械矛盾；均触发重生成。
+    P6-AH：检测分类桶 expect 与 rubric 隔离/依赖条款矛盾。
+    P6-AM：检测 args 与 signature 类型不符、expect 处理桶与映射桶重叠矛盾。
+    P6-BG：rubric 数值关系（如 remaining_budget = total_budget - len(immediate_replay)）
+    与 expect 对账、isolated 列表与 replay_groups 展开字段重叠拦截。
     """
     for idx, c in enumerate(cases or []):
         why = _contract_case_violation(c.get("expect"), f"用例#{idx}.expect")
         if why:
             return f"contract_invalid: {why}"
+    args_sig = _contract_args_signature_contradictions(cases, spec)
+    if args_sig:
+        return "contract_invalid: " + args_sig[0]
     contradictions = _contract_expect_contradictions(cases, spec, rubric)
     if contradictions:
         return "contract_invalid: " + contradictions[0]
+    bucket_contradictions = _contract_bucket_contradictions(cases, spec, rubric)
+    if bucket_contradictions:
+        return "contract_invalid: " + bucket_contradictions[0]
+    result_bucket_contradictions = _contract_result_bucket_contradictions(
+        cases, rubric)
+    if result_bucket_contradictions:
+        return "contract_invalid: " + result_bucket_contradictions[0]
+    wave_block_notes = _contract_wave_block_clarity_notes(cases, spec, rubric)
+    if wave_block_notes:
+        return "contract_invalid: " + wave_block_notes[0]
+    list_order_notes = _contract_list_order_clarity_notes(cases, spec, rubric)
+    if list_order_notes:
+        return "contract_invalid: " + list_order_notes[0]
+    list_bucket_overlap = _contract_list_bucket_overlap(cases, spec, rubric)
+    if list_bucket_overlap:
+        return "contract_invalid: " + list_bucket_overlap[0]
+    numeric_notes = _contract_rubric_numeric_consistency(cases, spec, rubric)
+    if numeric_notes:
+        return "contract_invalid: " + numeric_notes[0]
+    overflow_batch_notes = _contract_rubric_overflow_batch_contradictions(
+        cases, spec, rubric)
+    if overflow_batch_notes:
+        return "contract_invalid: " + overflow_batch_notes[0]
+    dep_defer_notes = _contract_rubric_dep_defer_contradictions(
+        cases, spec, rubric)
+    if dep_defer_notes:
+        return "contract_invalid: " + dep_defer_notes[0]
+    blocked_edge_notes = _contract_rubric_blocked_edge_consistency(
+        cases, spec, rubric)
+    if blocked_edge_notes:
+        return "contract_invalid: " + blocked_edge_notes[0]
+    deadline_notes = _contract_rubric_deadline_consistency(cases, spec, rubric)
+    if deadline_notes:
+        return "contract_invalid: " + deadline_notes[0]
+    side_effect_notes = _contract_rubric_side_effect_isolation_contradictions(
+        cases, spec, rubric)
+    if side_effect_notes:
+        return "contract_invalid: " + side_effect_notes[0]
+    action_bucket_notes = _contract_action_bucket_contradictions(
+        cases, spec, rubric)
+    if action_bucket_notes:
+        return "contract_invalid: " + action_bucket_notes[0]
     priority_notes = _contract_priority_ambiguity_notes(cases, spec)
     if notes_out is not None:
         notes_out.extend(priority_notes)
@@ -1582,12 +3271,16 @@ def _propose_contract_bundle(
         cases, rubric = _parse_contract_bundle(reply)
         if cases is not None:
             priority_notes: List[str] = []
+            priority_notes: List[str] = []
             invalid = _validate_contract_cases(
                 cases, spec=spec, notes_out=priority_notes, rubric=rubric)
             if not invalid:
+                edge_notes = _contract_edge_coverage_notes(cases, spec, rubric)
                 ambiguity = _contract_ambiguity_notes(cases, spec)
                 if priority_notes:
                     ambiguity = list(priority_notes) + list(ambiguity)
+                if edge_notes:
+                    ambiguity = list(ambiguity) + list(edge_notes)
                 if ambiguity:
                     logger.info(
                         "[FeatureFoundry] 契约字段歧义提示（非阻断，max_tokens=%d）: %s",
@@ -1702,14 +3395,58 @@ def _differential_gate(test_target: Path, feat_path: Path) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # 启动一致性清理
 # ---------------------------------------------------------------------------
+def _strip_evolved_wrapper_bodies(text: str, name: str) -> str:
+    """排除 ``_call_evolved_<name>`` 包装函数体（def 块），避免死包装冒充生产调用。"""
+    wrapper = f"_call_evolved_{name}"
+    lines = text.splitlines(keepends=True)
+    ranges: List[tuple[int, int]] = []
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in tree.body:
+            if (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and node.name == wrapper):
+                ranges.append((node.lineno, node.end_lineno or node.lineno))
+    if ranges:
+        out: List[str] = []
+        skip = set()
+        for start, end in ranges:
+            for ln in range(start, end + 1):
+                skip.add(ln)
+        for idx, line in enumerate(lines, start=1):
+            if idx not in skip:
+                out.append(line)
+        return "".join(out)
+    stripped: List[str] = []
+    skip_block = False
+    for line in lines:
+        if re.match(r"^def\s+_call_evolved_", line):
+            skip_block = True
+            continue
+        if skip_block:
+            if line.strip() == "" or line.startswith((" ", "\t")):
+                continue
+            skip_block = False
+        stripped.append(line)
+    return "".join(stripped)
+
+
 def _is_production_referenced(name: str, root: Path = ROOT) -> bool:
     """在 features/ 之外的生产源码里查找是否真实调用该能力。
 
     P1-D：product 域能力的消费点在 core/、dual_model_gateway/ 等产品目录，
     不能只扫 auto_evolve/，否则真实接线的 product 能力永远判 unwired。
+    P6-BT：排除 ``_call_evolved_<name>`` 包装函数体内的匹配；仅当存在真实
+    ``call``/``get_feature`` 调用点（或包装函数在生产路径被调用）才算 wired。
     """
-    needles = (f'call("{name}"', f"call('{name}'",
-               f'get_feature("{name}"', f"get_feature('{name}'")
+    call_pattern = re.compile(
+        r"(?:call|get_feature)\(\s*[\"']" + re.escape(name) + r"[\"']"
+    )
+    wrapper_pattern = re.compile(
+        r"_call_evolved_" + re.escape(name) + r"\s*\("
+    )
     bases = [root / "auto_evolve"]
     try:
         from .feature_archive import PRODUCT_PREFIXES
@@ -1729,7 +3466,8 @@ def _is_production_referenced(name: str, root: Path = ROOT) -> bool:
                 text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            if any(n in text for n in needles):
+            stripped = _strip_evolved_wrapper_bodies(text, name)
+            if call_pattern.search(stripped) or wrapper_pattern.search(stripped):
                 return True
     return False
 
@@ -2199,9 +3937,14 @@ def check_wiring(name: Optional[str] = None, rounds_since: int = 5,
         if nm not in adopted:
             result[nm] = {"wired": False, "reason": "not_adopted"}
             continue
+        # P6-BV：已 terminal 的能力先复检生产引用；只有仍未命中才保持
+        # unwired_expired，命中则走正常 wired=true 落账路径（不手改旧行）。
+        terminal_recheck_hit = False
         if nm in terminal:
-            result[nm] = {"wired": False, "reason": "unwired_expired"}
-            continue
+            terminal_recheck_hit = _is_production_referenced(nm)
+            if not terminal_recheck_hit:
+                result[nm] = {"wired": False, "reason": "unwired_expired"}
+                continue
         window_due = bool(
             current_round
             and adopted_round.get(nm)
@@ -2209,7 +3952,8 @@ def check_wiring(name: Optional[str] = None, rounds_since: int = 5,
             and nm not in queued
         )
         if (
-            current_round
+            not terminal_recheck_hit
+            and current_round
             and last_round.get(nm)
             and current_round - last_round[nm] < rounds_since
             and not window_due
@@ -2217,7 +3961,7 @@ def check_wiring(name: Optional[str] = None, rounds_since: int = 5,
             result[nm] = {"wired": False, "reason": "throttled"}
             continue
         checked += 1
-        hit = _is_production_referenced(nm)
+        hit = terminal_recheck_hit if nm in terminal else _is_production_referenced(nm)
         if current_round and current_round > 0:
             record = {"ts": time.time(), "name": nm, "status": "wiring",
                       "wired": hit, "consumer": adopted[nm].get("consumer", ""),
@@ -2306,9 +4050,35 @@ def _rel_to_root(path: Path) -> str:
         return str(path)
 
 
+def _cleanup_probe(probe_path: Optional[Path]) -> None:
+    if probe_path is None:
+        return
+    try:
+        if probe_path.exists():
+            probe_path.unlink()
+    except OSError:
+        pass
+    try:
+        probe_parent = probe_path.parent
+        if probe_parent.resolve() == Path(PROBE_DIR).resolve():
+            import shutil
+            for cache_name in (".pytest_cache", "__pycache__"):
+                cache_dir = probe_parent / cache_name
+                if cache_dir.exists():
+                    shutil.rmtree(cache_dir, ignore_errors=True)
+            try:
+                probe_parent.rmdir()
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def _write_probe(name: str, cases: List[Dict[str, Any]],
                  rubric: Optional[List[str]] = None) -> Path:
-    probe = PROBE_DIR / f"test_foundry_probe_tmp_{name}.py"
+    probe_dir = Path(PROBE_DIR)
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    probe = probe_dir / f"test_foundry_probe_tmp_{name}.py"
     probe.write_text(_build_contract_probe(name, cases, rubric) + "\n", encoding="utf-8")
     return probe
 
@@ -2537,6 +4307,13 @@ def _overseer_review(llm, spec: Dict[str, Any], feat_code: str, test_code: str,
         detail = ("flags=" + ",".join(bad_flags) + "; reasons=" + " | ".join(reasons))
         return "reject", detail[:500]
     return "pass", ""
+
+
+def _overseer_timeout_degraded(reason: Any) -> bool:
+    """P6-CB：区分超时/预算耗尽导致的降级放行与非超时降级。"""
+    text = str(reason or "").lower()
+    return any(k in text for k in (
+        "budget_exceeded", "timeout", "timed out", "deadline"))
 
 
 # P1-A2：wiring 任务不得被「验收不复现」判 resolved；只有 verified wired 或超期
@@ -3123,6 +4900,7 @@ def run_once(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
     _LEDGER_STATE.active = True
     _LEDGER_STATE.written = False
     failure = ""
+    _write_inflight(round_num)
     try:
         result = _run_once_impl(llm, round_num)
         if not _LEDGER_STATE.written:
@@ -3143,8 +4921,19 @@ def run_once(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                 logger.warning("[FeatureFoundry] round=%d 终态兜底落账: %s",
                                round_num, detail)
         finally:
+            _clear_inflight()
             _LEDGER_STATE.active = prev_active
             _LEDGER_STATE.written = prev_written
+
+
+def _failed_code_excerpt(code: str, limit: int = 2000) -> str:
+    """失败候选实现的截断摘要（前 limit 字符，脱敏疑似密钥）。"""
+    if not code:
+        return ""
+    text = str(code)
+    text = re.sub(r"sk-[A-Za-z0-9_\-]{6,}", "sk-***", text)
+    text = re.sub(r"(?i)(api[_-]?key|token|secret)\s*[:=]\s*\S+", r"\1=***", text)
+    return text[:limit]
 
 
 def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
@@ -3156,9 +4945,19 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
 
     spec = propose_feature(llm, round_num=round_num)
     if not spec:
-        _record({"ts": time.time(), "round": round_num, "status": "no_spec"})
+        no_spec_row: Dict[str, Any] = {
+            "ts": time.time(), "round": round_num, "status": "no_spec"}
+        try:
+            from .feature_proposal import last_proposal_error
+            proposal_error = last_proposal_error()
+        except Exception:  # noqa: BLE001
+            proposal_error = ""
+        if proposal_error:
+            no_spec_row["reason"] = "proposal_failed: " + proposal_error
+        _record(no_spec_row)
         return None
     name = spec["name"]
+    _write_inflight(round_num, name)
     feat_path = FEATURE_DIR / f"feat_{name}.py"
     test_path = TEST_DIR / f"test_feat_{name}.py"
     if feat_path.exists() or test_path.exists():
@@ -3202,6 +5001,7 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
     gate_target: Optional[Path] = None
     feat_code = ""
     test_code = ""
+    failed_code_candidate = ""
     _baseline_snapshot: Optional[Dict[str, Any]] = None
     _judge_holder: Dict[str, Any] = {}
 
@@ -3247,6 +5047,8 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                     temperature=0.2, max_tokens=tokens,
                 )
                 feat_code = _extract_code(reply)
+                if feat_code:
+                    failed_code_candidate = feat_code
                 trunc = _detect_impl_truncation(reply, feat_code)
                 if not feat_code:
                     diag = _extraction_diagnostic(reply)
@@ -3411,6 +5213,8 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                     temperature=0.2, max_tokens=tokens,
                 )
                 feat_code, test_code = _extract_pair(combined)
+                if feat_code:
+                    failed_code_candidate = feat_code
                 trunc = _detect_impl_truncation(combined, feat_code)
                 if not feat_code or not test_code:
                     diag = _extraction_diagnostic(combined)
@@ -3541,6 +5345,10 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
             entry["overseer_reasons"].append(
                 {"stage": "primary", "verdict": ov_verdict,
                  "reason": str(ov_reason)[:1500]})
+            if _overseer_timeout_degraded(ov_reason):
+                entry["overseer_timeout_degraded"] = True
+                raise RuntimeError(
+                    "overseer_timeout_degraded: " + str(ov_reason)[:400])
             logger.info("[FeatureFoundry] %s overseer 降级放行: %s", name, ov_reason)
         elif ov_verdict == "reject":
             entry["overseer_reason"] = ov_reason
@@ -3576,6 +5384,8 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                         temperature=0.2, max_tokens=rewrite_tokens,
                     )
                     new_feat, new_test = _extract_pair(reply)
+                    if new_feat:
+                        failed_code_candidate = new_feat
                     ok_f, why_f = (static_check(new_feat, "feature", require_consumer=True)
                                    if new_feat else (False, "empty"))
                     ok_t, why_t = (static_check(new_test, "test")
@@ -3609,6 +5419,8 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                         temperature=0.2, max_tokens=rewrite_tokens,
                     )
                     new_code = _extract_code(reply)
+                    if new_code:
+                        failed_code_candidate = new_code
                     trunc_rw = _detect_impl_truncation(reply, new_code)
                     ok2, why2 = (static_check(new_code, "feature", require_consumer=True)
                                  if new_code else (False, "empty"))
@@ -3638,6 +5450,10 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
                 entry["overseer_reasons"].append(
                     {"stage": "rewrite", "verdict": ov2,
                      "reason": str(ov2_reason)[:1500]})
+                if ov2 == "degraded" and _overseer_timeout_degraded(ov2_reason):
+                    entry["overseer_timeout_degraded"] = True
+                    raise RuntimeError(
+                        "overseer_timeout_degraded: " + str(ov2_reason)[:400])
                 if ov2 == "reject":
                     if (_overseer_claims_truncated(ov2_reason)
                             and _impl_completeness_verified(feat_code, contract_cases)):
@@ -3745,13 +5561,11 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
         )
         entry["status"] = "rejected"
         entry["reason"] = str(exc)[:800]
+        excerpt = _failed_code_excerpt(failed_code_candidate or feat_code)
+        if excerpt:
+            entry["failed_code_excerpt"] = excerpt
         _record(entry)
         logger.warning("[FeatureFoundry] 新能力回滚: %s — %s", name, entry["reason"])
         return entry
     finally:
-        if probe_path is not None:
-            try:
-                if probe_path.exists():
-                    probe_path.unlink()
-            except OSError:
-                pass
+        _cleanup_probe(probe_path)

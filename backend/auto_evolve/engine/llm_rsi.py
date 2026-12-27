@@ -56,7 +56,7 @@ _THINKING_MODEL_KEYWORDS = (
     # glm-5.3 / glm-5.3-flash / kimi-k2.8-preview / deepseek-v4-pro /
     # deepseek-v4-flash / doubao-seed-evolving 均为推理型，
     # 误分类会 8192 封顶 → reasoning 耗尽预算 content 为空（同 spark 教训）
-    "glm-5", "deepseek-v4", "kimi-k2", "doubao-seed",
+    "glm-5", "deepseek-v4", "kimi-k2", "kimi-k3", "doubao-seed",
     # 本地 LM Studio t1（2026-11-27 兜底实测）：思考链长（94s 量级），
     # 模型名不含通用关键词，误判非推理型会用小预算 → reasoning 烧穿 content=0。
     # 兜底链路的 content=0 纯推理退化（曾致守护停摆 3.5h 退出）根因之一。

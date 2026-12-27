@@ -667,6 +667,7 @@ class RSILoopController:
         sleep_between_rounds: float = 5.0,
         budget_tokens_per_cycle: int = 50000,
         human_review_every: Optional[int] = None,
+        cognitive: Optional[Any] = None,
     ) -> None:
         # 延迟导入避免循环引用
         if engine is not None:
@@ -685,6 +686,11 @@ class RSILoopController:
         self.max_rounds = max_rounds_per_cycle
         self.sleep = sleep_between_rounds
         self.budget_tokens = budget_tokens_per_cycle
+        # ── RSI 重构 S5-M1/M3：可选可验证奖励 + 成本账（默认 None，纯观测）──
+        # 由接入方显式注入；status() 通过 wiring.rsi_status_extras 报告其状态，
+        # 不参与采纳决策，不改变主循环行为。
+        self._verifiable_reward: Optional[Any] = None
+        self._evolution_budget: Optional[Any] = None
         # human_review_every: 优先使用显式传入值，否则从 EngineConfig 读取（单一来源）
         self.human_review_every = (
             human_review_every if human_review_every is not None
@@ -794,6 +800,22 @@ class RSILoopController:
         self._semantic_code_generator: Optional[Any] = None
         self._self_goal_system: Optional[Any] = None
         self._cognitive_orchestrator: Optional[Any] = None
+        # SPEC-S2-M1: cognitive 参数显式接线（CognitiveUpgrade 门面或 dict）。
+        # 遵循 no_raise：注入失败不影响主循环。
+        if cognitive is not None:
+            try:
+                if isinstance(cognitive, dict):
+                    self._functional_evaluator = cognitive.get("functional_evaluator")
+                    self._semantic_code_generator = cognitive.get("semantic_code_generator")
+                    self._self_goal_system = cognitive.get("self_goal_system")
+                    self._cognitive_orchestrator = cognitive.get("orchestrator")
+                else:
+                    self._functional_evaluator = getattr(cognitive, "functional_evaluator", None)
+                    self._semantic_code_generator = getattr(cognitive, "semantic_code_generator", None)
+                    self._self_goal_system = getattr(cognitive, "self_goal_system", None)
+                    self._cognitive_orchestrator = getattr(cognitive, "orchestrator", None)
+            except Exception:  # noqa: BLE001
+                pass
         # Thinking-on/off 推理模式（HSI 核心机制）——已随 checkpoint 恢复前预初始化
         # Thinking-on/off 推理模式统计（用于验证 thinking-on/off 效果）
         self._thinking_stats: dict[str, dict[str, float]] = {
@@ -888,6 +910,13 @@ class RSILoopController:
             self._strategy_bandit = None
 
         logger.info("[BOOT] RSILoopController.__init__ 完成")
+
+    def attach_evolution_guards(self, verifiable_reward: Any = None, evolution_budget: Any = None) -> None:
+        """注入可选的可验证奖励 / 成本账（S5-M1/M3）。默认不注入 → 行为不变。"""
+        if verifiable_reward is not None:
+            self._verifiable_reward = verifiable_reward
+        if evolution_budget is not None:
+            self._evolution_budget = evolution_budget
 
     # ---------- 属性 ----------
 
@@ -1542,10 +1571,50 @@ class RSILoopController:
         if not self._cycle_lock.acquire(blocking=False):
             logger.warning("RSI 已有循环在执行，跳过本次触发")
             return {"skipped": True, "reason": "cycle_in_progress"}
+        # ── 文章「试得起」门槛：成本熔断（S5-M3，可选注入，默认直通）──
+        # 仅当调用方通过 attach_evolution_guards() 注入 evolution_budget 时生效。
+        # 未注入时行为与改造前完全一致（_evolution_budget is None → 直接跑）。
+        budget = getattr(self, "_evolution_budget", None)
+        if budget is not None:
+            try:
+                if budget.is_exhausted():
+                    logger.warning("[成本闸] 预算耗尽，跳过本轮 (used=%s/%s)",
+                                   getattr(budget, "tokens_used", "?"),
+                                   getattr(budget, "max_tokens", "?"))
+                    self._cycle_lock.release()
+                    return {"skipped": True, "reason": "budget_exhausted"}
+            except Exception:  # noqa: BLE001 — 成本闸异常不得中断主循环
+                pass
+        # 记账起点：记录 adapter 累计 token，用于后置差分
+        _tokens_before = self._adapter_token_total()
         try:
-            return self._run_cycle_locked()
+            result = self._run_cycle_locked()
+            return result
         finally:
+            # 后置记账：把本轮真实消耗写入 EvolutionBudget（no_raise）
+            if budget is not None:
+                try:
+                    from .cost_budget import CostRecord
+                    _tokens_after = self._adapter_token_total()
+                    delta = max(0, _tokens_after - _tokens_before)
+                    budget.record(CostRecord(
+                        tokens_in=delta, tokens_out=0,
+                        time_ms=0.0, verify_cost=0.0,
+                    ))
+                except Exception:  # noqa: BLE001
+                    pass
             self._cycle_lock.release()
+
+    def _adapter_token_total(self) -> int:
+        """读取 adapter 累计 token（输入+输出），供成本账差分。无 adapter 返回 0。"""
+        try:
+            adapter = getattr(self, "_adapter", None)
+            if adapter is None:
+                return 0
+            summary = adapter.summary() if hasattr(adapter, "summary") else {}
+            return int(summary.get("total_tokens_in", 0) or 0) + int(summary.get("total_tokens_out", 0) or 0)
+        except Exception:  # noqa: BLE001
+            return 0
 
     def _run_cycle_locked(self) -> dict[str, Any]:
         """run_cycle 主体（须持有 _cycle_lock，仅由 run_cycle 调用）。"""
@@ -6298,12 +6367,30 @@ class RSILoopController:
         """当前进化方向。"""
         return self.saturation.current_direction
 
+    def _observe_step6_5_goals(self, ctx: Optional[dict[str, Any]] = None) -> list:
+        """Step6.5 自目标生成的独立可测入口（SPEC-S2-M1）。
+
+        observe() 内部也会走到 self_goal_system；这里抽出轻量方法，
+        便于在不跑完整循环的情况下验证「自目标确实被调用」。no_raise。
+        """
+        if self._self_goal_system is None:
+            return []
+        try:
+            goals = self._self_goal_system.generate_goals(ctx or {})
+            return list(goals or [])
+        except Exception:  # noqa: BLE001
+            return []
+
+    def report(self) -> dict[str, Any]:
+        """status() 的契约别名（测试/外部统一用 report 取状态快照）。"""
+        return self.status()
+
     # ---------- 状态查询 ----------
 
     def status(self) -> dict[str, Any]:
         """返回 RSI 循环完整状态。"""
         from .llm_rsi import ChatActivity  # 局部 import 防循环引用
-        return {
+        _result = {
             "phase": self._phase.value,
             "last_active_phase": self._last_active_phase.value,
             "paused_by_user": ChatActivity.active(),   # 用户聊天导致进化暂停
@@ -6358,6 +6445,15 @@ class RSILoopController:
             "last_cycle": self._last_cycle_result,
             "ts": utc_now_iso(),
         }
+
+        # RSI 重构阶段 0-5 接线：追加可观测字段（纯读，不改任何决策）。
+        # 采用 no_raise 包装：接线失败时 status() 仍返回原有字段。
+        try:
+            from .wiring import rsi_status_extras
+            _result.update(rsi_status_extras(self))
+        except Exception:  # noqa: BLE001
+            pass
+        return _result
 
     def resume(self) -> None:
         """从停机状态恢复（人工确认不变量违反已处理）。"""

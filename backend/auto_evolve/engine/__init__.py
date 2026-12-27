@@ -112,6 +112,22 @@ from .feature_proposal import ROOT, build_feature_proposal_prompt, parse_feature
 # ── AUTO_INTEGRATE_END ──
 _logger = logging.getLogger(__name__)
 
+# ── RSI 重构阶段 0-5 新增模块（2026-12-08）──
+# 保持与 engine 一致的 no_raise / 自包含约定；按需导入，不进入上面的历史
+# AUTO_INTEGRATE 区（那段由 AutoIntegrate 维护）。
+from .verification import Verdict, is_adoptable, safe_verify
+from .liveness import Liveness, build_heartbeat, heartbeat_liveness
+from .memory_fold import FoldResult, semantic_fold
+from .verifiable_reward import (
+    RewardLevel, RewardSignal, VerifiableReward,
+)
+from .anchor import AnchorRegistry, should_adopt_with_anchors
+from .cost_budget import CostRecord, EvolutionBudget
+from .godel_guard import GodelGuard
+from .wiring import (
+    ADOPTION_HONESTY_GATE, adoption_gate, guard_source_write, rsi_status_extras,
+)
+
 
 class PreCheckError(Exception):
 
@@ -610,6 +626,28 @@ __all__ = [
     "Tier",
     "WorldModel",
     "utc_now_iso",
+    # RSI 重构阶段 0-5 新增
+    "Verdict",
+    "is_adoptable",
+    "safe_verify",
+    "Liveness",
+    "build_heartbeat",
+    "heartbeat_liveness",
+    "FoldResult",
+    "semantic_fold",
+    "RewardLevel",
+    "RewardSignal",
+    "VerifiableReward",
+    "AnchorRegistry",
+    "should_adopt_with_anchors",
+    "CostRecord",
+    "EvolutionBudget",
+    "GodelGuard",
+    # RSI 重构统一接线层
+    "ADOPTION_HONESTY_GATE",
+    "adoption_gate",
+    "guard_source_write",
+    "rsi_status_extras",
 ]
 
 

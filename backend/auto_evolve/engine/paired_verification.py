@@ -270,3 +270,23 @@ def evaluate_source_machine_gate(
             return True, "machine_verified_progressive_no_regression"
         return False, f"fitness_no_lift:{fitness.get('verdict')}"
     return True, "machine_verified_fitness"
+
+
+def adoption_honesty_rate(entries: list[dict[str, Any]]) -> float:
+    """采纳账面诚实率（SPEC-S1-M1）。
+
+    在所有 adopted=True 的条目中，实际有实质产出（非 no-op / 非被拒 / 非空）
+    的比例。复用 rsi_loop 的 _has_substantive_result 作为单一判据。
+    空样本返回 0.0（无可信采纳证据，保守）。
+    """
+    entries = entries or []
+    try:
+        from .rsi_loop import _has_substantive_result as _is_substantive
+    except Exception:  # noqa: BLE001
+        def _is_substantive(result: object) -> bool:
+            return bool(str(result or "").strip())
+    adopted = [e for e in entries if isinstance(e, dict) and e.get("adopted")]
+    if not adopted:
+        return 0.0
+    real = sum(1 for e in adopted if _is_substantive(e.get("result", "")))
+    return round(real / len(adopted), 4)

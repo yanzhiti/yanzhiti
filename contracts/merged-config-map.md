@@ -1,8 +1,8 @@
-# MERGED 配置映射与唯一真源契约（M6）
+# YANZHITI_DESK 配置映射与唯一真源契约（M6）
 
 - 日期：2026-12-27
 - 目标：明确 YANZHITIDESK10（桌面，`merged/desktop`）与 YANZHITI07（后端，`merged/backend`）在合并态下的关键配置归属，避免双真源漂移；本波只做最小接线与兼容，不做双向同步。
-- 适用范围：`MERGED/desktop`、`MERGED/backend`；不改变源仓 `YANZHITIDESK10` / `YANZHITI07`。
+- 适用范围：`YANZHITI_DESK/desktop`、`YANZHITI_DESK/backend`；不改变源仓 `YANZHITIDESK10` / `YANZHITI07`。
 
 ## 1. 唯一真源矩阵
 
@@ -14,12 +14,12 @@
 | 07 后端数据根 | DESK10 `getDataDir()/engines/yanzhiti07/`（`data/`、`secret/`、`logs/`、`node_modules` 无关） | sidecar `buildSidecarEnv` 注入；07 `constant.py` 的 `WORKING_DIR`/`SECRET_DIR` | 07 默认 `~/.yanzhiti` / `~/.yanzhiti.secret`（合并态禁止触达） | **唯一真源 = DESK10 数据目录子树**；通过 `YANZHITI_WORKING_DIR`/`YANZHITI_SECRET_DIR` 隔离；07 仓库根 `.env` 禁止随副本携带（`repo_env_not_allowed`） |
 | 桌面数据根 / 账号库 | DESK10 `YANZHITI_DATA_DIR ?? getUserDataDir()`（`desktop/apps/studio/src/bun/paths.ts`） | DESK10 SQLite（device/account）、backup、sidecar、control socket | 07 不直接读写 DESK10 SQLite | **唯一真源 = DESK10**；sidecar 只落在其 `engines/yanzhiti07/` 子树；不写 07 生产 `reports/`/账本 |
 | 07 后端鉴权 | 07 进程内 `YANZHITI_AUTH_ENABLED`（sidecar 固定注入 `false`，单机仅回环 `127.0.0.1`）；需开启时 token 存 DESK10 device 域加密项 `YANZHITI07_API_TOKEN` | sidecar `buildSidecarEnv`、`probeYanzhiti07RsiStatus`（Bearer 头） | 07 `app/auth.py`（`YANZHITI_AUTH_ENABLED`、JWT/多租户） | **默认唯一口径 = 回环单用户免鉴权**；如需鉴权，凭据唯一存放在 DESK10 加密 settings（`ENCRYPTED_KEYS`），不写 07 `.env`/不进日志/不进 RPC 回传 |
-| 07 Python 解释器 | DESK10 `settings` device 域 `YANZHITI07_PYTHON`（显式指定优先）；未指定时由 sidecar 按隔离副本优先级解析：`<repo>/.venv` → `<repo>/runtime/python` → `<MERGED>/runtime/python`（即 repo 同级 runtime）→ `<dataDir>/engines/yanzhiti07/.venv` → 系统 3.11–3.13 探测；env `YANZHITI07_PYTHON` 测试覆盖 | sidecar `resolve07Launch` | 07 `pyproject.toml requires-python 3.11–3.13` | **唯一真源 = DESK10 settings（显式）/检出目录（隔离 venv/runtime）**；`scripts/setup-merged-runtime.py` 可一键生成 `backend/.venv`（默认 `--system-site-packages` 省盘，D 盘不足自动落 C 盘 junction，不进 git）；不写系统 PATH、不建全局 venv；本机回退 `C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe`；启动时始终注入 `PYTHONPATH=<repo>/src` 覆盖系统 editable install |
-| 07 只读副本目录 | DESK10 `settings` device 域 `YANZHITI07_REPO_DIR`（测试环境变量 `YANZHITI07_REPO_DIR` 覆盖） | sidecar `resolve07Launch`（要求 `src/yanzhiti/app/_app.py`、拒绝 `.env`） | 07 仓库自身 | **唯一真源 = DESK10 settings**；合并态指向 `MERGED/backend` 或冻结只读副本 |
+| 07 Python 解释器 | DESK10 `settings` device 域 `YANZHITI07_PYTHON`（显式指定优先）；未指定时由 sidecar 按隔离副本优先级解析：`<repo>/.venv` → `<repo>/runtime/python` → `<YANZHITI_DESK>/runtime/python`（即 repo 同级 runtime）→ `<dataDir>/engines/yanzhiti07/.venv` → 系统 3.11–3.13 探测；env `YANZHITI07_PYTHON` 测试覆盖 | sidecar `resolve07Launch` | 07 `pyproject.toml requires-python 3.11–3.13` | **唯一真源 = DESK10 settings（显式）/检出目录（隔离 venv/runtime）**；`scripts/setup-merged-runtime.py` 可一键生成 `backend/.venv`（默认 `--system-site-packages` 省盘，D 盘不足自动落 C 盘 junction，不进 git）；不写系统 PATH、不建全局 venv；本机回退 `C:\Users\LML\AppData\Local\Programs\Python\Python313\python.exe`；启动时始终注入 `PYTHONPATH=<repo>/src` 覆盖系统 editable install |
+| 07 只读副本目录 | DESK10 `settings` device 域 `YANZHITI07_REPO_DIR`（测试环境变量 `YANZHITI07_REPO_DIR` 覆盖） | sidecar `resolve07Launch`（要求 `src/yanzhiti/app/_app.py`、拒绝 `.env`） | 07 仓库自身 | **唯一真源 = DESK10 settings**；合并态指向 `YANZHITI_DESK/backend` 或冻结只读副本 |
 | 07 模型可见性（只读） | DESK10 `getYanzhiti07SidecarView()`（运行中只读 GET 07 `/api/local-models/models`，失败回退 `/api/models`） | Desktop UI `Yanzhiti07SidecarCard`、`Gateway.listGatewayModelIdsForView()`（本地/静态可见模型） | 07 `app/routers/local_models.py`、`providers.py` | **只读展示，不合并模型目录/不改网关转发**；`/v1/models` 在 07 app 为 404；失败只降级提示 |
 | 07 模型网关上游/模型目录 | 07 `dual_model_gateway/config.yaml` / `providers/provider_manager.py`（独立配置文件） | 仅 07 gateway 进程 | 同左 | **合并态不合并模型目录**；不把 DESK10 `/v1/models` 与 07 `/v1/models` 并集、不 fallback；长期收敛到 backlog（见 §4） |
-| 07 RSI/Foundry 账本 | 07 `auto_evolve/engine/data/*`（生产账本不随 MERGED 携带；仅小体积配置/契约样本） | 07 `/api/rsi/status` 只读、`foundry_health.py --ledger` | 同左 | **DESK10 不写 07 账本**；sidecar 仅只读 `/api/rsi/status`；MERGED 的 `auto_evolve/engine/data` 不是生产真源，需外部传入账本 |
-| 遥测/健康端点 | 07 FastAPI 公开端点 `/api/healthz`（主）；`/api/health` 为 M7 新增兼容别名（同一语义，200） | sidecar 探活、e2e 探针、契约文档 | 07 `app/routers/healthz.py`（`router` + `health_alias_router`） | **唯一主探活 = `/api/healthz`**；sidecar 优先 `/api/healthz`、回退 `/api/health`；别名仅在 MERGED/backend 新增 |
+| 07 RSI/Foundry 账本 | 07 `auto_evolve/engine/data/*`（生产账本不随 YANZHITI_DESK 携带；仅小体积配置/契约样本） | 07 `/api/rsi/status` 只读、`foundry_health.py --ledger` | 同左 | **DESK10 不写 07 账本**；sidecar 仅只读 `/api/rsi/status`；YANZHITI_DESK 的 `auto_evolve/engine/data` 不是生产真源，需外部传入账本 |
+| 遥测/健康端点 | 07 FastAPI 公开端点 `/api/healthz`（主）；`/api/health` 为 M7 新增兼容别名（同一语义，200） | sidecar 探活、e2e 探针、契约文档 | 07 `app/routers/healthz.py`（`router` + `health_alias_router`） | **唯一主探活 = `/api/healthz`**；sidecar 优先 `/api/healthz`、回退 `/api/health`；别名仅在 YANZHITI_DESK/backend 新增 |
 
 ## 2. 桌面 settings device 域键（合并态唯一真源）
 

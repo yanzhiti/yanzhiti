@@ -1255,6 +1255,21 @@ class SourceCodeEvolutionExecutor:
             logger.warning(
                 "[SourceEvolution] 失败账本初始化失败（不影响进化）: %s", exc
             )
+        # ── RSI 重构 S5-M2/M4：可选写盘护栏（默认 None 直通，不改现有行为）──
+        # 通过 set_guardrails() 显式注入 anchor_registry / godel_guard 后，
+        # 门5 原子写入前会先过「锚点只读 + Gödel 复杂度/API 保全」护栏。
+        self._anchor_registry: Optional[Any] = None
+        self._godel_guard: Optional[Any] = None
+
+    def set_guardrails(self, anchor_registry: Any = None, godel_guard: Any = None) -> None:
+        """注入可选写盘护栏（S5-M2 锚点只读 / S5-M4 Gödel 护栏）。
+
+        未调用本方法时两个护栏均为 None，写盘路径行为与改造前完全一致。
+        """
+        if anchor_registry is not None:
+            self._anchor_registry = anchor_registry
+        if godel_guard is not None:
+            self._godel_guard = godel_guard
 
     def set_progress_callback(self, callback: Callable) -> None:
         """设置进度回调函数。"""
@@ -1710,6 +1725,25 @@ class SourceCodeEvolutionExecutor:
             result.checkpoint = cp
 
             # ── 门5: Apply — 原子写入 ──
+            # RSI 重构 S5-M2/M4：写盘前可选护栏（默认未注入 → 直接放行）。
+            # 若注入了 anchor_registry / godel_guard，锚点只读或结构变异
+            # 触线时拒绝写入并按既有失败路径回滚，不改变其它任何门。
+            if self._anchor_registry is not None or self._godel_guard is not None:
+                try:
+                    from .wiring import guard_source_write
+                    allowed, guard_reason = guard_source_write(
+                        self._anchor_registry, self._godel_guard, file_path, code,
+                    )
+                    if not allowed:
+                        result.success = False
+                        result.phase = EvolutionPhase.FAILED
+                        result.error_detail = f"写盘护栏拒绝: {guard_reason}"
+                        logger.warning("[SourceEvolution] 写盘护栏拒绝 %s: %s", file_path, guard_reason)
+                        if rollback_on_failure:
+                            self._rollback(result, cp, result.error_detail, file_path)
+                        return result
+                except Exception:  # noqa: BLE001 — 护栏异常不得破坏主流程（fail-open 到此为止，护栏内部已 fail-closed）
+                    pass
             self._update_progress(EvolutionPhase.APPLYING, 5, file_path=file_path)
             ok = self._deployer._atomic_write(file_path, code)
             if not ok:

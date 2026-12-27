@@ -8,7 +8,7 @@ REM 注意: watchdog.py 的 EXPECTED_DAEMON_MODEL 必须与下方 --model 一致
 REM       改模型时两处同步修改，否则 watchdog 判为旧配置自动重启。
 REM ============================================================
 
-cd /d d:\YANZHITI07
+cd /d D:\GIT\YANZHITI\YANZHITI_DESK\backend
 
 REM --- 编码 ---
 set "PYTHONUTF8=1"

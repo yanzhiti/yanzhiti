@@ -181,6 +181,25 @@ class ErrorLedger:
             source_negatives=[r.get("ts", "") for r in related],
             confidence=round(conf, 3),
         )
+        # RSI 重构 S3-M2：Pivot/Refine 决策环（可选，默认关闭）。
+        # 开启 YZT_SELFHEAL_PIVOT_REFINE=1 后，按「错误类型 + 因果置信度」
+        # 决定 pivot/refine/observe，写入候选的策略字段供下游消费；
+        # observe（因果证据不足）时不改 remedy，避免盲目修复。
+        if os.environ.get("YZT_SELFHEAL_PIVOT_REFINE") == "1":
+            try:
+                decider = getattr(self, "_pivot_decider", None)
+                if decider is None:
+                    decider = PivotRefineDecider()
+                    self._pivot_decider = decider
+                err_type = signature.split(":")[0] if ":" in signature else str(related[0].get("tool_name", "")) if related else ""
+                strategy = decider.decide(err_type, causal_confidence=conf)
+                cand.pivot_strategy = strategy  # type: ignore[attr-defined]
+                if strategy == "observe":
+                    logger.info("[PivotRefine] 因果置信度不足/未知类型，observe 不盲目修复 sig=%s", signature)
+                else:
+                    logger.info("[PivotRefine] 决策=%s sig=%s conf=%.2f", strategy, signature, conf)
+            except Exception:  # noqa: BLE001 — no_raise
+                pass
         self._cand.append(cand.__dict__)
         logger.info("自愈反思产出候选 sig=%s conf=%.2f", signature, conf)
         return cand

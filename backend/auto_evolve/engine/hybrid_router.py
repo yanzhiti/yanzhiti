@@ -74,6 +74,14 @@ class HybridRouter:
             return Tier.RULE
         return Tier.LIGHT
 
+    def _semantic_router(self):
+        """延迟构造 SemanticRouter（避免循环引用/无谓开销）。"""
+        router = getattr(self, "_semantic_router_instance", None)
+        if router is None:
+            router = SemanticRouter()
+            self._semantic_router_instance = router
+        return router
+
     def report_heavy_failure(self) -> None:
         """重型模型调用失败时上报，累计触发失败转移。"""
         self._heavy_fail_streak += 1
