@@ -20,6 +20,14 @@
   <a href="./docs/OPEN_SOURCE_GROWTH.md">开源共建 / 增长计划</a>
 </p>
 
+
+> **能改自己源代码的 AI，但每次改动都要过机器门禁、检查点与回滚。**
+>
+> 一键复现 90 秒自进化 Demo（离线，无需模型）：
+> `python scripts/demo_self_evolution.py`
+>
+> [90 秒 Demo 脚本](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [自进化挑战/基准](./docs/SELF_EVOLUTION_CHALLENGE.md)
+
 ---
 
 ## 「衍」是什么意思？

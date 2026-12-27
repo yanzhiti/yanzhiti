@@ -20,6 +20,14 @@
   <a href="./docs/OPEN_SOURCE_GROWTH.md">Open-source growth plan</a>
 </p>
 
+
+> **An AI that can rewrite its own source code — with machine gates and rollback.**
+>
+> Reproduce the 90-second self-evolution demo offline (no model required):
+> `python scripts/demo_self_evolution.py`
+>
+> [90s Demo script](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Self-Evolution Challenge](./docs/SELF_EVOLUTION_CHALLENGE.md)
+
 ---
 
 ## What does “YAN” (衍) mean?

@@ -20,6 +20,13 @@
   <a href="./docs/OPEN_SOURCE_GROWTH.md">Kế hoạch phát triển mã nguồn mở</a>
 </p>
 
+
+> **AI có thể viết lại mã nguồn của chính nó — nhưng mọi thay đổi phải qua cổng máy, checkpoint và rollback.**
+>
+> Chạy lại demo tự tiến hóa 90 giây offline: `python scripts/demo_self_evolution.py`
+>
+> [Demo 90s](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Thách thức tự tiến hóa](./docs/SELF_EVOLUTION_CHALLENGE.md)
+
 ---
 
 ## Chữ “衍” có nghĩa gì?

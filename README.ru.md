@@ -20,6 +20,13 @@
   <a href="./docs/OPEN_SOURCE_GROWTH.md">План роста OSS</a>
 </p>
 
+
+> **ИИ, способный переписать свой исходный код — но каждое изменение проходит машинные ворота, чекпоинт и откат.**
+>
+> Воспроизведите 90-секундную демонстрацию офлайн: `python scripts/demo_self_evolution.py`
+>
+> [Демо 90с](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Челлендж самоэволюции](./docs/SELF_EVOLUTION_CHALLENGE.md)
+
 ---
 
 ## Что означает «衍» (янь)?

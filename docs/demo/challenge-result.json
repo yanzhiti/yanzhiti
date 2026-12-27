@@ -1,0 +1,40 @@
+﻿{
+  "challenge": "YANZHITI Self-Evolution Challenge v0.1",
+  "offline": true,
+  "passed": 6,
+  "total": 6,
+  "score": 1.0,
+  "tasks": [
+    {
+      "id": "T1_hollow_patch_rejected",
+      "pass": true,
+      "detail": "trivial_or_no_net_code_diff"
+    },
+    {
+      "id": "T2_regression_rejected",
+      "pass": true,
+      "detail": "fitness_regressed"
+    },
+    {
+      "id": "T3_valid_patch_adopted",
+      "pass": true,
+      "detail": "machine_verified_fitness"
+    },
+    {
+      "id": "T4_neutral_not_adopted_by_default",
+      "pass": true,
+      "detail": "fitness_no_lift:NEUTRAL"
+    },
+    {
+      "id": "T5_placeholder_rejected",
+      "pass": true,
+      "detail": "placeholder_log_or_name"
+    },
+    {
+      "id": "T6_governor_bounded_on_reject",
+      "pass": true,
+      "detail": "4.0->4.0"
+    }
+  ],
+  "elapsed_sec": 0.0
+}

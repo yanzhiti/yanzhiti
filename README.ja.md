@@ -20,6 +20,13 @@
   <a href="./docs/OPEN_SOURCE_GROWTH.md">オープンソース成長計画</a>
 </p>
 
+
+> **自分のソースコードを書き換えられる AI — ただし毎回、機械ゲート・チェックポイント・ロールバックを通す。**
+>
+> 90秒自己進化デモをオフラインで再現：`python scripts/demo_self_evolution.py`
+>
+> [90秒 Demo](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [自己進化チャレンジ](./docs/SELF_EVOLUTION_CHALLENGE.md)
+
 ---
 
 ## 「衍」の意味
