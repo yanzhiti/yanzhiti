@@ -20,6 +20,14 @@ python scripts/ci-gate.py
 
 门禁默认模式复用 `scripts/verify-merged.py`：桌面受影响测试、studio typecheck、vite build、backend `tests/unit/app`、auto_evolve 子集、跨栈 e2e 探针。全量桌面/auto_evolve 模式（`verify-merged.py --full`）不在门禁默认范围内。
 
+## 负向单测（M10）
+
+离线验证失败路径：setup 非零退出且 verify 被跳过、verify 非零退出（记录退出码）、verify 输出仅有 `OVERALL: FAIL` 或空输出时门禁失败。用临时假脚本替换 setup/verify，报告写入临时目录，不触碰真实账本或生产报告；仅用标准库 `unittest`，约 1 秒内完成：
+
+```powershell
+python tests/test_ci_gate_negative.py
+```
+
 ## 边界
 
 脚本不读取/写入密钥，不修改源仓 `YANZHITI07` / `YANZHITIDESK10`，不启停任何 daemon；测试数据根均隔离在系统临时目录。仓库内不存放任何密钥或生产数据。

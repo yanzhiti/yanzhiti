@@ -28,6 +28,7 @@ import { Spinner } from "@ui/spinner";
 import { rpcClient } from "@lib/rpc";
 import { useT } from "@stores/ui-lang";
 import { cn } from "@/mainview/lib/utils";
+import { RsiFoundryStatusPanel } from "./rsi-foundry-status-panel";
 
 function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return (
@@ -130,6 +131,7 @@ export function RsiScreen() {
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+        <RsiFoundryStatusPanel />
         {notice ? (
           <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">{notice}</div>
         ) : null}

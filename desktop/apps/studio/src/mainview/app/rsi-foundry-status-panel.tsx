@@ -1,0 +1,263 @@
+import { useQuery } from "@tanstack/react-query";
+import { ActivityIcon, AlertTriangleIcon, CheckIcon, PowerIcon, RefreshCwIcon } from "lucide-react";
+
+import { rpcClient } from "@lib/rpc";
+import { Button } from "@ui/button";
+import { useT } from "@stores/ui-lang";
+import { cn } from "@/mainview/lib/utils";
+
+const KNOWN_STATES = [
+  "disabled",
+  "stopped",
+  "starting",
+  "running",
+  "stopping",
+  "failed",
+  "unavailable",
+] as const;
+type SidecarUiState = (typeof KNOWN_STATES)[number];
+
+const STATE_CLS: Record<SidecarUiState, string> = {
+  running: "bg-success-emphasis/15 text-success-intense dark:text-success-strong",
+  starting: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  stopping: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  disabled: "bg-muted text-muted-foreground",
+  stopped: "bg-muted text-muted-foreground",
+  failed: "bg-destructive/10 text-destructive",
+  unavailable: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+};
+
+type RsiFoundryView = {
+  state: SidecarUiState;
+  reason: string;
+  port: number | null;
+  configuredPort: string;
+  mode: string;
+  health: { ok: boolean; status: number | null } | null;
+  rsi: {
+    ok: boolean;
+    status: number | null;
+    error: string;
+    phase: string;
+    running: string;
+    halted: string;
+    currentRound: string;
+    totalRounds: string;
+    tokensUsed: string;
+    budget: string;
+    heartbeat: string;
+  } | null;
+  error: string;
+};
+
+function asRecord(raw: unknown): Record<string, unknown> {
+  return raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+}
+
+function asText(raw: unknown): string {
+  return typeof raw === "string" ? raw : "";
+}
+
+function asNumber(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : null;
+}
+
+function normalizeState(raw: unknown): SidecarUiState {
+  return typeof raw === "string" && (KNOWN_STATES as readonly string[]).includes(raw)
+    ? (raw as SidecarUiState)
+    : "disabled";
+}
+
+function metricText(raw: unknown): string {
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === "boolean") return raw ? "true" : "false";
+  if (typeof raw === "string" && raw.trim()) return raw.trim().slice(0, 64);
+  return "-";
+}
+
+function parseView(raw: unknown): RsiFoundryView {
+  const root = asRecord(raw);
+  const status = asRecord(root.status);
+  const config = asRecord(root.config);
+  const healthRaw = asRecord(root.health);
+  const rsiRaw = asRecord(root.rsi);
+  const rsiData = asRecord(rsiRaw.data);
+  const hasHealth = root.health !== null && typeof root.health === "object";
+  const hasRsi = root.rsi !== null && typeof root.rsi === "object";
+  return {
+    state: normalizeState(status.state),
+    reason: asText(status.reason),
+    port: asNumber(status.port),
+    configuredPort: asText(config.port) || "8655",
+    mode: asText(config.mode) === "enabled" ? "enabled" : "disabled",
+    health: hasHealth ? { ok: healthRaw.ok === true, status: asNumber(healthRaw.status) } : null,
+    rsi: hasRsi
+      ? {
+          ok: rsiRaw.ok === true,
+          status: asNumber(rsiRaw.status),
+          error: asText(rsiRaw.error),
+          phase: metricText(rsiData.phase ?? rsiData.status),
+          running: metricText(rsiData.running),
+          halted: metricText(rsiData.halted),
+          currentRound: metricText(rsiData.current_round ?? rsiData.round),
+          totalRounds: metricText(rsiData.total_rounds),
+          tokensUsed: metricText(rsiData.tokens_used),
+          budget: metricText(rsiData.budget),
+          heartbeat: metricText(rsiData.ts ?? rsiData.heartbeat ?? rsiData.heartbeat_at),
+        }
+      : null,
+    error: asText(root.error),
+  };
+}
+
+/**
+ * 只读「RSI / Foundry 状态」面板：展示 YANZHITI07 侧车健康与 /api/rsi/status 关键字段。
+ * 数据仅走既有只读 RPC getYanzhiti07SidecarStatus；无写操作、无外部网络、无新依赖。
+ */
+export function RsiFoundryStatusPanel() {
+  const t = useT();
+  const statusQuery = useQuery({
+    queryKey: ["yanzhiti07-sidecar-status"],
+    queryFn: () => rpcClient.getYanzhiti07SidecarStatus(),
+    refetchInterval: 5000,
+  });
+  const view = parseView(statusQuery.data);
+  const endpoint = `http://127.0.0.1:${view.port ?? view.configuredPort}`;
+  const running = view.state === "running";
+  const degraded =
+    view.state === "failed" ||
+    view.state === "unavailable" ||
+    Boolean(view.error) ||
+    (running && (view.health?.ok === false || view.rsi?.ok === false));
+  const unconfigured = !running && view.state !== "failed" && view.state !== "unavailable";
+  const degradeReason =
+    (view.rsi?.ok === false ? view.rsi.error : "") ||
+    view.reason ||
+    view.error ||
+    "";
+  const cells: { label: string; value: string }[] = view.rsi?.ok
+    ? [
+        { label: t("rsiFoundry.phase"), value: view.rsi.phase },
+        { label: t("rsiFoundry.running"), value: view.rsi.running },
+        { label: t("rsiFoundry.halted"), value: view.rsi.halted },
+        { label: t("rsiFoundry.currentRound"), value: view.rsi.currentRound },
+        { label: t("rsiFoundry.totalRounds"), value: view.rsi.totalRounds },
+        { label: t("rsiFoundry.tokens"), value: `${view.rsi.tokensUsed} / ${view.rsi.budget}` },
+        { label: t("rsiFoundry.heartbeat"), value: view.rsi.heartbeat },
+      ]
+    : [];
+
+  return (
+    <div
+      className="rounded-lg border bg-card p-3"
+      data-testid="rsi-foundry-status-panel"
+      data-sidecar-state={view.state}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <ActivityIcon className="size-4 text-primary" />
+        <h2 className="text-sm font-medium">{t("rsiFoundry.title")}</h2>
+        <span
+          className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-[10px] font-medium text-muted-foreground"
+          data-testid="rsi-foundry-readonly"
+        >
+          {t("rsiFoundry.readOnly")}
+        </span>
+        <span
+          className={cn(
+            "inline-flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium",
+            STATE_CLS[view.state],
+          )}
+          data-testid="rsi-foundry-state"
+        >
+          {running ? <CheckIcon className="size-3" /> : <PowerIcon className="size-3" />}
+          {t(`settings.yanzhiti07.state.${view.state}`)}
+        </span>
+        <code className="truncate font-mono text-[11px] text-muted-foreground">
+          {running ? endpoint : t("settings.yanzhiti07.notConfigured")}
+        </code>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          className="ml-auto"
+          tooltip={t("rsiFoundry.refresh")}
+          disabled={statusQuery.isFetching}
+          data-testid="rsi-foundry-refresh"
+          onClick={() => {
+            void statusQuery.refetch();
+          }}
+        >
+          <RefreshCwIcon className={cn("size-3.5", statusQuery.isFetching && "animate-spin")} />
+        </Button>
+      </div>
+
+      {running && (
+        <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+              view.health?.ok
+                ? "bg-success-emphasis/15 text-success-intense dark:text-success-strong"
+                : "bg-destructive/10 text-destructive",
+            )}
+            data-testid="rsi-foundry-health"
+          >
+            {t("rsiFoundry.health")}:{" "}
+            {view.health?.ok ? t("settings.yanzhiti07.probeOk") : t("rsiFoundry.unreachable")}
+            {view.health?.status !== null && view.health?.status !== undefined
+              ? ` (HTTP ${view.health.status})`
+              : ""}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+              view.rsi?.ok
+                ? "bg-success-emphasis/15 text-success-intense dark:text-success-strong"
+                : "bg-destructive/10 text-destructive",
+            )}
+            data-testid="rsi-foundry-rsi"
+          >
+            {t("rsiFoundry.rsiStatus")}:{" "}
+            {view.rsi?.ok ? t("settings.yanzhiti07.probeOk") : t("rsiFoundry.unreachable")}
+            {view.rsi?.status !== null && view.rsi?.status !== undefined
+              ? ` (HTTP ${view.rsi.status})`
+              : ""}
+          </span>
+        </div>
+      )}
+
+      {running && cells.length > 0 && (
+        <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="rsi-foundry-cells">
+          {cells.map((cell) => (
+            <div key={cell.label} className="rounded-md border bg-muted/30 px-2.5 py-1.5">
+              <p className="text-[10px] text-muted-foreground">{cell.label}</p>
+              <p className="mt-0.5 truncate font-mono text-xs tabular-nums">{cell.value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {unconfigured && (
+        <p
+          className="mt-2 text-[11px] text-muted-foreground"
+          data-testid="rsi-foundry-unconfigured"
+        >
+          {t("rsiFoundry.unconfiguredHint")}
+        </p>
+      )}
+
+      {degraded && (
+        <div
+          className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300"
+          data-testid="rsi-foundry-degraded"
+        >
+          <AlertTriangleIcon className="mt-0.5 size-3 shrink-0" />
+          <span>
+            {t("rsiFoundry.degraded")}
+            {degradeReason ? ` (${degradeReason.slice(0, 160)})` : ""}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
