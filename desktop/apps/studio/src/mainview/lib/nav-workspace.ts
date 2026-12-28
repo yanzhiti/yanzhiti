@@ -50,8 +50,9 @@ export type WorkspaceApp = {
 export type Workspace = {
   id: WorkspaceId;
   labelKey: string;
+  /** 侧栏简短标签（避免英文长词在 64px rail 中截断）。 */
+  railLabelKey?: string;
   icon: LucideIcon;
-  /** 整个工作区仅开发者模式（VIP 名单 / 网络激活）可见。 */
   apps: WorkspaceApp[];
 };
 
@@ -95,6 +96,7 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "rsi",
     labelKey: "ws.rsi",
+    railLabelKey: "ws.rsi.rail",
     icon: DnaIcon,
     apps: [{ id: "rsi", labelKey: "apps.rsi", icon: DnaIcon }],
   },

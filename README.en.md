@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
-  <a href="https://github.com/yanzhiti/YanZhiTi">Repository</a> ·
+  <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
   <a href="LICENSE">MIT License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">Open-source growth plan</a>
 </p>
@@ -99,6 +99,14 @@ We believe the next generation of AI software is not a prettier chat box, but a 
 - Docs: `backend/auto_evolve/engine/ENGINE_README.md`.
 
 ---
+
+## 🔁 Self-Evolution (core highlight)
+
+Self-Evolution is not a settings page — it is the heart of YANZHITI. A local model proposes code patches, then an 「Observe → Reflect → Propose → Validate → Adopt / Rollback」 pipeline with 12 machine gates decides whether anything lands. Failures roll back automatically; wins accumulate as new capabilities.
+
+![Self-Evolution console (English UI)](docs/images/screenshot-self-evolution-en.png)
+
+*English UI: Self-Evolution console with evolution pipeline, control center, RSI/Foundry status and decision log.*
 
 ## 📸 Screenshots
 

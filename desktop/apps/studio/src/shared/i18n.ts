@@ -987,6 +987,7 @@ const zh: Record<string, string> = {
   "ws.create": "创作",
   "ws.knowledge": "知识",
   "ws.rsi": "自进化",
+  "ws.rsi.rail": "自进化",
   "ws.system": "系统",
   // Chat
   "chat.title": `${APP_DISPLAY_NAME} 对话`,
@@ -5847,6 +5848,7 @@ const en: Record<string, string> = {
   "ws.create": "Create",
   "ws.knowledge": "Knowledge",
   "ws.rsi": "Self-Evolution",
+  "ws.rsi.rail": "Evolve",
   "ws.system": "System",
   "chat.title": `${APP_DISPLAY_NAME} Chat`,
   "chat.aimStudio": APP_DISPLAY_NAME,

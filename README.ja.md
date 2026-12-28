@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
-  <a href="https://github.com/yanzhiti/YanZhiTi">Repository</a> ·
+  <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
   <a href="LICENSE">MIT License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">オープンソース成長計画</a>
 </p>

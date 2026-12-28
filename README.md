@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub 组织</a> ·
-  <a href="https://github.com/yanzhiti/YanZhiTi">GitHub 仓库</a> ·
+  <a href="https://github.com/yanzhiti/yanzhiti">GitHub 仓库</a> ·
   <a href="LICENSE">MIT License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">开源共建 / 增长计划</a>
 </p>
@@ -99,6 +99,14 @@
 - **文档**：`backend/auto_evolve/engine/ENGINE_README.md`。
 
 ---
+
+## 🔁 自进化（重点）
+
+自进化不是一个普通设置页，而是 YANZHITI 的核心能力：本地模型提出代码补丁，经过「观察 → 反思 → 提案 → 验证 → 采纳 / 回滚」流水线与 12 道机器门禁后才会落地；失败自动回滚，成功沉淀为新能力。
+
+![自进化控制台（中文界面）](docs/images/screenshot-self-evolution-zh.png)
+
+*中文界面实拍：自进化控制台 EVOLUTION PIPELINE / 控制中心 / RSI & Foundry 状态 / 决策记录*
 
 ## 📸 界面预览
 

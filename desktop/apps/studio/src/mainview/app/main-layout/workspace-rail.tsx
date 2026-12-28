@@ -118,6 +118,7 @@ export function WorkspaceRail() {
 
         {WORKSPACES.map((ws) => {
           const label = t(ws.labelKey);
+          const railLabel = t(ws.railLabelKey ?? ws.labelKey);
           // 设置是全页路由：此时只高亮「设置」入口，所在工作区不重复高亮
           //（两个蓝块会让人以为同时选中了两个页面）。
           const active = !inSettings && activeWs === ws.id;
@@ -129,8 +130,8 @@ export function WorkspaceRail() {
               onClick={() => handleClick(ws)}
             >
               <ws.icon className="size-5" strokeWidth={active ? 2.2 : 1.8} />
-              <span className="text-[10px] leading-none font-medium tracking-tight">
-                {label.length > 3 ? label.slice(0, 3) : label}
+              <span className="max-w-[56px] truncate text-center text-[10px] leading-none font-medium tracking-tight">
+                {railLabel}
               </span>
             </WorkspaceButton>
           );
@@ -145,8 +146,8 @@ export function WorkspaceRail() {
         >
           {/* 齿轮全应用只代表「设置」：system 工作区用盒子图标，这里统一用 lucide 齿轮 */}
           <SettingsIcon className="size-5" strokeWidth={1.8} />
-          <span className="text-[10px] leading-none font-medium tracking-tight">
-            {t("nav.settings").slice(0, 2)}
+          <span className="max-w-[56px] truncate text-center text-[10px] leading-none font-medium tracking-tight">
+            {t("nav.settings")}
           </span>
         </WorkspaceButton>
 
@@ -167,15 +168,15 @@ export function WorkspaceRail() {
                     label={authUser.displayName || authUser.name}
                     className="size-5 rounded-full object-cover"
                   />
-                  <span className="text-[10px] leading-none font-medium tracking-tight">
-                    {(authUser.displayName || authUser.name).slice(0, 2)}
+                  <span className="max-w-[56px] truncate text-center text-[10px] leading-none font-medium tracking-tight">
+                    {authUser.displayName || authUser.name}
                   </span>
                 </>
               ) : (
                 <>
                   <CircleUserRoundIcon className="size-5" strokeWidth={1.8} />
-                  <span className="text-[10px] leading-none font-medium tracking-tight">
-                    {t("auth.rail.login").slice(0, 2)}
+                  <span className="max-w-[56px] truncate text-center text-[10px] leading-none font-medium tracking-tight">
+                    {t("auth.rail.login")}
                   </span>
                 </>
               )}
