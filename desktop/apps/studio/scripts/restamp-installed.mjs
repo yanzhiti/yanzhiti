@@ -1,5 +1,5 @@
 /**
- * 直接给「已安装」的 YANZHITI DESK 重新打上当前 icon.ico 的钻石图标 + 版本资源。
+ * 直接给「已安装」的 YANZHITI 重新打上当前 icon.ico 的钻石图标 + 版本资源。
  *
  * 适用场景：stamp-brand.mjs 只覆盖 node_modules 源拷贝和仓库内 build 产物，
  * 永远碰不到 %LOCALAPPDATA%\com.xze.yanzhitidesk 里那份真正在跑的 exe。
@@ -70,8 +70,8 @@ const parts = String(pkg.version ?? "")
 const fileVersion = [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 0].join(".");
 const STRINGS = {
   CompanyName: "XINGZIER",
-  ProductName: "YANZHITI DESK",
-  FileDescription: "YANZHITI DESK",
+  ProductName: "YANZHITI",
+  FileDescription: "YANZHITI",
   LegalCopyright: "Copyright (c) 2026 XINGZIER - LML",
 };
 
@@ -85,7 +85,7 @@ if (!existsSync(iconPath)) {
 const targets = [
   join(installedRoot, "app", "bin", "bun.exe"),
   join(installedRoot, "app", "bin", "launcher.exe"),
-  join(installedRoot, "Uninstall YANZHITI DESK.exe"),
+  join(installedRoot, "Uninstall YANZHITI.exe"),
 ].filter(existsSync);
 
 if (targets.length === 0) {

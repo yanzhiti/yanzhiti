@@ -3,7 +3,7 @@ import { resolveControlSocket } from "./lib/yanzhiti-paths.mjs";
 const SOCK = await resolveControlSocket();
 if (!SOCK) {
   console.error(
-    "找不到运行中的 YANZHITI DESK 控制 socket。请确认应用已启动；" +
+    "找不到运行中的 YANZHITI 控制 socket。请确认应用已启动；" +
       "或用 YANZHITI_CONTROL_SOCKET / YANZHITI_DATA_DIR 显式指定。",
   );
   process.exit(1);

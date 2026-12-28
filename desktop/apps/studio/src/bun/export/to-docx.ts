@@ -373,7 +373,7 @@ export async function htmlToDocx(bodyHtml: string): Promise<Uint8Array> {
   const $ = load(bodyHtml || "", {}, false);
   const children = await blocksOf($, $.root()[0] as AnyNode, 0);
   const doc = new Document({
-    creator: "YANZHITI DESK",
+    creator: "YANZHITI",
     title: "Exported document",
     styles: {
       default: {

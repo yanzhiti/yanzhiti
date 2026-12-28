@@ -682,7 +682,7 @@ describe("归档不可信输入", () => {
         path: created.path,
         safety: false,
       }),
-    ).rejects.toThrow(/还没有 YANZHITI DESK 数据库/);
+    ).rejects.toThrow(/还没有 YANZHITI 数据库/);
   }, 60_000);
 
   test("删除只认备份文件：非备份文件即便目录对得上也拒绝", async () => {

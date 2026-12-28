@@ -9,7 +9,7 @@
  *   <app.name>-canary/Resources/app/node_modules/@napi-rs/canvas-win32-x64-msvc/skia.win32-x64-msvc.node
  *
  * 固定后缀已占 90 个字符（"-canary/Resources/app/" + node_modules 那段 + 文件名），
- * 于是 `app.name` 只剩 10 个字符的预算 —— "YANZHITI DESK"（13）会算到 103，
+ * 于是 `app.name` 只剩 10 个字符的预算 —— "YANZHITI"（13）会算到 103，
  * Windows/Linux 打包时 `assertPathsFitTar` 直接抛错。
  *
  * 显示名不参与任何文件路径，所以这里保留完整品牌名；bundle 目录名在

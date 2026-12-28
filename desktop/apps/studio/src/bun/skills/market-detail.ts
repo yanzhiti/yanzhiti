@@ -213,7 +213,7 @@ async function completeForTranslate(
         models.setProvider(
           createProvider({
             id: "yanzhiti-translate",
-            name: "YANZHITI DESK translate",
+            name: "YANZHITI translate",
             baseUrl: model.baseUrl,
             auth: {
               apiKey: {

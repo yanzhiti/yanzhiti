@@ -32,7 +32,7 @@ export function createTranscribeAudioTool(ctx: ToolContext): BuiltTool {
     name: "transcribe_audio",
     label: "Transcribe audio",
     description:
-      "Transcribe an audio file in the workspace to text using YANZHITI DESK's ASR engine " +
+      "Transcribe an audio file in the workspace to text using YANZHITI's ASR engine " +
       "(local whisper.cpp or configured cloud provider). Returns full text plus timestamped " +
       "segments with speaker labels when diarization succeeds. Use it for meeting notes, " +
       "voice memos, interviews: record/copy the audio into the workspace first, then transcribe. " +

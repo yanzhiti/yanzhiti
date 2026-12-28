@@ -13,7 +13,7 @@ REM   otherwise the client computes a budget from a 131072 window and
 REM   the server rejects the request as context overflow.
 REM ============================================================
 
-cd /d D:\GIT\YANZHITI\YANZHITI_DESK\backend
+cd /d D:\GIT\YANZHITI\YANZHITI\backend
 
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"

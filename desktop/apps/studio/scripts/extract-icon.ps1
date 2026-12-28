@@ -1,8 +1,8 @@
 # 提取 exe 关联图标并保存 PNG（放大 128x128），用于验证嵌入的图标。
 param(
-  [string]$Exe = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\build-w\dev-win-x64\YANZHITI-dev\bin\launcher.exe",
-  [string]$Out = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\exe-icon.png",
-  [string]$LogPath = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\exe-icon.log"
+  [string]$Exe = "D:\GIT\YANZHITI\YANZHITI\apps\studio\build-w\dev-win-x64\YANZHITI-dev\bin\launcher.exe",
+  [string]$Out = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\exe-icon.png",
+  [string]$LogPath = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\exe-icon.log"
 )
 $log = @()
 try {

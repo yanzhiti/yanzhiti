@@ -204,7 +204,7 @@ export async function readHeader(path: string): Promise<EncryptedHeader> {
   if (!parsed) throw new BackupPasswordError("不是本应用的加密备份文件");
   if (parsed.version > CONTAINER_VERSION) {
     throw new BackupPasswordError(
-      `加密备份由更新版本的应用创建（容器 v${parsed.version}），请先升级 YANZHITI DESK`,
+      `加密备份由更新版本的应用创建（容器 v${parsed.version}），请先升级 YANZHITI`,
     );
   }
   if (parsed.kdf !== KDF_SCRYPT)

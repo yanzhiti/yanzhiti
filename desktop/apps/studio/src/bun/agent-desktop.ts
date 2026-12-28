@@ -323,7 +323,7 @@ export function createDesktopTool(ctx: ToolContext, deps: DesktopToolDeps = {}):
             return textResult(msg);
           }
           case "notify": {
-            const title = params.title?.trim() || "YANZHITI DESK Agent";
+            const title = params.title?.trim() || "YANZHITI Agent";
             const body = params.body?.trim() || "";
             if (!body) return errorResult("notify 需要 body 参数（通知正文）。");
             const msg = await sendNotification(title, body, exec);

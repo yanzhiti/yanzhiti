@@ -1,6 +1,6 @@
 ---
 name: local-llm-ops
-description: YANZHITI DESK 本地大模型的日常运维：选引擎（llama.cpp / vLLM / SGLang / MLX）、切换与加载模型、无界面常驻运行、判断"卡了还是挂了"、显存不够时的处理顺序。当用户说「换个模型 / 加载 XX 模型 / 起个本地服务 / serve 起来 / 用 llama.cpp 还是 vLLM / 显存不够 / OOM / 服务器起不来 / 模型跑不动 / 帮我看看模型状态」时使用。Daily ops for local LLM serving in YANZHITI DESK: engine choice, model switching, headless serve, and VRAM triage.
+description: YANZHITI 本地大模型的日常运维：选引擎（llama.cpp / vLLM / SGLang / MLX）、切换与加载模型、无界面常驻运行、判断"卡了还是挂了"、显存不够时的处理顺序。当用户说「换个模型 / 加载 XX 模型 / 起个本地服务 / serve 起来 / 用 llama.cpp 还是 vLLM / 显存不够 / OOM / 服务器起不来 / 模型跑不动 / 帮我看看模型状态」时使用。Daily ops for local LLM serving in YANZHITI: engine choice, model switching, headless serve, and VRAM triage.
 ---
 
 # 本地模型运维

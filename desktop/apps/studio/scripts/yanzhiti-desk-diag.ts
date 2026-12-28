@@ -510,7 +510,7 @@ async function main(): Promise<void> {
   }
 
   console.log("=".repeat(72));
-  console.log("YANZHITI DESK 诊断报告（只读采集）");
+  console.log("YANZHITI 诊断报告（只读采集）");
   console.log("=".repeat(72));
   if (warnings.length) {
     console.log("\n⚠️ 需要注意");

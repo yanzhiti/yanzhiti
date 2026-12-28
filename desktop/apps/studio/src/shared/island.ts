@@ -35,7 +35,7 @@ export const ISLAND_CANVAS = { width: 960, height: 270 } as const; // 参考画�
 export const ISLAND_CANVAS_CORE_W = 640; // 参考里岛体定位宽度
 
 /**
- * 尺寸按 YANZHITI DESK 的字号体系重算，不沿用参考项目的 163×30：
+ * 尺寸按 YANZHITI 的字号体系重算，不沿用参考项目的 163×30：
  * 中文最小 11px + Lucide 14px 图标，需要 32px 高才不挤。
  */
 export const ISLAND_BAR = { width: 168, height: 32 } as const;

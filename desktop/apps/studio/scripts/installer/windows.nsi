@@ -1,7 +1,7 @@
-﻿; YANZHITI DESK — Windows NSIS 图形安装器
+﻿; YANZHITI — Windows NSIS 图形安装器
 ; 替代 electrobun 自带的控制台解包 Setup：
 ;   ✅ 中文图形界面（欢迎页 → 安装进度 → 完成页）
-;   ✅ 完成页「立即运行 YANZHITI DESK」勾选框
+;   ✅ 完成页「立即运行 YANZHITI」勾选框
 ;   ✅ 桌面 + 开始菜单快捷方式
 ;   ✅ 控制面板「应用和功能」卸载注册（HKCU，无需管理员）
 ;   ✅ 卸载保留用户数据（数据库/模型/设置），只删程序本体
@@ -35,7 +35,7 @@ SetCompressor /SOLID lzma
   !define OUTFILE "..\..\build\stable-win-x64\YANZHITI-Setup.exe"
 !endif
 
-!define APP_NAME      "YANZHITI DESK"
+!define APP_NAME      "YANZHITI"
 ; 短名 = Electrobun app.name（ustar 100 字节路径预算约束，见 brand.ts）。
 ; 桌面快捷方式必须用短名：Electrobun 更新器每次更新后都会用 version.json 的
 ; name 重建 $DESKTOP\YANZHITI.lnk —— NSIS 若用完整名就会与之并存出现 2 个。

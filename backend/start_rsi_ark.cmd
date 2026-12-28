@@ -8,7 +8,7 @@ REM   deepseek-v4-pro / deepseek-v4-flash / doubao-seed-evolving
 REM   (doubao-seed-2.0-lite 不支持 plan 端点, 已排除)
 REM ============================================================
 
-cd /d D:\GIT\YANZHITI\YANZHITI_DESK\backend
+cd /d D:\GIT\YANZHITI\YANZHITI\backend
 
 REM --- 编码 ---
 set "PYTHONUTF8=1"

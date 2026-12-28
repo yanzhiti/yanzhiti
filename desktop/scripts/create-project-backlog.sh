@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# YANZHITI DESK — 把 ROADMAP 任务一键同步到 GitHub Projects (Projects v2)
+# YANZHITI — 把 ROADMAP 任务一键同步到 GitHub Projects (Projects v2)
 #
 # 用法：
 #   1) 先登录：  gh auth login        （选择 GitHub.com，登录方式任选；默认 token 权限即够）
@@ -14,7 +14,7 @@ set -euo pipefail
 # 并把卡片挂到 Projects v2 上，写错了会建到别人的仓库里去。
 OWNER="your-company"
 REPO="$OWNER/YANZHITI-DESK"
-PROJECT_TITLE="YANZHITI DESK 迭代规划"
+PROJECT_TITLE="YANZHITI 迭代规划"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$SCRIPT_DIR/backlog.tsv"
 MODE="issues"   # issues | drafts

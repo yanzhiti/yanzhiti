@@ -64,7 +64,7 @@ function runSync(
 async function main(): Promise<void> {
   const totalStart = Date.now();
   console.log("=".repeat(72));
-  console.log("YANZHITI DESK 发布前冒烟门禁");
+  console.log("YANZHITI 发布前冒烟门禁");
   console.log("=".repeat(72));
 
   // ── Phase 1: typecheck ──────────────────────────────────────────────

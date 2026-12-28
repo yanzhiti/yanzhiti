@@ -4,7 +4,7 @@ import type { SpawnOptions, Subprocess, SyncSubprocess } from "bun";
  * 统一的子进程入口：全仓库所有 spawn 都必须走这里，**不许直接调 `Bun.spawn` /
  * `Bun.spawnSync`**（门禁见 `bun/proc-gate.test.ts`）。
  *
- * 为什么要有这层：YANZHITI DESK 是 GUI 程序（webview 窗口），主进程自身没有控制台。
+ * 为什么要有这层：YANZHITI 是 GUI 程序（webview 窗口），主进程自身没有控制台。
  * Windows 上拉起任何控制台子系统的外部程序（git / nvidia-smi / reg / curl /
  * powershell / python / llama-server…）时，系统会为子进程新建一个控制台窗口，
  * 子进程一退出窗口立即消失 —— 用户看到的就是"打开应用后终端闪一下"。仪表盘 2s

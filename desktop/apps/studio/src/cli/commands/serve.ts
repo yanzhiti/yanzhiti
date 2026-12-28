@@ -66,7 +66,7 @@ export async function cmdServe(parsed: ParsedArgs) {
   if (Object.keys(updates).length) settingsMod.updateSettings(updates);
 
   const activeEngine = settingsMod.getSetting("INFERENCE_ENGINE") || "llama.cpp";
-  console.log(`YANZHITI DESK serve — ${activeEngine}`);
+  console.log(`YANZHITI serve — ${activeEngine}`);
   console.log(`数据目录：${dataDir}`);
   console.log("Ctrl+C 停止\n");
 

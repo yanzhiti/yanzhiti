@@ -94,7 +94,7 @@
 ## 🧭 Структура
 
 ```text
-YANZHITI_DESK/
+YANZHITI/
 ├─ backend/        # FastAPI, auto_evolve, rsi_kernel
 ├─ desktop/        # Electrobun desktop app
 ├─ contracts/      # API/config контракты

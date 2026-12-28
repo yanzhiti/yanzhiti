@@ -1503,7 +1503,7 @@ export const DEFAULTS: Record<SettingsKey, string> = {
   // 自进化专用云模型：默认空 = 用本地模型（不出网）；配了云厂商+模型则用云端跑进化。
   AGENT_EVOLVE_PROVIDER_ID: "",
   AGENT_EVOLVE_PROVIDER_MODEL: "",
-  // 外部通知回调：留空 = 关闭（默认）。示例：notify-send YANZHITI DESK / 自写脚本
+  // 外部通知回调：留空 = 关闭（默认）。示例：notify-send YANZHITI / 自写脚本
   AGENT_NOTIFY_COMMAND: "",
   // 生命周期 hooks：留空 = 关闭（默认）。示例：
   // [{"event":"user_prompt_submit","command":"scripts/context.sh"}]

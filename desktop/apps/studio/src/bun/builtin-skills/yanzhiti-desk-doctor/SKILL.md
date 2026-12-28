@@ -1,9 +1,9 @@
 ---
 name: yanzhiti-desk-doctor
-description: 诊断 YANZHITI DESK 桌面应用（本仓库）在运行时出的问题 —— 生图 / 生视频 / 语音合成 / 语音识别 / OCR / 翻译失败、推理服务器起不来或中途挂掉、模型 / 引擎下载卡住、Agent 不干活或答非所问、聊天无响应、图片音频预览 404、网关不通、数据库迁移失败、应用闪退。当用户说「XX 功能不好使 / 报错了 / 没反应 / 帮我看看什么问题 / 排查一下 / 诊断 / 定位 bug」，或贴出一段应用里的报错、空白气泡、失败截图时使用。Diagnose any YANZHITI DESK runtime failure from real evidence (logs, DB rows, control socket, CLI) and tell the user how to fix it — or that it needs a code fix / upgrade.
+description: 诊断 YANZHITI 桌面应用（本仓库）在运行时出的问题 —— 生图 / 生视频 / 语音合成 / 语音识别 / OCR / 翻译失败、推理服务器起不来或中途挂掉、模型 / 引擎下载卡住、Agent 不干活或答非所问、聊天无响应、图片音频预览 404、网关不通、数据库迁移失败、应用闪退。当用户说「XX 功能不好使 / 报错了 / 没反应 / 帮我看看什么问题 / 排查一下 / 诊断 / 定位 bug」，或贴出一段应用里的报错、空白气泡、失败截图时使用。Diagnose any YANZHITI runtime failure from real evidence (logs, DB rows, control socket, CLI) and tell the user how to fix it — or that it needs a code fix / upgrade.
 ---
 
-# YANZHITI DESK 排障
+# YANZHITI 排障
 
 目标：**用证据定位到具体原因，再给出可执行的修复动作**。
 

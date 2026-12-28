@@ -1862,7 +1862,7 @@ function createKnowledgeSearch(): BuiltTool {
     name: "knowledge_search",
     label: "Knowledge search",
     description:
-      "Search the user's local knowledge bases (documents / notes / web pages imported in YANZHITI DESK). " +
+      "Search the user's local knowledge bases (documents / notes / web pages imported in YANZHITI). " +
       "Use it when the task may relate to materials the user stored locally, before searching the web.",
     parameters: Type.Object({
       query: Type.String({ description: "Search query — natural language is fine." }),

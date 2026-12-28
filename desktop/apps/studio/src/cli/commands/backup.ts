@@ -299,7 +299,7 @@ async function cmdRestore(parsed: ParsedArgs): Promise<void> {
   if (!file) return;
   if (await isAppRunning()) {
     console.error(
-      "YANZHITI DESK 正在运行，恢复需要独占数据库。\n" +
+      "YANZHITI 正在运行，恢复需要独占数据库。\n" +
         "请先退出应用，或直接在应用内「设置 → 数据 → 备份与恢复」中恢复（那里可以看进度、跑完自动刷新界面）。",
     );
     process.exitCode = 1;

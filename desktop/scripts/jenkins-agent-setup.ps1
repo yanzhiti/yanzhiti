@@ -1,4 +1,4 @@
-# jenkins-agent-setup.ps1 — YANZHITI DESK Jenkins Windows Agent 环境准备脚本
+# jenkins-agent-setup.ps1 — YANZHITI Jenkins Windows Agent 环境准备脚本
 #
 # 用途：在 Windows Agent 节点上安装发布所需的全局工具链。
 # 以管理员权限运行。
@@ -153,7 +153,7 @@ foreach ($tool in $tools) {
 
 Write-Host ""
 if ($allOk) {
-    Write-Host "✅ 所有工具已就绪，Agent 可以运行 YANZHITI DESK 发布 Pipeline" -ForegroundColor Green
+    Write-Host "✅ 所有工具已就绪，Agent 可以运行 YANZHITI 发布 Pipeline" -ForegroundColor Green
 } else {
     Write-Host "❌ 部分工具缺失，请检查上方错误信息" -ForegroundColor Red
     exit 1

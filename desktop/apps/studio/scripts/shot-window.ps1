@@ -1,6 +1,6 @@
 # 截取 YANZHITI 窗口（PrintWindow + PW_RENDERFULLCONTENT），用于闭环验证界面。
 param(
-  [string]$OutPath = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\app-shot.png",
+  [string]$OutPath = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\app-shot.png",
   [string]$TitleLike = "YANZHITI"
 )
 

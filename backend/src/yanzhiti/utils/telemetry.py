@@ -35,7 +35,7 @@ def _detect_install_method() -> str:
 
     if EnvVarLoader.get_bool("YANZHITI_RUNNING_IN_CONTAINER"):
         return "docker"
-    if EnvVarLoader.get_bool("YANZHITI_DESKTOP_APP"):
+    if EnvVarLoader.get_bool("YANZHITITOP_APP"):
         return "desktop"
     return "pip"
 

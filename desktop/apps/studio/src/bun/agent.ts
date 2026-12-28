@@ -950,11 +950,11 @@ export function createAgentModels() {
   models.setProvider(
     createProvider({
       id: "yanzhiti-desk",
-      name: "YANZHITI DESK",
+      name: "YANZHITI",
       baseUrl: model.baseUrl,
       auth: {
         apiKey: {
-          name: "YANZHITI DESK inference server",
+          name: "YANZHITI inference server",
           resolve: async () => {
             const key = getSetting("VLLM_API_KEY");
             // 有 key → 原样返回；无 key（"EMPTY" 哨兵或空）→ undefined。
@@ -986,11 +986,11 @@ export function refreshAgentModels(models: ReturnType<typeof createModels>) {
   models.setProvider(
     createProvider({
       id: "yanzhiti-desk",
-      name: "YANZHITI DESK",
+      name: "YANZHITI",
       baseUrl: model.baseUrl,
       auth: {
         apiKey: {
-          name: "YANZHITI DESK inference server",
+          name: "YANZHITI inference server",
           resolve: async () => {
             const key = getSetting("VLLM_API_KEY");
             return {
@@ -1735,7 +1735,7 @@ export function buildSystemPrompt(
     // fail-open：getSetting 异常时保留全部准则
   }
   const sections = [
-    "你是 YANZHITI DESK 内置的衍智体（YANZHITI）—— 由行自迩公司（XINGZIER）开发、不断学习衍化的智能体，在用户本机工作区里执行任务。",
+    "你是 YANZHITI 内置的衍智体（YANZHITI）—— 由行自迩公司（XINGZIER）开发、不断学习衍化的智能体，在用户本机工作区里执行任务。",
     IDENTITY_SYSTEM_PROMPT,
     `工作区根目录：${workspace}`,
     `运行环境：${os.type()} ${os.release()}（${os.arch()}），shell：${(() => {
@@ -3320,7 +3320,7 @@ async function runSubagent(opts: {
                 .replaceAll("{task}", opts.prompt),
             ]
           : [
-              `你是 YANZHITI DESK 的子智能体，被主 Agent 派来${opts.subagentType === "explore" ? "调研" : "执行"}一个子任务。`,
+              `你是 YANZHITI 的子智能体，被主 Agent 派来${opts.subagentType === "explore" ? "调研" : "执行"}一个子任务。`,
               `工作区根目录：${opts.workspace}`,
               "你只有一个回合的上下文：直接用工具把事做完，然后给出结论。",
               "最终答复必须自包含（主 Agent 看不到你的中间过程），先给结论再给关键证据（文件:行号）。",

@@ -10,7 +10,7 @@ import { useT } from "@stores/ui-lang";
 import { cn } from "@/mainview/lib/utils";
 
 /**
- * llama.cpp 引擎一键安装/更新（YANZHITI DESK 专有，上游没有这块）。
+ * llama.cpp 引擎一键安装/更新（YANZHITI 专有，上游没有这块）。
  *
  * 设置 → 本地模型页的「引擎状态」安装行：自动解析 llama.cpp 最新带二进制的
  * nightly release，下载解压到用户引擎目录；启动时按 内置引擎 → 用户目录安装

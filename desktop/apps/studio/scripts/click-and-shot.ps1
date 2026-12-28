@@ -1,7 +1,7 @@
 param(
     [double]$Rx,
     [double]$Ry,
-    [string]$OutPng = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\app-shot.png"
+    [string]$OutPng = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\app-shot.png"
 )
 # 通过 Get-Process 找 YANZHITI 窗口 -> DWM 边界 -> 比例坐标点击 -> PrintWindow 截屏。
 Add-Type -AssemblyName System.Drawing

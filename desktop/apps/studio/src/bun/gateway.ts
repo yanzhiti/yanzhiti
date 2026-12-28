@@ -2237,10 +2237,10 @@ function openApiSpec(): Record<string, unknown> {
   return {
     openapi: "3.0.2",
     info: {
-      title: "YANZHITI DESK Local Gateway",
+      title: "YANZHITI Local Gateway",
       version: "1.1.0",
       description:
-        "YANZHITI DESK 统一模型网关。聚合本机推理后端（llama.cpp / vLLM / SGLang、whisper-server、audio.cpp TTS）" +
+        "YANZHITI 统一模型网关。聚合本机推理后端（llama.cpp / vLLM / SGLang、whisper-server、audio.cpp TTS）" +
         "与已配置的云端 OpenAI 兼容 API，提供 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三套对话协议，" +
         "以及 TTS / ASR 端点，另有共享记忆与本地素材库（图片 / 语音 / 视频）查询端点。" +
         "设置 GATEWAY_API_KEY 后 /v1/* 端点需要 Bearer Token 或 x-api-key 鉴权。",
@@ -2267,7 +2267,7 @@ function openApiSpec(): Record<string, unknown> {
         get: {
           summary: "检索共享记忆",
           description:
-            "按关键词检索（`q`，命中累计热度）或按分类列出（`category`）。所有 Agent（YANZHITI DESK 内置 / CLI / MCP 接入方）共享同一份记忆库。",
+            "按关键词检索（`q`，命中累计热度）或按分类列出（`category`）。所有 Agent（YANZHITI 内置 / CLI / MCP 接入方）共享同一份记忆库。",
           parameters: [
             {
               name: "q",
@@ -2352,7 +2352,7 @@ function openApiSpec(): Record<string, unknown> {
       },
       "/mcp": {
         post: {
-          summary: "YANZHITI DESK MCP 端点（Streamable HTTP）",
+          summary: "YANZHITI MCP 端点（Streamable HTTP）",
           description:
             "JSON-RPC 2.0：initialize / tools/list / tools/call。工具：kb_search / kb_list（知识库检索）+ memory_search / memory_save / memory_forget / memory_list（共享记忆读写，写入自动判重合并）+ media_search（本地素材库检索，只读）。任何 MCP 客户端把本端点配置为远程（type=http）服务器即可使用；浏览器直接打开（GET）为调试工作台。",
           responses: { "200": { description: "JSON-RPC 响应" } },
@@ -2607,7 +2607,7 @@ function swaggerUiHtml(): string {
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>YANZHITI DESK Local Gateway — API Docs</title>
+  <title>YANZHITI Local Gateway — API Docs</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"/>
   <style>body { margin: 0; }</style>
 </head>
@@ -2635,7 +2635,7 @@ function redocHtml(): string {
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>YANZHITI DESK Local Gateway — ReDoc</title>
+  <title>YANZHITI Local Gateway — ReDoc</title>
   <style>body { margin: 0; padding: 0; }</style>
 </head>
 <body>
@@ -2738,7 +2738,7 @@ async function route(req: Request): Promise<Response> {
   switch (path) {
     case "/":
       return json({
-        name: "YANZHITI DESK Local Gateway",
+        name: "YANZHITI Local Gateway",
         docs: "/docs",
         redoc: "/redoc",
         openapi: "/openapi.json",
@@ -2802,7 +2802,7 @@ async function route(req: Request): Promise<Response> {
     case "/v1/media":
       if (req.method !== "GET") return apiError(405, "Method Not Allowed");
       return await handleMediaSearch(url);
-    // YANZHITI DESK MCP 服务（Streamable HTTP）：知识库检索 + 共享记忆读写 + 素材检索。
+    // YANZHITI MCP 服务（Streamable HTTP）：知识库检索 + 共享记忆读写 + 素材检索。
     case "/mcp":
       return handleMcpRequest(req);
     default: {

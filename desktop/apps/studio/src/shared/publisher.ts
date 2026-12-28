@@ -7,7 +7,7 @@
 
 export const REGISTERED_PUBLISHER = "XINGZIER";
 export const LEGAL_ENTITY_CN = "深圳市行自迩科技有限公司";
-export const PRODUCT_DISPLAY_NAME = "YANZHITI DESK";
+export const PRODUCT_DISPLAY_NAME = "YANZHITI";
 export const BUNDLE_SHORT_NAME = "YANZHITI";
 export const IDENTIFIER = "com.xze.yanzhitidesk";
 export const LEGAL_COPYRIGHT = `Copyright (c) 2026 ${REGISTERED_PUBLISHER} - LML`;

@@ -15,7 +15,7 @@
  *      （同一个模块，不是复制一份逻辑）。
  *
  * 可传入显式目录（安装器把 $DESKTOP / $SMPROGRAMS 传进来，测试传临时目录）：
- *   bun stamp-shortcuts.ts "C:\\...\\Desktop" "C:\\...\\Programs\\YANZHITI DESK"
+ *   bun stamp-shortcuts.ts "C:\\...\\Desktop" "C:\\...\\Programs\\YANZHITI"
  * 不传参时按 `candidateShortcuts()` 的默认目录枚举。
  *
  * 退出码：有错误时 1（安装器只警告不中断，运行期自愈仍会兜底）。

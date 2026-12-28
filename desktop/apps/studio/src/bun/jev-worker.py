@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """JEV（校准评估引擎）常驻 worker —— 把开源 reward model 变成「封闭选择题概率分布」服务。
 
-为什么会有这个文件：YANZHITI DESK 的浏览器操作决策器（Policy Facade）与 MoA 进度
+为什么会有这个文件：YANZHITI 的浏览器操作决策器（Policy Facade）与 MoA 进度
 验证器都需要一个「给定上下文 + 候选集 → 校准概率分布」的评估器（原型为闭源 JEV
 System One API）。这里用开源 Skywork-Reward-V2（Qwen3 序列分类头 reward model，
 本仓库默认内置 Skywork/Skywork-Reward-V2-Qwen3-0.6B）在本地完整复刻该能力：

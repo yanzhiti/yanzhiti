@@ -361,7 +361,7 @@ export function openDownloadPage(): void {
 // ---------- 启动兜底入口 ----------
 
 const DIALOG_TEXT = [
-  "YANZHITI DESK 检测到这台电脑缺少 Microsoft Edge WebView2 运行时，",
+  "YANZHITI 检测到这台电脑缺少 Microsoft Edge WebView2 运行时，",
   "缺少它窗口只能显示空白页面（这是启动无内容的直接原因）。",
   "",
   "点「是」：立即自动安装（需联网，约 1-2 分钟，请在弹出的权限确认中选择「是」）；",
@@ -388,7 +388,7 @@ export function ensureWebView2RuntimeOrExit(): void {
     },
   });
 
-  const choice = nativeMessageBox(DIALOG_TEXT, "YANZHITI DESK — 缺少 WebView2 运行时");
+  const choice = nativeMessageBox(DIALOG_TEXT, "YANZHITI — 缺少 WebView2 运行时");
   if (choice === IDYES) {
     const result = installWebView2Runtime();
     if (result.ok) return; // 装好了，继续正常启动
@@ -400,8 +400,8 @@ export function ensureWebView2RuntimeOrExit(): void {
   if (!refused) {
     nativeMessageBox(
       "自动安装没有成功（可能拒绝了权限确认或网络不可用）。\n" +
-        "已为你打开微软官方下载页：下载「Evergreen Bootstrapper / 独立安装程序」安装后，重新打开 YANZHITI DESK 即可。",
-      "YANZHITI DESK — WebView2 安装未完成",
+        "已为你打开微软官方下载页：下载「Evergreen Bootstrapper / 独立安装程序」安装后，重新打开 YANZHITI 即可。",
+      "YANZHITI — WebView2 安装未完成",
     );
   }
   process.exit(1);

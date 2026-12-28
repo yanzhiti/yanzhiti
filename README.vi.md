@@ -94,7 +94,7 @@ Chúng tôi tin thế hệ phần mềm AI tiếp theo không phải là một h
 ## 🧭 Cấu trúc
 
 ```text
-YANZHITI_DESK/
+YANZHITI/
 ├─ backend/        # FastAPI, auto_evolve, rsi_kernel
 ├─ desktop/        # Ứng dụng Electrobun desktop
 ├─ contracts/      # Hợp đồng API/cấu hình

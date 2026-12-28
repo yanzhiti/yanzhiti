@@ -251,7 +251,7 @@ function matchesStem(name: string): boolean {
 
 /**
  * 默认扫描目录。用**枚举目录 + 文件名前缀过滤**而不是硬编码文件列表：
- * NSIS 建的是 `$SMPROGRAMS\YANZHITI DESK\YANZHITI DESK.lnk`，更新器重建的是
+ * NSIS 建的是 `$SMPROGRAMS\YANZHITI\YANZHITI.lnk`，更新器重建的是
  * `$DESKTOP\YANZHITI.lnk`，dev 实例还会在 Programs 根放一个 —— 列表很容易漏。
  * 额外覆盖公共桌面、OneDrive 重定向的桌面、以及「固定到任务栏」的 pinned 目录。
  */
@@ -271,7 +271,7 @@ function defaultShortcutDirs(): string[] {
       : "",
   ].filter(Boolean);
 
-  // 开始菜单程序组的一级子目录（NSIS 会建 Programs\YANZHITI DESK\）。
+  // 开始菜单程序组的一级子目录（NSIS 会建 Programs\YANZHITI\）。
   if (programs && existsSync(programs)) {
     try {
       for (const entry of readdirSync(programs, { withFileTypes: true })) {

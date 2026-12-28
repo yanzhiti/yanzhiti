@@ -88,7 +88,7 @@ export function buildFeaturePrompt(ctx: FoundryContext): string {
     .map((s) => `- gate=${s.gate} target=${s.target} 意图=${s.intent || "—"}（${s.count} 次）`)
     .join("\n") || "（无）";
   const features = ctx.existingFeatures.map((f) => `- ${f.name}: ${f.capability}`).join("\n") || "（能力库为空）";
-  return `你是 YANZHITI DESK 源码自进化引擎的「能力工坊（Feature Foundry）」。
+  return `你是 YANZHITI 源码自进化引擎的「能力工坊（Feature Foundry）」。
 任务：基于系统自己最近的评估日志，**发明一项新的、小而完整的纯函数能力**（不是修 bug，而是造一个新工具），
 并附上确定性的验收用例（输入 → 期望输出）。
 

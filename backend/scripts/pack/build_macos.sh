@@ -64,7 +64,7 @@ LOG="$HOME/.yanzhiti/desktop.log"
 unset PYTHONPATH
 export PYTHONHOME="$ENV_DIR"
 export PYTHONNOUSERSITE=1
-export YANZHITI_DESKTOP_APP=1
+export YANZHITITOP_APP=1
 
 # Preserve system PATH for accessing system commands (e.g. imsg, brew)
 # Prepend packaged env/bin so packaged Python takes precedence

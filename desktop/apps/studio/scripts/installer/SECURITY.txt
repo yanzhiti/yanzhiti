@@ -1,12 +1,12 @@
-YANZHITI DESK 安全说明
+YANZHITI 安全说明
 =======================
 
 发布者：XINGZIER（深圳市行自迩科技有限公司）
-产品：YANZHITI DESK — 本地大模型桌面工作站
+产品：YANZHITI — 本地大模型桌面工作站
 
 为什么杀毒软件可能报警？
 ------------------------
-YANZHITI DESK 是本地 AI 桌面应用，会：
+YANZHITI 是本地 AI 桌面应用，会：
 - 启动子进程运行推理引擎（llama.cpp / vLLM / SGLang）
 - 下载模型权重文件（数百 MB ~ 数 GB）
 - 监听本地端口提供推理服务
@@ -52,11 +52,11 @@ Security Notice (English)
 =========================
 
 Publisher: XINGZIER
-Product: YANZHITI DESK — Local LLM Desktop Workstation
+Product: YANZHITI — Local LLM Desktop Workstation
 
 Why may antivirus flag this software?
 -------------------------------------
-YANZHITI DESK is a local AI desktop app that:
+YANZHITI is a local AI desktop app that:
 - Spawns child processes for inference engines (llama.cpp / vLLM / SGLang)
 - Downloads model weights (hundreds of MB ~ GB)
 - Listens on local ports for inference services

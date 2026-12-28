@@ -14,8 +14,8 @@ test("展示名取路径最后一段，尾部斜杠不算一段", () => {
 });
 
 test("Windows 反斜杠路径也能正确取最后一段", () => {
-  expect(workspaceLabel("D:\\GIT\\YANZHITI\\YANZHITI DESK 02")).toBe("YANZHITI DESK 02");
-  expect(workspaceLabel("D:\\GIT\\YANZHITI\\YANZHITI DESK 02\\")).toBe("YANZHITI DESK 02");
+  expect(workspaceLabel("D:\\GIT\\YANZHITI\\YANZHITI 02")).toBe("YANZHITI 02");
+  expect(workspaceLabel("D:\\GIT\\YANZHITI\\YANZHITI 02\\")).toBe("YANZHITI 02");
   expect(workspaceLabel("C:\\Users\\me\\project")).toBe("project");
 });
 

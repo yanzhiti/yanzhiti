@@ -50,7 +50,7 @@ const tray = read("src/bun/tray.ts");
 const appIcon = read("src/bun/app-icon.ts");
 
 console.log("=".repeat(72));
-console.log("YANZHITI DESK 品牌身份一致性门禁");
+console.log("YANZHITI 品牌身份一致性门禁");
 console.log("=".repeat(72));
 console.log(`  APP_ID = ${APP_ID} / AUMID = ${APP_AUMID} / 短名 = ${APP_BUNDLE_NAME}`);
 console.log("-".repeat(72));

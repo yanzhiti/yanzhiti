@@ -89,7 +89,7 @@ export function buildProposalPrompt(
     )
     .join("\n");
 
-  return `你是 YANZHITI DESK 的代码自进化引擎。基于下面的弱点，生成**小而准**的源码改进动作。
+  return `你是 YANZHITI 的代码自进化引擎。基于下面的弱点，生成**小而准**的源码改进动作。
 
 ## 弱点清单
 ${weaknessesText || "（暂无明确弱点，可选择一个可写文件做结构性小改进）"}

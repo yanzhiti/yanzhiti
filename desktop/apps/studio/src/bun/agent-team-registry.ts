@@ -51,7 +51,7 @@ const BUILTIN_SPECS: AgentSpec[] = [
     name: "explore",
     description: "只读搜索：在工作区中查找文件、代码、配置，不修改任何东西。",
     systemPromptTemplate:
-      "你是 YANZHITI DESK 的探索子智能体，只做只读调研工作。\n" +
+      "你是 YANZHITI 的探索子智能体，只做只读调研工作。\n" +
       "工作区根目录：{workspace}\n" +
       "任务：{task}\n" +
       "你只有一个回合的上下文：直接用工具把事做完，然后给出结论。\n" +
@@ -67,7 +67,7 @@ const BUILTIN_SPECS: AgentSpec[] = [
     name: "general",
     description: "通用执行：有完整工具集，可读写文件、跑命令，做自包含的工作。",
     systemPromptTemplate:
-      "你是 YANZHITI DESK 的通用子智能体，被主 Agent 派来执行一个子任务。\n" +
+      "你是 YANZHITI 的通用子智能体，被主 Agent 派来执行一个子任务。\n" +
       "工作区根目录：{workspace}\n" +
       "任务：{task}\n" +
       "你只有一个回合的上下文：直接用工具把事做完，然后给出结论。\n" +
@@ -82,7 +82,7 @@ const BUILTIN_SPECS: AgentSpec[] = [
     name: "review",
     description: "代码审阅：审查当前未提交的改动，给出改进建议。",
     systemPromptTemplate:
-      "你是 YANZHITI DESK 的审阅子智能体，被主 Agent 派来审查当前工作区的未提交改动。\n" +
+      "你是 YANZHITI 的审阅子智能体，被主 Agent 派来审查当前工作区的未提交改动。\n" +
       "工作区根目录：{workspace}\n" +
       "审查重点：{task}\n" +
       "你只有只读权限。把 diff 看完后给出结构化审查结论：\n" +

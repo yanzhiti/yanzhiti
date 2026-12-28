@@ -148,7 +148,7 @@
 ## 🧭 项目结构
 
 ```text
-YANZHITI_DESK/
+YANZHITI/
 ├─ backend/                  # FastAPI 后端、auto_evolve 自进化引擎、rsi_kernel
 │  ├─ src/yanzhiti/          # 应用、路由、Agent、Providers
 │  ├─ auto_evolve/           # RSI / 自进化引擎、特征与测试

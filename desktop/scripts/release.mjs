@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// release.mjs — YANZHITI DESK 单机发布脚本（构建当前平台 → 收集产物 → 推 Gitee + GitCode 过渡）
+// release.mjs — YANZHITI 单机发布脚本（构建当前平台 → 收集产物 → 推 Gitee + GitCode 过渡）
 //
 // ⚠️ 铁律：源码不开源。源码只允许推内部 origin（GitLab xze-ser:8080）；
 // Gitee（minglinli/yanzhiti，公开仓库）是发布产物唯一真源（自动更新 + 人工下载）：
@@ -620,7 +620,7 @@ async function stepUploadArtifacts() {
   if (up.length > 0 || stableFixedInst.length > 0) {
     const releaseId = await ensureRelease(
       GITEE_UPDATER_TAG,
-      "YANZHITI DESK 自动更新源（stable 通道）",
+      "YANZHITI 自动更新源（stable 通道）",
       "本 Release 由发布脚本自动维护：固定存放 stable 通道最新版的更新器产物（update.json + tar.zst）" +
         `与固定最新版链接的安装包（Windows exe / macOS dmg / Linux tar.gz，固定下载链接）。` +
         `请勿手动修改。当前版本：v${version}`,
@@ -630,8 +630,8 @@ async function stepUploadArtifacts() {
   if (inst.length > 0) {
     const releaseId = await ensureRelease(
       `v${version}`,
-      `YANZHITI DESK v${version}`,
-      `YANZHITI DESK v${version}（${CHANNEL} / ${SUFFIX}）安装包。` +
+      `YANZHITI v${version}`,
+      `YANZHITI v${version}（${CHANNEL} / ${SUFFIX}）安装包。` +
         `应用内自动更新不读本页 —— 更新器产物在固定 Release ${GITEE_UPDATER_TAG} 的附件里。`,
     );
     await attachFiles(releaseId, inst, `v${version} 安装包`);
@@ -744,7 +744,7 @@ function stepVerifyRemote() {
 
 // ---------- 主流程 ----------
 async function main() {
-  console.log(`\n🚀 YANZHITI DESK 发布 v${version}（${CHANNEL} / ${SUFFIX}）\n`);
+  console.log(`\n🚀 YANZHITI 发布 v${version}（${CHANNEL} / ${SUFFIX}）\n`);
   console.log(`  dry-run: ${dryRun}`);
   console.log(`  skip-build: ${skipBuild}`);
   console.log(`  build folder: ${process.env.YANZHITI_BUILD_FOLDER || "build"}\n`);

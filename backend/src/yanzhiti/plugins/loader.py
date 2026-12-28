@@ -55,7 +55,7 @@ def _is_frozen() -> bool:
 def _desktop_python() -> Optional[str]:
     """Bundled standalone CPython used to install plugin deps in the frozen
     desktop build. Its absolute path is injected by the Tauri shell."""
-    path = os.environ.get("YANZHITI_DESKTOP_PY_RUNTIME", "").strip()
+    path = os.environ.get("YANZHITITOP_PY_RUNTIME", "").strip()
     return path if path and Path(path).is_file() else None
 
 
@@ -755,7 +755,7 @@ class PluginLoader:
             raise RuntimeError(
                 f"Cannot install dependencies for plugin '{plugin_id}': the "
                 "bundled Python runtime is unavailable "
-                "(YANZHITI_DESKTOP_PY_RUNTIME not set). Reinstall YanZhiTi "
+                "(YANZHITITOP_PY_RUNTIME not set). Reinstall YanZhiTi "
                 "Desktop, or install the plugin's dependencies manually.",
             )
         target = str(_plugin_site_dir())

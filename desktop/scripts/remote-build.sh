@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # remote-build.sh — 在 macOS(Apple Silicon) / Linux(x64/arm64) 机器上一键构建
-# YANZHITI DESK 并把产物发布到 Gitee（releases/ 目录 + 自动更新真源）。
+# YANZHITI 并把产物发布到 Gitee（releases/ 目录 + 自动更新真源）。
 #
 # ⚠️ 源码不开源：源码只存在于内部 Git（默认 http://xze-ser:8080/YANZHITIDESK05.git）。
 # Gitee 仓库（minglinli/yanzhiti）只允许存放 releases/ 产物（自动更新 + 下载），

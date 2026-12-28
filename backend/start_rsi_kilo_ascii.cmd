@@ -1,6 +1,6 @@
 @echo off
 
-cd /d D:\GIT\YANZHITI\YANZHITI_DESK\backend
+cd /d D:\GIT\YANZHITI\YANZHITI\backend
 
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"

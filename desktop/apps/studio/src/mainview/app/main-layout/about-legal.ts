@@ -26,7 +26,7 @@ export const USER_AGREEMENT: { zh: LegalDoc; en: LegalDoc } = {
       {
         heading: "协议的接受",
         body: [
-          "本协议是您与 YANZHITI DESK 开发者之间就安装和使用本软件达成的约定。您下载、安装、复制或以其他方式使用本软件，即视为已阅读并同意本协议的全部内容。",
+          "本协议是您与 YANZHITI 开发者之间就安装和使用本软件达成的约定。您下载、安装、复制或以其他方式使用本软件，即视为已阅读并同意本协议的全部内容。",
           "若您不同意本协议任何条款，请停止安装并删除本软件及其产生的全部数据。",
           "本软件面向具有完全民事行为能力的个人或组织提供；未成年人使用须经监护人同意并在其指导下进行。",
         ],
@@ -87,7 +87,7 @@ export const USER_AGREEMENT: { zh: LegalDoc; en: LegalDoc } = {
       {
         heading: "Acceptance of Terms",
         body: [
-          "This agreement is concluded between you and the developers of YANZHITI DESK with respect to installing and using the software. By downloading, installing, copying, or otherwise using the software, you acknowledge that you have read and agree to be bound by all of its terms.",
+          "This agreement is concluded between you and the developers of YANZHITI with respect to installing and using the software. By downloading, installing, copying, or otherwise using the software, you acknowledge that you have read and agree to be bound by all of its terms.",
           "If you do not agree to any term of this agreement, do not install the software, and delete the software together with all data it has produced.",
           "The software is offered to individuals and organizations with full legal capacity. Minors may use it only with the consent and under the guidance of a parent or guardian.",
         ],

@@ -29,4 +29,4 @@ public class WinList {
 } catch {
   $log += "ERR: $_"
 }
-Set-Content -Path "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\wins.log" -Value $log
+Set-Content -Path "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\wins.log" -Value $log

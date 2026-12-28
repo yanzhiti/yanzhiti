@@ -1,4 +1,4 @@
-// 编译 YANZHITI DESK 的 Windows NSIS 安装器（自包含：解包 → 替换 bun → 编译）。
+// 编译 YANZHITI 的 Windows NSIS 安装器（自包含：解包 → 替换 bun → 编译）。
 //
 // 前置：先跑 `bun run build:stable`（或对应通道）产出 build/<channel>-win-x64/YANZHITI-Setup.tar.zst
 // 用法：YANZHITI_CHANNEL=canary node scripts/build-installer.mjs   （默认 stable）

@@ -154,10 +154,10 @@ describe("ensureShortcutAumid（安装期/启动期/运行期共用入口）", (
   test("显式 dirs 下写盘、幂等、排除卸载器与别人的快捷方式、不留临时文件", () => {
     const dir = mkdtempSync(join(tmpdir(), "yanzhiti-shortcut-"));
     try {
-      const ours = join(dir, "YANZHITI DESK.lnk");
-      const uninstaller = join(dir, "卸载 YANZHITI DESK.lnk");
+      const ours = join(dir, "YANZHITI.lnk");
+      const uninstaller = join(dir, "卸载 YANZHITI.lnk");
       const someoneElse = join(dir, "OtherApp.lnk");
-      const sample = makeLnk([], { name: "YANZHITI DESK" });
+      const sample = makeLnk([], { name: "YANZHITI" });
       writeFileSync(ours, sample);
       writeFileSync(uninstaller, sample);
       writeFileSync(someoneElse, sample);

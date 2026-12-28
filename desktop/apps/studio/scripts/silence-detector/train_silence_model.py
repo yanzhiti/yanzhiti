@@ -1,6 +1,6 @@
 """静音/语音分类小模型训练。
 
-解决 YANZHITI DESK 同传系统 simul-interpret.ts 的真实问题：
+解决 YANZHITI 同传系统 simul-interpret.ts 的真实问题：
 当前用单一 SILENCE_RMS_THRESHOLD=0.01 硬阈值判断静音，准确率不足，
 whisper.cpp 对低 RMS 音频仍会产生重复短语幻觉。
 

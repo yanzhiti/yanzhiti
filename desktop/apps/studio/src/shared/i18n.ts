@@ -884,7 +884,7 @@ const zh: Record<string, string> = {
   "agent.slash.init.prompt":
     "分析这个项目，然后在项目根写一份 AGENTS.md：记录构建 / 测试 / lint 命令、目录结构与约定、改动时的注意事项。如果已经存在 AGENTS.md，先读它再补齐缺的部分，不要推翻原有内容。",
   "agent.slash.doctor.prompt":
-    "用 yanzhiti-desk-doctor 技能排查 YANZHITI DESK 的运行故障：先调 read_skill 读技能正文，再按它的流程取证 —— `yanzhiti status`、`yanzhiti logs --level error -v`、`yanzhiti server logs` 读状态与日志（应用没运行时它们直接读磁盘文件），工作区就是本仓库时还可以跑 `bun run --cwd apps/studio scripts/yanzhiti-desk-diag.ts` 拿一份现场。每个结论都要能指到一行日志、一条数据库记录或一条命令输出，最后给出可执行的修复动作；默认只读，需要写操作先说清楚。",
+    "用 yanzhiti-desk-doctor 技能排查 YANZHITI 的运行故障：先调 read_skill 读技能正文，再按它的流程取证 —— `yanzhiti status`、`yanzhiti logs --level error -v`、`yanzhiti server logs` 读状态与日志（应用没运行时它们直接读磁盘文件），工作区就是本仓库时还可以跑 `bun run --cwd apps/studio scripts/yanzhiti-desk-diag.ts` 拿一份现场。每个结论都要能指到一行日志、一条数据库记录或一条命令输出，最后给出可执行的修复动作；默认只读，需要写操作先说清楚。",
   "agent.slash.doctor.symptom": "现象：",
   "agent.mention.title": "引用工作区文件",
   "agent.mention.app.title": "引用应用（输入 @app: 切换到此列表）",
@@ -4823,7 +4823,7 @@ const zh: Record<string, string> = {
   "security.subtitle": "关于杀毒软件误报的说明与解决方法",
   "security.notice.title": "为什么杀毒软件可能报警？",
   "security.notice.body":
-    "YANZHITI DESK 是本地 AI 桌面应用，会启动推理引擎、下载模型、监听本地端口。这些行为与某些恶意软件相似，可能触发启发式检测。本软件不是病毒。",
+    "YANZHITI 是本地 AI 桌面应用，会启动推理引擎、下载模型、监听本地端口。这些行为与某些恶意软件相似，可能触发启发式检测。本软件不是病毒。",
   "security.verify.title": "如何核验官方来源？",
   "security.verify.body":
     "仅从官方渠道下载（GitHub Releases / 官方网站），核验 SHA-256（见发布页 SHA256SUMS.txt），签名状态见 signing-manifest.json。",
@@ -5638,7 +5638,7 @@ const en: Record<string, string> = {
   "agent.slash.init.prompt":
     "Analyze this project and write an AGENTS.md at the project root: build/test/lint commands, directory layout and conventions, and things to watch out for when editing. If AGENTS.md already exists, read it first and fill in what is missing instead of rewriting it.",
   "agent.slash.doctor.prompt":
-    "Use the yanzhiti-desk-doctor skill to diagnose an YANZHITI DESK runtime failure: call read_skill to load its body first, then gather evidence the way it describes — `yanzhiti status`, `yanzhiti logs --level error -v`, `yanzhiti server logs` (they read the files on disk even when the app is down), and `bun run --cwd apps/studio scripts/yanzhiti-desk-diag.ts` when the workspace is this repo. Every conclusion must point at a log line, a database row, or a command output. End with concrete fix steps; stay read-only unless you say what you are about to write.",
+    "Use the yanzhiti-desk-doctor skill to diagnose an YANZHITI runtime failure: call read_skill to load its body first, then gather evidence the way it describes — `yanzhiti status`, `yanzhiti logs --level error -v`, `yanzhiti server logs` (they read the files on disk even when the app is down), and `bun run --cwd apps/studio scripts/yanzhiti-desk-diag.ts` when the workspace is this repo. Every conclusion must point at a log line, a database row, or a command output. End with concrete fix steps; stay read-only unless you say what you are about to write.",
   "agent.slash.doctor.symptom": "Symptom: ",
   "agent.mention.title": "Reference a workspace file",
   "agent.mention.app.title": "Reference an app (type @app: to switch to this list)",
@@ -8351,7 +8351,7 @@ const en: Record<string, string> = {
   "backup.history.delete": "Delete",
   "backup.history.deleteTitle": "Delete this backup?",
   "backup.history.redacted": "Secrets stripped",
-  "backup.history.corrupted": "Cannot be parsed (corrupted, or not a YANZHITI DESK backup)",
+  "backup.history.corrupted": "Cannot be parsed (corrupted, or not a YANZHITI backup)",
   "backup.phase.scan": "Scanning data",
   "backup.phase.snapshot": "Snapshotting database",
   "backup.phase.prune": "Pruning unselected tables",
@@ -9862,7 +9862,7 @@ const en: Record<string, string> = {
   "security.subtitle": "About antivirus false positives and how to resolve them",
   "security.notice.title": "Why may antivirus flag this software?",
   "security.notice.body":
-    "YANZHITI DESK is a local AI desktop app that spawns inference engines, downloads models, and listens on local ports. These behaviors resemble certain malware, triggering heuristic detection. This software is NOT malware.",
+    "YANZHITI is a local AI desktop app that spawns inference engines, downloads models, and listens on local ports. These behaviors resemble certain malware, triggering heuristic detection. This software is NOT malware.",
   "security.verify.title": "How to verify official source?",
   "security.verify.body":
     "Download only from official channels (GitHub Releases / official website), verify SHA-256 (see SHA256SUMS.txt), check signing-manifest.json for signature status.",

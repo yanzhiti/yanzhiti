@@ -67,8 +67,8 @@ export function renderSnippet(code: string, ctx: SnippetContext): string {
 }
 
 export const CLI_DOC_TITLE = {
-  zh: "yanzhiti — YANZHITI DESK 命令行工具",
-  en: "yanzhiti — the YANZHITI DESK command line",
+  zh: "yanzhiti — YANZHITI 命令行工具",
+  en: "yanzhiti — the YANZHITI command line",
 };
 
 export const CLI_DOC_INTRO = {
@@ -145,8 +145,8 @@ export const CLI_SECTIONS: CliSection[] = [
     entries: [
       {
         cmd: "yanzhiti start",
-        zh: "启动 YANZHITI DESK（未运行时自动拉起并等待控制通道就绪）。",
-        en: "Start YANZHITI DESK (launches it if needed and waits for the control channel).",
+        zh: "启动 YANZHITI（未运行时自动拉起并等待控制通道就绪）。",
+        en: "Start YANZHITI (launches it if needed and waits for the control channel).",
         notes: [
           {
             zh: "装在非默认位置时加 --app-path /path/to/YANZHITI.app。",

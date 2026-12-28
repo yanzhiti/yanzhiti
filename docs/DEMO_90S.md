@@ -5,7 +5,7 @@
 ## 一键复现（无需模型 / 无需联网）
 
 ```powershell
-cd YANZHITI_DESK
+cd YANZHITI
 python backend\.venv\Scripts\python.exe scripts\demo_self_evolution.py
 # 或任意已装依赖的 Python：
 python scripts\demo_self_evolution.py

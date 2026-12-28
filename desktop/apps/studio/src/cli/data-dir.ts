@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync }
 import { tmpdir } from "os";
 import { Database } from "bun:sqlite";
 
-export const APP_NAME = "YANZHITI DESK";
+export const APP_NAME = "YANZHITI";
 export const APP_IDENTIFIER = "com.xze.yanzhitidesk";
 
 type VersionInfo = { identifier: string; channel: string };

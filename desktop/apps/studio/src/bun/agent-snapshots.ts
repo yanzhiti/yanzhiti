@@ -177,9 +177,9 @@ async function runShadowGit(
       GIT_PAGER: "cat",
       LC_ALL: "C",
       // 影子仓库不需要任何身份配置：提交者固定成本地 Agent。
-      GIT_AUTHOR_NAME: "YANZHITI DESK Agent",
+      GIT_AUTHOR_NAME: "YANZHITI Agent",
       GIT_AUTHOR_EMAIL: "agent@yanzhiti-desk.local",
-      GIT_COMMITTER_NAME: "YANZHITI DESK Agent",
+      GIT_COMMITTER_NAME: "YANZHITI Agent",
       GIT_COMMITTER_EMAIL: "agent@yanzhiti-desk.local",
       ...(opts.env ?? {}),
     },

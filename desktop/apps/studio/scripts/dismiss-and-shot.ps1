@@ -1,5 +1,5 @@
 # 找到 YANZHITI 窗口 → 置前 → 发 ESC（关弹窗）→ 截图。结果写日志。
-$LP = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\dismiss.log"
+$LP = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\dismiss.log"
 $log = @()
 try {
   Add-Type @"
@@ -25,7 +25,7 @@ public class WinD {
       $sb = New-Object System.Text.StringBuilder 512
       [void][WinD]::GetWindowTextW($h, $sb, 512)
       $t = $sb.ToString()
-      if ($t -like "*YANZHITI DESK*") { $script:target = $h; return $false }
+      if ($t -like "*YANZHITI*") { $script:target = $h; return $false }
     }
     return $true
   }
@@ -49,7 +49,7 @@ public class WinD {
   $hdc = $gfx.GetHdc()
   [void][WinD]::PrintWindow($script:target, $hdc, 2)
   $gfx.ReleaseHdc($hdc); $gfx.Dispose()
-  $bmp.Save("D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\app-shot2.png", [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Save("D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\app-shot2.png", [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose()
   $log += "SAVED app-shot2.png"
 } catch { $log += "FATAL: $_" }

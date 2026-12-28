@@ -1,8 +1,8 @@
 # 截取 YANZHITI 窗口（PrintWindow + PW_RENDERFULLCONTENT），结果写文件。
 param(
-  [string]$OutPath = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\app-shot.png",
+  [string]$OutPath = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\app-shot.png",
   [string]$TitleLike = "YANZHITI",
-  [string]$LogPath = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\shot.log"
+  [string]$LogPath = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\shot.log"
 )
 $log = @()
 $script:TitleLike = $TitleLike

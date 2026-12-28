@@ -5,7 +5,7 @@
 ## 怎么玩
 
 ```powershell
-cd YANZHITI_DESK
+cd YANZHITI
 python backend\.venv\Scripts\python.exe scripts\rsi_challenge.py
 ```
 

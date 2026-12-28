@@ -295,7 +295,7 @@ const stub = Bun.serve({
     // ── 子智能体（`agent.ts` 给它的系统提示以这句话开头）────────────────────
     // 注意判据要够具体：主 Agent 的系统提示里也写着"子智能体"（委派准则那一条），
     // 用 /子智能体/ 会把主线自己当成子智能体 —— 这个坑第一次跑就踩到了。
-    if (systemText.startsWith("你是 YANZHITI DESK 的子智能体")) {
+    if (systemText.startsWith("你是 YANZHITI 的子智能体")) {
       seen.subagentRequests += 1;
       // 第一次给它一个空回合：子智能体的失败在主线上只表现为"（无输出）"，最该被自愈兜住。
       if (seen.subagentRequests === 1) {

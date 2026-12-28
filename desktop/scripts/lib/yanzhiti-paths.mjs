@@ -1,4 +1,4 @@
-// 跨平台定位 YANZHITI DESK 的控制 socket 与数据库，供根目录 scripts/ 下的
+// 跨平台定位 YANZHITI 的控制 socket 与数据库，供根目录 scripts/ 下的
 // 调试脚本复用。这些 .mjs 脚本不能直接 import src/ 下的 TS 模块，探测规则与
 // apps/studio/src/cli/data-dir.ts 保持一致（channel 候选 + 真 ping），并额外
 // 覆盖 dev 构建目录（build/<env>-<os>-<arch>/<app>-<bundle>/bin/<dataDir>）——

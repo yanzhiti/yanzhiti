@@ -37,7 +37,7 @@ function bbox(points: Array<{ x: number; y: number }>) {
   };
 }
 
-describe("灵动岛几何（YANZHITI DESK 自有尺寸与动效）", () => {
+describe("灵动岛几何（YANZHITI 自有尺寸与动效）", () => {
   test("常量按本项目字号/图标体系定值，不沿用参考项目", () => {
     expect(ISLAND_BAR).toEqual({ width: 168, height: 32 });
     expect(ISLAND_PANEL).toEqual({ width: 420, height: 240 });

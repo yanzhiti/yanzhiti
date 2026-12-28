@@ -9,12 +9,12 @@
  * `src/shared/cli-docs.ts`，由 `yanzhiti guide` 输出，并与设置页「命令行」页共用。
  */
 
-export const HELP_TEXT = `YANZHITI DESK — 本地大模型一体化桌面工作台（llama.cpp · vLLM · SGLang · MLX）
+export const HELP_TEXT = `YANZHITI — 本地大模型一体化桌面工作台（llama.cpp · vLLM · SGLang · MLX）
 
 用法：yanzhiti <command> [options]
 
 命令：
-  start [options]      启动 YANZHITI DESK 应用；--server 同时启动推理服务器，
+  start [options]      启动 YANZHITI 应用；--server 同时启动推理服务器，
                        --model 打开模型列表，--cloud 打开云端配置
   stop [name]          停止推理服务器
   restart              重启推理服务器
@@ -93,7 +93,7 @@ export const CMD_HELP: Record<string, string> = {
 示例：
   yanzhiti agent run "把 README 的安装步骤补全"
   yanzhiti agent run "跑测试并总结失败" --json | jq -r 'select(.type=="event") | .event.toolName'`,
-  start: `启动 YANZHITI DESK 应用；未运行时自动拉起（安装路径或 --app-path）。
+  start: `启动 YANZHITI 应用；未运行时自动拉起（安装路径或 --app-path）。
 
 用法：yanzhiti start [options]
 
@@ -411,7 +411,7 @@ export const TOPIC_HELP: Record<string, string> = {
   --json            输出结构化结果（脚本用）
 
 说明：
-  恢复要求 YANZHITI DESK 已退出：恢复过程会直接写数据库，应用在运行时有自己的
+  恢复要求 YANZHITI 已退出：恢复过程会直接写数据库，应用在运行时有自己的
   连接与缓存，两个写者会互相踩。应用里的「设置 → 数据 → 备份与恢复」页面
   支持在线恢复（带进度、完成后自动刷新界面）。
   恢复只覆盖备份里有的同名文件，不会删除备份里没有的文件。

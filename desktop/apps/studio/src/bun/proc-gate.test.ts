@@ -1,7 +1,7 @@
 /**
  * 门禁：全仓库的子进程拉起必须走 `bun/proc.ts` 的统一包装（默认 windowsHide: true）。
  *
- * 为什么：YANZHITI DESK 主进程是 GUI 程序、没有控制台，Windows 上直接 `Bun.spawn`
+ * 为什么：YANZHITI 主进程是 GUI 程序、没有控制台，Windows 上直接 `Bun.spawn`
  * 一个控制台子系统的外部程序（git / nvidia-smi / reg / curl / powershell /
  * python / llama-server…）会为它新建控制台窗口，进程退出窗口即消失 —— 用户看到
  * "打开应用后终端闪一下"（仪表盘 2s 轮询 nvidia-smi、快照每轮跑 git 时闪得最勤）。

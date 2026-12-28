@@ -19,7 +19,7 @@ import { conversations } from "./db/schema";
 import { getSetting } from "./db/settings";
 
 /**
- * YANZHITI DESK 在用户主目录下的隐藏根目录。
+ * YANZHITI 在用户主目录下的隐藏根目录。
  *
  * 特意用带产品后缀的 `.yanzhiti-desk`，而不是看起来更"干净"的 `.yanzhiti`：
  * `~/.yanzhiti` 是**另一个**衍智体应用（不是本项目）的数据目录，实测开发机上已存在且仍在

@@ -94,7 +94,7 @@
 ## 🧭 構成
 
 ```text
-YANZHITI_DESK/
+YANZHITI/
 ├─ backend/        # FastAPI バックエンド、auto_evolve、rsi_kernel
 ├─ desktop/        # Electrobun デスクトップアプリ
 ├─ contracts/      # API / 設定契約

@@ -6,7 +6,7 @@ so that the browser origin (http://127.0.0.1:{port}) stays stable and
 localStorage data (selected agent, plugin flags, etc.) survives.
 
 Supports user-configured fixed ports via the
-YANZHITI_DESKTOP_PORT environment variable.
+YANZHITITOP_PORT environment variable.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import socket
 import sys
 from pathlib import Path
 
-from ..constant import YANZHITI_DESKTOP_PORT
+from ..constant import YANZHITITOP_PORT
 
 logger = logging.getLogger(__name__)
 
@@ -119,24 +119,24 @@ def get_stable_port(
 
     The chosen port is always persisted back to *port_file*.
 
-    If YANZHITI_DESKTOP_PORT environment variable is set, it takes priority
+    If YANZHITITOP_PORT environment variable is set, it takes priority
     and the port is fixed (not persisted).
     """
     # Check for user-configured port via environment variable
-    if YANZHITI_DESKTOP_PORT:
+    if YANZHITITOP_PORT:
         try:
-            port = int(YANZHITI_DESKTOP_PORT)
+            port = int(YANZHITITOP_PORT)
         except (TypeError, ValueError):
             logger.warning(
-                "YANZHITI_DESKTOP_PORT=%r is not a valid "
+                "YANZHITITOP_PORT=%r is not a valid "
                 "integer, falling back to auto-assign",
-                YANZHITI_DESKTOP_PORT,
+                YANZHITITOP_PORT,
             )
             port = None
         if port is not None:
             if not 1024 <= port <= 65535:
                 logger.warning(
-                    "YANZHITI_DESKTOP_PORT=%d out of range "
+                    "YANZHITITOP_PORT=%d out of range "
                     "1024-65535, falling back to auto-assign",
                     port,
                 )
@@ -144,12 +144,12 @@ def get_stable_port(
                 sock = try_bind_port(host, port)
                 if sock:
                     logger.info(
-                        "Using YANZHITI_DESKTOP_PORT: %d",
+                        "Using YANZHITITOP_PORT: %d",
                         port,
                     )
                     return port, sock
                 logger.warning(
-                    "YANZHITI_DESKTOP_PORT=%d is "
+                    "YANZHITITOP_PORT=%d is "
                     "unavailable, falling back "
                     "to auto-assign",
                     port,

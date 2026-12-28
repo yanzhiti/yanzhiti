@@ -3,7 +3,7 @@
 //
 // 发布前品牌门禁（独立、显式的 CI 步骤）。
 // 校验已构建的安装包载荷里 bin/bun.exe / bin/launcher.exe 的版本资源
-// CompanyName / FileDescription 已打上品牌（XINGZIER / YANZHITI DESK）。
+// CompanyName / FileDescription 已打上品牌（XINGZIER / YANZHITI）。
 //
 // 这是 build-installer.mjs 内置 fail-closed 门禁的「独立显式版」：即便打包脚本被重构、
 // 或某次提交误删了内置校验，这条 CI 步骤仍会拦下漏标安装包，杜绝「用户装完是 Bun」。

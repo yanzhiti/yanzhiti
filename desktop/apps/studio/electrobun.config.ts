@@ -69,7 +69,7 @@ const MAX_TAR_PATH = 100;
 // 它同时也是路径预算的约束者：除 app.name 之外的固定后缀已占 90 个字符
 // （"-canary/Resources/app/" + "node_modules/@napi-rs/canvas-win32-x64-msvc/" +
 // "skia.win32-x64-msvc.node"），所以 app.name 最多 10 个字符。
-// 产品显示名 "YANZHITI DESK"（13 字符，见 src/shared/brand.ts）只用于 UI 与窗口标题、
+// 产品显示名 "YANZHITI"（13 字符，见 src/shared/brand.ts）只用于 UI 与窗口标题、
 // 不参与任何文件路径，因此这里必须用短名，否则 Windows/Linux 打包会被下面的
 // assertPathsFitTar 直接拦下（103 > 100）。
 const APP_NAME = "YANZHITI";
@@ -323,7 +323,7 @@ export default {
         // Microphone access (voice recording for ASR). Electrobun maps this
         // entitlement to NSMicrophoneUsageDescription in the generated Info.plist.
         "com.apple.security.device.audio-input":
-          "YANZHITI DESK needs microphone access for voice input and real-time speech-to-text.",
+          "YANZHITI needs microphone access for voice input and real-time speech-to-text.",
       },
     },
     linux: {

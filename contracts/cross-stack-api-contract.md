@@ -1,7 +1,7 @@
 # 最小跨栈互通契约（M1）
 
 - 日期：2026-12-27
-- 范围：`YANZHITI_DESK/backend`（YANZHITI07，Python/FastAPI）与 `YANZHITI_DESK/desktop`（YANZHITIDESK10，Bun/TS 桌面）。
+- 范围：`YANZHITI/backend`（YANZHITI07，Python/FastAPI）与 `YANZHITI/desktop`（YANZHITIDESK10，Bun/TS 桌面）。
 - 设计依据：`YANZHITI07/reports/cross-stack-merge-audit.md`、`cross-stack-poc-b-design.md`（方案 A 契约互通 + 方案 B 最小只读 PoC 侧车）。
 - 所有调用仅限 `127.0.0.1`，不联网、不调真模型、不触发 RSI/Foundry 写操作。
 
@@ -44,11 +44,11 @@ Authorization: Bearer <GATEWAY_API_KEY>
 | 方法 | 路径 | 成功判据 | 说明 |
 |---|---|---|---|
 | GET | `/api/healthz` | 200 且 JSON 可解析（含 `status`/`components`/`version`/`uptime_seconds`） | **主探活端点**；永不抛异常 |
-| GET | `/api/health` | 200 且 JSON 可解析 | M7 起在 YANZHITI_DESK/backend 增加兼容别名路由，返回与 `/api/healthz` 相同语义（同一聚合文档）；sidecar 仍优先 `/api/healthz` 并回退 `/api/health` |
+| GET | `/api/health` | 200 且 JSON 可解析 | M7 起在 YANZHITI/backend 增加兼容别名路由，返回与 `/api/healthz` 相同语义（同一聚合文档）；sidecar 仍优先 `/api/healthz` 并回退 `/api/health` |
 
 sidecar 轮询退避：250ms / 500ms / 1s / 2s；先探 `/api/healthz`，若非 200 再回退 `/api/health`；200 且 JSON 对象即 `running`。单次请求超时 M3 调整为 **15s**（2s 超时会在冷启动事件循环阻塞期提前断开连接，Windows 上触发 uvicorn `WinError 64 Accept failed` 导致监听端口消失）。总探活上限 M3 实测冷启动 10–35s 后调整为 **45s**（M1 初始 15s 会导致冷启动误判超时），可用 `YANZHITI07_PROBE_DEADLINE_MS` 覆盖（集成测试用 120s 抗并行负载）。
 
-> M3/M7 实测补充：合并基线中 `/api/healthz` 与 `/api/health` 均返回 200（同一聚合语义）；`/api/healthz` 为主探活端点，`/api/health` 为 M7 新增兼容别名（仅 YANZHITI_DESK/backend，不改源仓）。DESK10 control-server `yanzhiti07Probe` 与 RPC `yanzhiti07Probe` 均通过 sidecar 调用只读 `GET /api/rsi/status`（真实 MERGED backend 集成测试已验证，含 `X-Yanzhiti07-Bridge` 请求头与退出回收）。
+> M3/M7 实测补充：合并基线中 `/api/healthz` 与 `/api/health` 均返回 200（同一聚合语义）；`/api/healthz` 为主探活端点，`/api/health` 为 M7 新增兼容别名（仅 YANZHITI/backend，不改源仓）。DESK10 control-server `yanzhiti07Probe` 与 RPC `yanzhiti07Probe` 均通过 sidecar 调用只读 `GET /api/rsi/status`（真实 MERGED backend 集成测试已验证，含 `X-Yanzhiti07-Bridge` 请求头与退出回收）。
 
 ### 3.2 只读跨栈调用
 

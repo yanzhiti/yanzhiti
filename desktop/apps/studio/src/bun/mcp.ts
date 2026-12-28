@@ -58,7 +58,7 @@ export interface McpToolDef {
   inputSchema: Record<string, unknown>;
 }
 
-const CLIENT_INFO = { name: "YANZHITI DESK", version: "0.1.0" };
+const CLIENT_INFO = { name: "YANZHITI", version: "0.1.0" };
 
 function errorResult(message: string) {
   return { content: [{ type: "text" as const, text: message }], details: { error: message } };

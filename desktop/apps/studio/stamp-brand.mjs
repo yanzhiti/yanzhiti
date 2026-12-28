@@ -1,6 +1,6 @@
 /**
  * 给 Windows 可执行文件写入品牌版本资源（CompanyName / ProductName / FileDescription /
- * LegalCopyright / 版本号），让系统级弹窗与属性页显示 YANZHITI DESK · XINGZIER。
+ * LegalCopyright / 版本号），让系统级弹窗与属性页显示 YANZHITI · XINGZIER。
  *
  * 为什么非做不可：
  * Windows 的防火墙「是否允许通过防火墙」、UAC、SmartScreen、以及文件属性→详细信息，

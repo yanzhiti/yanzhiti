@@ -133,7 +133,7 @@ export async function completeWithLocalModel(
   models.setProvider(
     createProvider({
       id: "yanzhiti-desk",
-      name: "YANZHITI DESK",
+      name: "YANZHITI",
       baseUrl: model.baseUrl,
       auth: {
         apiKey: {

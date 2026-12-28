@@ -59,7 +59,7 @@ def _looks_like_python_invocation(args: Sequence[str]) -> bool:
 
 def _bundled_python() -> str:
     """Path to the bundled standalone CPython, or ``""`` if missing."""
-    python = (os.environ.get("YANZHITI_DESKTOP_PY_RUNTIME") or "").strip()
+    python = (os.environ.get("YANZHITITOP_PY_RUNTIME") or "").strip()
     if python and os.path.isfile(python):
         return python
     return ""

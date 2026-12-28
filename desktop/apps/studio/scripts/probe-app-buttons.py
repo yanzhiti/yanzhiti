@@ -21,7 +21,7 @@ stack = [(win, 0)]
 while stack:
     ctrl, depth = stack.pop()
     try:
-        if (ctrl.Name or "") == "YANZHITI DESK":
+        if (ctrl.Name or "") == "YANZHITI":
             web = ctrl
             break
         if depth < 4:

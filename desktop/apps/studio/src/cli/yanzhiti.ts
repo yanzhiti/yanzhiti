@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * yanzhiti — YANZHITI DESK 命令行工具
+ * yanzhiti — YANZHITI 命令行工具
  *
  * 直接复用 src/bun/ 的真实后端（模型库、推理服务器、网关、聊天、配置），
  * 而不是重写一套。独立进程无法读取打包应用里的 `Resources/version.json`
@@ -942,7 +942,7 @@ async function cmdConfig(args: string[], ctx: Ctx) {
 // ---------------------------------------------------------------------------
 
 function printHelp() {
-  console.log(`yanzhiti ${readVersion()} — YANZHITI DESK 命令行工具
+  console.log(`yanzhiti ${readVersion()} — YANZHITI 命令行工具
 
 用法: yanzhiti <命令> [选项]
 

@@ -228,7 +228,7 @@ LOG_LEVEL_ENV = "YANZHITI_LOG_LEVEL"
 
 # Fixed desktop backend port. When set, get_stable_port() uses this port
 # instead of auto-assigning.
-YANZHITI_DESKTOP_PORT = _get_env("YANZHITI_DESKTOP_PORT")
+YANZHITITOP_PORT = _get_env("YANZHITITOP_PORT")
 
 # Env to indicate running inside a container (e.g. Docker). Set to 1/true/yes.
 RUNNING_IN_CONTAINER = EnvVarLoader.get_bool(

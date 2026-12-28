@@ -113,7 +113,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   homebrew: {
     title: "请安装 Homebrew 和 tesseract（OCR 引擎）。",
     background: [
-      "背景：YANZHITI DESK 的 OCR 功能依赖 tesseract，macOS 上一键安装走 brew install tesseract，",
+      "背景：YANZHITI 的 OCR 功能依赖 tesseract，macOS 上一键安装走 brew install tesseract，",
       "但当前机器未检测到 Homebrew，所以自动安装失败了。需要你帮忙装好。",
     ],
     steps: [
@@ -135,7 +135,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   comfyui: {
     title: "请帮我在本地安装和配置 ComfyUI，让它能用于生图 / 生视频。",
     background: [
-      "背景：YANZHITI DESK 的图像和视频生成支持 ComfyUI 后端（默认地址 http://127.0.0.1:8188），",
+      "背景：YANZHITI 的图像和视频生成支持 ComfyUI 后端（默认地址 http://127.0.0.1:8188），",
       "但需要用户自己安装 ComfyUI 并下载模型，这个过程比较复杂，模型下载经常超时。需要你帮忙完成。",
     ],
     steps: [
@@ -149,7 +149,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     acceptance: [
       "- ComfyUI 服务在 http://127.0.0.1:8188 正常运行",
       "- 能通过 API 查询到已安装的模型（checkpoints / clip / vae 等）",
-      "- 把安装过程、下载的模型、以及如何在 YANZHITI DESK 中使用告诉我",
+      "- 把安装过程、下载的模型、以及如何在 YANZHITI 中使用告诉我",
     ],
     notes: [
       "注意：",
@@ -162,7 +162,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   whisper: {
     title: "请帮我安装 whisper.cpp 语音识别引擎（ASR）。",
     background: [
-      "背景：YANZHITI DESK 的语音通话 / 语音转文字依赖 whisper.cpp 引擎，应用内的",
+      "背景：YANZHITI 的语音通话 / 语音转文字依赖 whisper.cpp 引擎，应用内的",
       "一键安装失败了，需要你手动把它装到应用的数据目录里。",
     ],
     steps: [
@@ -177,7 +177,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     ],
     acceptance: [
       "- engines/whispercpp/current/whisper-cli（或 whisper-cli.exe）存在且 --version 有输出",
-      "- 重启 YANZHITI DESK 后，语音页 / 通话页的「语音识别」显示引擎已就绪",
+      "- 重启 YANZHITI 后，语音页 / 通话页的「语音识别」显示引擎已就绪",
       "- 把安装过程和最终目录结构告诉我",
     ],
     notes: [
@@ -191,7 +191,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   audiocpp: {
     title: "请帮我安装 audio.cpp 语音合成引擎（本地 TTS）。",
     background: [
-      "背景：YANZHITI DESK 的本地语音合成（TTS）依赖 audio.cpp 引擎，应用内的",
+      "背景：YANZHITI 的本地语音合成（TTS）依赖 audio.cpp 引擎，应用内的",
       "一键安装失败了，需要你手动把它装到应用的数据目录里。",
     ],
     steps: [
@@ -205,7 +205,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     ],
     acceptance: [
       "- engines/audiocpp/v0.7.3/audiocpp_cli（或 audiocpp_cli.exe）存在且 --help 有输出",
-      "- 重启 YANZHITI DESK 后，语音页的本地 TTS 引擎显示已就绪",
+      "- 重启 YANZHITI 后，语音页的本地 TTS 引擎显示已就绪",
       "- 把安装过程和最终目录结构告诉我",
     ],
     notes: [
@@ -219,7 +219,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   ppocr: {
     title: "请帮我安装 PaddleOCR 引擎（本地 OCR 识别）。",
     background: [
-      "背景：YANZHITI DESK 的本地 OCR 依赖 PaddleOCR（独立 Python 虚拟环境运行），",
+      "背景：YANZHITI 的本地 OCR 依赖 PaddleOCR（独立 Python 虚拟环境运行），",
       "应用内的一键安装失败了，需要你手动装好。",
     ],
     steps: [
@@ -230,7 +230,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     ],
     acceptance: [
       "- engines/paddleocr/ 下的 venv 可用，import paddleocr 成功",
-      "- 重启 YANZHITI DESK 后，OCR 页的 PaddleOCR 引擎显示已就绪",
+      "- 重启 YANZHITI 后，OCR 页的 PaddleOCR 引擎显示已就绪",
       "- 把安装过程（含 pip 源选择）和最终结果告诉我",
     ],
     notes: [
@@ -244,7 +244,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   llamacpp: {
     title: "请帮我安装 llama.cpp 推理引擎（本地对话模型运行时）。",
     background: [
-      "背景：YANZHITI DESK 的本地模型（GGUF 对话 / 视觉模型）依赖 llama.cpp 引擎，",
+      "背景：YANZHITI 的本地模型（GGUF 对话 / 视觉模型）依赖 llama.cpp 引擎，",
       "应用内的一键安装失败了，需要你手动装好。",
     ],
     steps: [
@@ -258,7 +258,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     ],
     acceptance: [
       "- engines/llamacpp/current/llama-server（或 .exe）存在且 --version 有输出",
-      "- 重启 YANZHITI DESK 后，本地模型页的 llama.cpp 引擎显示已就绪",
+      "- 重启 YANZHITI 后，本地模型页的 llama.cpp 引擎显示已就绪",
       "- 把安装过程和最终目录结构告诉我",
     ],
     notes: [
@@ -271,7 +271,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   jev: {
     title: "请帮我安装 JEV 评估引擎（Agent 决策校准的本地模型运行时）。",
     background: [
-      "背景：YANZHITI DESK 的 Agent 能力（设置 → Agent 能力，需管理员解锁）里的 JEV",
+      "背景：YANZHITI 的 Agent 能力（设置 → Agent 能力，需管理员解锁）里的 JEV",
       "校准评估引擎依赖独立 Python 环境（uv venv + transformers），一键安装失败了。",
     ],
     steps: [
@@ -282,7 +282,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
     ],
     acceptance: [
       "- engines/jev/ 下的 venv 可用，import transformers / torch 成功",
-      "- 重启 YANZHITI DESK 后，设置 → Agent 能力里的 JEV 引擎显示已就绪",
+      "- 重启 YANZHITI 后，设置 → Agent 能力里的 JEV 引擎显示已就绪",
       "- 把安装过程（含 pip 源选择）和最终结果告诉我",
     ],
     notes: [
@@ -296,7 +296,7 @@ const TEMPLATES: Record<DelegateTarget, GoalTemplate> = {
   mflux: {
     title: "请帮我安装 mflux 生图引擎（macOS 本地文生图）。",
     background: [
-      "背景：YANZHITI DESK 在 macOS 上的本地生图走 mflux（Apple MLX 版 FLUX），",
+      "背景：YANZHITI 在 macOS 上的本地生图走 mflux（Apple MLX 版 FLUX），",
       "依赖 Python 环境 + 从 HuggingFace 下载的模型，首次配置比较繁琐。",
     ],
     steps: [

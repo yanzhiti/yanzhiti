@@ -60,7 +60,7 @@ export async function launchApp(appPath?: string): Promise<boolean> {
     const exe = target ? launcherExecutable(target) : null;
     if (!exe) {
       console.error(
-        "无法启动 YANZHITI DESK 应用：未找到安装目录（<数据目录>/<identifier>/<channel>/app/bin）。",
+        "无法启动 YANZHITI 应用：未找到安装目录（<数据目录>/<identifier>/<channel>/app/bin）。",
       );
       return false;
     }
@@ -77,7 +77,7 @@ export async function launchApp(appPath?: string): Promise<boolean> {
   const proc = spawn(args, { stdout: "ignore", stderr: "pipe" });
   const code = await proc.exited;
   if (code !== 0) {
-    console.error("无法启动 YANZHITI DESK 应用，请确认已安装，或指定 --app-path <YANZHITI.app>");
+    console.error("无法启动 YANZHITI 应用，请确认已安装，或指定 --app-path <YANZHITI.app>");
     return false;
   }
   return true;

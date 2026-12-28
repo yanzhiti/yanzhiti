@@ -1,5 +1,5 @@
 # 调试版：每步都写日志，确认执行流。
-$LP = "D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\shot3.log"
+$LP = "D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\shot3.log"
 $steps = @("STEP: script started")
 try {
   Add-Type @"
@@ -42,7 +42,7 @@ public class WinCapX {
     $hdc = $gfx.GetHdc()
     [void][WinCapX]::PrintWindow($script:target, $hdc, 2)
     $gfx.ReleaseHdc($hdc); $gfx.Dispose()
-    $bmp.Save("D:\GIT\YANZHITI\YANZHITI DESK\apps\studio\assets\icon-concepts\preview\app-shot.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Save("D:\GIT\YANZHITI\YANZHITI\apps\studio\assets\icon-concepts\preview\app-shot.png", [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
     $steps += "STEP: saved png"
   }

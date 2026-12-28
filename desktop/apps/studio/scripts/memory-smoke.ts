@@ -551,7 +551,7 @@ if (started.ok) {
   const pgText = await pg.text();
   check(
     "GET /mcp 浏览器返回工作台",
-    pg.status === 200 && pgText.includes("YANZHITI DESK MCP Playground"),
+    pg.status === 200 && pgText.includes("YANZHITI MCP Playground"),
     `HTTP ${pg.status}`,
   );
   const mcpGet = await fetch(`${base}/mcp`, { headers: { accept: "text/event-stream" } });

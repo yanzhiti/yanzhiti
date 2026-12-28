@@ -422,7 +422,7 @@ async function configureHermesProvider(
 
   const providers = (cfg.providers as Record<string, any> | undefined) ?? {};
   providers[HERMES_PROVIDER_KEY] = {
-    name: "YANZHITI DESK",
+    name: "YANZHITI",
     api: baseURL,
     default_model: model,
     models: [model],
@@ -477,7 +477,7 @@ function configureCodex(baseURL: string, model: string, memoryOn: boolean): void
     `model_catalog_json = ${JSON.stringify(catalogPath)}`,
     "",
     `[model_providers.${CODEX_PROFILE_NAME}]`,
-    `name = ${JSON.stringify("YANZHITI DESK")}`,
+    `name = ${JSON.stringify("YANZHITI")}`,
     `base_url = ${JSON.stringify(baseURL)}`,
     `wire_api = "responses"`,
     "",
@@ -509,7 +509,7 @@ function buildOpenCodeConfig(
     provider: {
       "yanzhiti-desk": {
         npm: "@ai-sdk/openai-compatible",
-        name: "YANZHITI DESK",
+        name: "YANZHITI",
         options,
         models: { [model]: { name: model } },
       },
@@ -850,7 +850,7 @@ function configureChatgpt(baseURL: string, apiKey: string, model: string): void 
   };
   const providerBlock = [
     `[model_providers.${CHATGPT_PROVIDER}]`,
-    `name = "YANZHITI DESK"`,
+    `name = "YANZHITI"`,
     `base_url = "${esc(baseURL)}"`,
     `wire_api = "responses"`,
     `experimental_bearer_token = "${esc(apiKey)}"`,

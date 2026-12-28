@@ -211,7 +211,7 @@ async function registerClient(
     grant_types: ["authorization_code", "refresh_token"],
     token_endpoint_auth_method: "none",
     code_challenge_method: "S256",
-    client_name: "YANZHITI DESK",
+    client_name: "YANZHITI",
     client_uri: "https://github.com/minglinli/yanzhiti",
     ...(scopes.length ? { scope: scopes.join(" ") } : {}),
   };
@@ -323,7 +323,7 @@ function startCallbackServer(): {
       return new Response("missing code", { status: 400 });
     }
     finish({ ok: true, code });
-    return new Response("授权成功，可以关闭此页面回到 YANZHITI DESK。", {
+    return new Response("授权成功，可以关闭此页面回到 YANZHITI。", {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   };

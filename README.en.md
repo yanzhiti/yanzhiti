@@ -148,7 +148,7 @@ Self-Evolution is not a settings page — it is the heart of YANZHITI. A local m
 ## 🧭 Project layout
 
 ```text
-YANZHITI_DESK/
+YANZHITI/
 ├─ backend/                  # FastAPI backend, auto_evolve RSI engine, rsi_kernel
 │  ├─ src/yanzhiti/          # App, routers, Agent, providers
 │  ├─ auto_evolve/           # RSI / self-evolution engine, features and tests
