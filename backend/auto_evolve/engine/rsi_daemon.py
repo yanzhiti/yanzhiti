@@ -633,8 +633,30 @@ async def run_rsi_daemon(args: argparse.Namespace) -> None:
                     break
             else:
                 _SPAWN_FAIL_STREAK[0] = 0
+            # 任务对账与预算脉搏（Paperclip 搁浅不变量 + 预算预占，默认只读观察）：
+            # YZT_TASK_RECONCILE_WRITE=1 才把搁浅任务的显式续接 wake 写回队列。
+            _queue_audit = {}
+            try:
+                from auto_evolve.engine.task_reconciliation import (
+                    BudgetLedger, reconcile_assigned_tasks,
+                )
+                _rec = reconcile_assigned_tasks(
+                    write_back=os.environ.get("YZT_TASK_RECONCILE_WRITE", "").strip() == "1",
+                )
+                _budget = BudgetLedger().snapshot()
+                _queue_audit = {
+                    "reconcile_ok": _rec["ok"],
+                    "stranded": len(_rec["stranded"]),
+                    "wake_dispatched": len(_rec["wake_dispatched"]),
+                    "violations": _rec["violations"][:5],
+                    "budget_available_tokens": _budget["available_tokens"],
+                    "budget_reservations": _budget["reservations"],
+                }
+            except Exception as _rec_exc:  # noqa: BLE001
+                _queue_audit = {"reconcile_error": str(_rec_exc)[:160]}
             _write_heartbeat(round_num, status="running", error="",
-                             extra={"spawn_check": _spawn_note})
+                             extra={"spawn_check": _spawn_note,
+                                    "queue_audit": _queue_audit})
 
             # ── 队列排空停车闸 ──
             # 真实任务队列文件存在 = 操作者显式启用真实任务模式；排空后
