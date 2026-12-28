@@ -10,6 +10,7 @@ and rolled back. No production files are touched.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -28,6 +29,13 @@ from auto_evolve.engine.paired_verification import (  # noqa: E402
 )
 
 
+LANG = "en"
+
+
+def tr(en: str, zh: str) -> str:
+    return zh if LANG == "zh" else en
+
+
 def say(step: str, text: str) -> None:
     print(f"[{step}] {text}", flush=True)
 
@@ -41,6 +49,11 @@ def git(repo: Path, *args: str) -> str:
 
 
 def main() -> int:
+    global LANG
+    parser = argparse.ArgumentParser(description="YANZHITI 90-second reproducible self-evolution demo")
+    parser.add_argument("--lang", choices=["en", "zh"], default="en", help="output language")
+    args = parser.parse_args()
+    LANG = args.lang
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="yanzhiti-demo-") as td:
         repo = Path(td)
@@ -53,7 +66,7 @@ def main() -> int:
         target.write_text(base, encoding="utf-8")
         git(repo, "add", "auto_evolve/engine/jso.py")
         git(repo, "commit", "-q", "-m", "base")
-        say("00:00 OBSERVE", "baseline calculator.py committed in isolated demo repo")
+        say("00:00 OBSERVE", tr("baseline calculator.py committed in isolated demo repo", "基线 calculator.py 已提交到隔离演示仓库"))
 
         # 1) Hollow / comment-only candidate must be rejected by machine gate.
         hollow = "def add(a, b):\n    # improved by AI\n    return a + b\n"
@@ -70,7 +83,7 @@ def main() -> int:
             regression_accepted=True,
             proposal_name="demo_hollow_patch",
         )
-        say("00:10 REFLECT", f"candidate A (comment-only) -> ok={ok_hollow} reason={why_hollow}")
+        say("00:10 REFLECT", tr(f"candidate A (comment-only) -> ok={ok_hollow} reason={why_hollow}", f"候选 A（仅注释）-> ok={ok_hollow} reason={why_hollow}"))
         if ok_hollow:
             raise SystemExit("expected hollow patch rejection")
 
@@ -98,7 +111,7 @@ def main() -> int:
             regression_accepted=True,
             proposal_name="demo_add_summarize_entries",
         )
-        say("00:30 PROPOSE", f"candidate B (add summarize_entries) -> ok={ok_good} reason={why_good}")
+        say("00:30 PROPOSE", tr(f"candidate B (add summarize_entries) -> ok={ok_good} reason={why_good}", f"候选 B（新增 summarize_entries）-> ok={ok_good} reason={why_good}"))
         if not ok_good:
             raise SystemExit(f"expected valid patch acceptance, got {why_good}")
 
@@ -117,7 +130,7 @@ def main() -> int:
         git(repo, "add", "auto_evolve/engine/jso.py")
         git(repo, "commit", "-q", "-m", "adopt: summarize_entries")
         adopted_text = target.read_text(encoding="utf-8")
-        say("00:45 VERIFY", f"checkpoint={cp_adopt.commit_hash[:8]} behavior={verify.stdout.strip()} -> ADOPTED")
+        say("00:45 VERIFY", tr(f"checkpoint={cp_adopt.commit_hash[:8]} behavior={verify.stdout.strip()} -> ADOPTED", f"检查点={cp_adopt.commit_hash[:8]} 行为验证={verify.stdout.strip()} -> 已采纳"))
 
         # 3) Regression candidate is rejected and rolled back to the adopted version.
         bad = good + "\ndef broken():\n    return 1 / 0\n"
@@ -134,7 +147,7 @@ def main() -> int:
             regression_accepted=True,
             proposal_name="demo_break_division",
         )
-        say("01:05 VALIDATE", f"candidate C (introduces regression) -> ok={ok_bad} reason={why_bad}")
+        say("01:05 VALIDATE", tr(f"candidate C (introduces regression) -> ok={ok_bad} reason={why_bad}", f"候选 C（引入回归）-> ok={ok_bad} reason={why_bad}"))
         if ok_bad:
             raise SystemExit("expected regression rejection")
         cp_rollback = gc.create_checkpoint("demo: rollback failed candidate", files=["auto_evolve/engine/jso.py"])
@@ -143,12 +156,12 @@ def main() -> int:
         target.write_text(bad, encoding="utf-8")
         rolled = gc.rollback(cp_rollback, files=["auto_evolve/engine/jso.py"])
         restored = target.read_text(encoding="utf-8") == adopted_text
-        say("01:20 ROLLBACK", f"rolled_back={rolled} restored_to_adopted={restored}")
+        say("01:20 ROLLBACK", tr(f"rolled_back={rolled} restored_to_adopted={restored}", f"已回滚={rolled} 已恢复到采纳版本={restored}"))
         if not rolled or not restored:
             raise SystemExit("rollback did not restore adopted code")
 
         placeholder = is_placeholder_log({"action": "noop", "result": "ok", "proposal": "placeholder"})
-        say("01:30 RESULT", f"placeholder_log_guard={placeholder} elapsed={time.time()-started:.1f}s")
+        say("01:30 RESULT", tr(f"placeholder_log_guard={placeholder} elapsed={time.time()-started:.1f}s", f"占位日志守卫={placeholder} 耗时={time.time()-started:.1f}s"))
 
         report = {
             "demo": "yanzhiti-90s-self-evolution",

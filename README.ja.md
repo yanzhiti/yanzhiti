@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="./README.md">中文</a> · <a href="./README.en.md">English</a> · <b>日本語</b> · <a href="./README.ru.md">Русский</a> · <a href="./README.vi.md">Tiếng Việt</a>
+  <a href="./README.md">中文</a> · <a href="./README.en.md">English</a> · <b>日本語</b> · <a href="./README.ru.md">Русский</a> · <a href="./README.vi.md">Tiếng Việt</a> · <a href="./README.es.md">Español</a> · <a href="./README.fr.md">Français</a> · <a href="./README.de.md">Deutsch</a>
 </p>
 
 <p align="center">

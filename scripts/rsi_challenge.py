@@ -3,13 +3,15 @@
 
 Run:
     python scripts/rsi_challenge.py
+    python scripts/rsi_challenge.py --json out.json
 
-Scores 5 offline tasks against the real auto_evolve gates. No LLM/network needed.
+Scores 6 offline tasks against the real auto_evolve gates. No LLM/network needed.
 Designed as the baseline for the public "Self-Evolution Challenge" leaderboard:
 contributors can add new tasks under scripts/rsi_challenge.py or separate adapters.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -30,6 +32,9 @@ def gate(**kwargs):
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="YANZHITI Self-Evolution Challenge baseline")
+    parser.add_argument("--json", metavar="PATH", help="also write the JSON report to PATH")
+    args = parser.parse_args()
     started = time.time()
     base = "def f(x):\n    return x\n"
     good = "def f(x):\n    return x + 1\n"
@@ -83,7 +88,12 @@ def main() -> int:
         "tasks": tasks,
         "elapsed_sec": round(time.time() - started, 2),
     }
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    print(rendered)
+    if args.json:
+        out_path = Path(args.json)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered + "\n", encoding="utf-8")
     return 0 if score == len(tasks) else 1
 
 
