@@ -715,8 +715,8 @@ const zh: Record<string, string> = {
   "evo.noData": "暂无数据，等待首轮进化",
 
   // ---- 源码自进化（RSI 引擎）----
-  "apps.rsi": "源码自进化",
-  "rsi.title": "源码自进化（RSI）",
+  "apps.rsi": "自进化",
+  "rsi.title": "自进化（RSI）",
   "rsi.desc": "本地模型提议代码补丁，12 道验证门全过才落地，失败自动回滚",
   "rsi.probe": "探测本地模型",
   "rsi.cycle": "运行一轮",
@@ -972,6 +972,7 @@ const zh: Record<string, string> = {
   "ws.agent": "智能体",
   "ws.create": "创作",
   "ws.knowledge": "知识",
+  "ws.rsi": "自进化",
   "ws.system": "系统",
   // Chat
   "chat.title": `${APP_DISPLAY_NAME} 对话`,
@@ -5388,8 +5389,8 @@ const en: Record<string, string> = {
   "evo.noData": "No data yet — waiting for the first cycle",
 
   // ---- Source self-evolution (RSI engine) ----
-  "apps.rsi": "Source RSI",
-  "rsi.title": "Source Self-Evolution (RSI)",
+  "apps.rsi": "Self-Evolution",
+  "rsi.title": "Self-Evolution (RSI)",
   "rsi.desc": "Local model proposes patches; 12 validation gates must pass before landing — failures roll back automatically",
   "rsi.probe": "Detect local model",
   "rsi.cycle": "Run one cycle",
@@ -5817,6 +5818,7 @@ const en: Record<string, string> = {
   "ws.agent": "Agent",
   "ws.create": "Create",
   "ws.knowledge": "Knowledge",
+  "ws.rsi": "Self-Evolution",
   "ws.system": "System",
   "chat.title": `${APP_DISPLAY_NAME} Chat`,
   "chat.aimStudio": APP_DISPLAY_NAME,

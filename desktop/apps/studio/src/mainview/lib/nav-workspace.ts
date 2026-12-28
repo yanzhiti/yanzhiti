@@ -39,7 +39,7 @@ import { useAppStore, type AppId } from "@stores/app";
  *    由 rail 单独承载，不进任何工作区的 apps——否则同一入口会出现两次。
  */
 
-export type WorkspaceId = "agent" | "create" | "knowledge" | "system";
+export type WorkspaceId = "agent" | "create" | "knowledge" | "rsi" | "system";
 
 export type WorkspaceApp = {
   id: AppId;
@@ -93,6 +93,12 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
+    id: "rsi",
+    labelKey: "ws.rsi",
+    icon: DnaIcon,
+    apps: [{ id: "rsi", labelKey: "apps.rsi", icon: DnaIcon }],
+  },
+  {
     id: "system",
     labelKey: "ws.system",
     // 「系统」是低频管理工具的集合，用盒子表达容器；齿轮专属于「设置」，避免两处撞图标。
@@ -103,7 +109,6 @@ export const WORKSPACES: Workspace[] = [
       { id: "command", labelKey: "apps.command", icon: MonitorSmartphoneIcon },
       { id: "workflow", labelKey: "apps.workflow", icon: WorkflowIcon },
       { id: "benchmark", labelKey: "apps.benchmark", icon: GaugeIcon },
-      { id: "rsi", labelKey: "apps.rsi", icon: DnaIcon },
       { id: "usage", labelKey: "apps.usage", icon: ChartColumnIcon },
       { id: "judgment", labelKey: "apps.judgment", icon: ScaleIcon },
       { id: "console", labelKey: "apps.console", icon: MonitorIcon },
@@ -130,7 +135,7 @@ const APP_TO_WORKSPACE: Record<AppId, WorkspaceId> = {
   hitl: "knowledge",
   markdown: "knowledge",
   benchmark: "system",
-  rsi: "system",
+  rsi: "rsi",
   command: "system",
   workflow: "system",
   usage: "system",
