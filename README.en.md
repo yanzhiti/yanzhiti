@@ -32,9 +32,9 @@
 > **An AI that can rewrite its own source code — with machine gates and rollback.**
 >
 > Reproduce the 90-second self-evolution demo offline (no model required):
-> `python scripts/demo_self_evolution.py`
+> `python scripts/onboard.py`
 >
-> [90s Demo script](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Self-Evolution Challenge](./docs/SELF_EVOLUTION_CHALLENGE.md)
+> [5-min Quickstart](./docs/5_MINUTE_QUICKSTART.md) · [90s Demo script](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Self-Evolution Challenge](./docs/SELF_EVOLUTION_CHALLENGE.md)
 
 ---
 

@@ -31,9 +31,9 @@
 
 > **AI có thể viết lại mã nguồn của chính nó — nhưng mọi thay đổi phải qua cổng máy, checkpoint và rollback.**
 >
-> Chạy lại demo tự tiến hóa 90 giây offline: `python scripts/demo_self_evolution.py`
+> Chạy lại demo tự tiến hóa 90 giây offline: `python scripts/onboard.py`
 >
-> [Demo 90s](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Thách thức tự tiến hóa](./docs/SELF_EVOLUTION_CHALLENGE.md)
+> [Bắt đầu 5 phút](./docs/5_MINUTE_QUICKSTART.md) · [Demo 90s](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Thách thức tự tiến hóa](./docs/SELF_EVOLUTION_CHALLENGE.md)
 
 ---
 

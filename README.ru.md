@@ -31,9 +31,9 @@
 
 > **ИИ, способный переписать свой исходный код — но каждое изменение проходит машинные ворота, чекпоинт и откат.**
 >
-> Воспроизведите 90-секундную демонстрацию офлайн: `python scripts/demo_self_evolution.py`
+> Воспроизведите 90-секундную демонстрацию офлайн: `python scripts/onboard.py`
 >
-> [Демо 90с](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Челлендж самоэволюции](./docs/SELF_EVOLUTION_CHALLENGE.md)
+> [5-минутный старт](./docs/5_MINUTE_QUICKSTART.md) · [Демо 90с](./docs/DEMO_90S.md) · [Good First Issues](./docs/GOOD_FIRST_ISSUES.md) · [Челлендж самоэволюции](./docs/SELF_EVOLUTION_CHALLENGE.md)
 
 ---
 
