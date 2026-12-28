@@ -641,6 +641,7 @@ const rpc = Electroview.defineRPC<AppRPC>({
       backupChanged: () => {
         queryClient.invalidateQueries({ queryKey: ["backups"] });
       },
+    },
   },
 });
 
