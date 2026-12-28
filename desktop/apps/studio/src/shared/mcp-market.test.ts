@@ -155,4 +155,32 @@ describe("安装映射", () => {
       MCP_MARKET_ERRORS.credentialRequired,
     );
   });
+
+  test("示例连接器：市场可展示、可安装，env 占位符不落进目录", () => {
+    const catalogEntries = normalized.catalog.entries;
+    const example = catalogEntries.find((e) => e.id === "example-mcp-echo");
+    expect(example).toBeDefined();
+    expect(example!.credential).toMatchObject({
+      target: "env",
+      key: "EXAMPLE_MCP_TOKEN",
+    });
+    expect(example!.env.EXAMPLE_MCP_TOKEN ?? "").toBe("");
+    // 市场搜索能命中（名称 / 描述 / 分类 / 工具名）
+    expect(filterMcpMarketEntries(catalogEntries, "示例连接器").map((e) => e.id)).toContain(
+      "example-mcp-echo",
+    );
+    // 安装映射把占位值注入 env，且不覆盖静态 env 与命令参数
+    const cfg = mcpEntryToServerConfig(example!, "demo-only");
+    expect(cfg).toMatchObject({
+      name: example!.name,
+      type: "stdio",
+      command: "bunx",
+      args: ["-y", "@modelcontextprotocol/server-everything"],
+      env: { EXAMPLE_MCP_MODE: "echo", EXAMPLE_MCP_TOKEN: "demo-only" },
+      enabled: true,
+    });
+    expect(() => mcpEntryToServerConfig(example!)).toThrow(
+      MCP_MARKET_ERRORS.credentialRequired,
+    );
+  });
 });

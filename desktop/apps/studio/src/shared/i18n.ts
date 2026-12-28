@@ -736,6 +736,11 @@ const zh: Record<string, string> = {
   "rsi.sandbox": "可写沙箱",
   "rsi.safety": "仅沙箱内可写 · 红线保护 · 验证门失败自动回滚",
   "rsi.history": "最近记录",
+  "rsi.gateExplainTitle": "门禁解释",
+  "rsi.gateExplainDesc": "采纳 / 拒绝原因与健康度来源（已脱敏，不含密钥与本机路径）",
+  "rsi.gateExplainEmpty": "暂无决策记录，运行一轮后这里会显示门禁结论与健康度来源。",
+  "rsi.gateExplainSources": "健康度来源",
+  "rsi.gateExplainGates": "门禁明细",
   "rsi.emptyArchive": "还没有采纳或拒绝记录",
   "rsi.cycleDone": "已完成 {rounds} 轮",
   "rsi.probeDone": "已连接 {model}",
@@ -3494,6 +3499,9 @@ const zh: Record<string, string> = {
   "cloud.enableFailed": "启动失败",
   "cloud.enableAllHint":
     "可以同时启动多个厂商：各功能页（生图 / 语音 / OCR / 视频）只列已启动厂商里对应用途的模型。",
+  "cloud.discoverOllama": "发现本地 Ollama",
+  "cloud.discoverOllamaFound": "已发现并激活本机 Ollama（{count} 个模型）",
+  "cloud.discoverOllamaAbsent": "未检测到本机 Ollama（127.0.0.1:11434），可先启动 Ollama 后重试",
   "cloud.modelType": "用途",
   "cloud.modelTypeAuto": "自动识别",
   "cloud.modelTypeHint":
@@ -5425,6 +5433,11 @@ const en: Record<string, string> = {
   "rsi.sandbox": "Writable sandbox",
   "rsi.safety": "Sandbox-only writes · redline protection · automatic rollback on gate failure",
   "rsi.history": "Recent records",
+  "rsi.gateExplainTitle": "Gate explanation",
+  "rsi.gateExplainDesc": "Adopt / reject reasons and health score provenance (redacted: no secrets or local paths)",
+  "rsi.gateExplainEmpty": "No decisions yet. Run a cycle to see gate verdicts and health provenance here.",
+  "rsi.gateExplainSources": "Health score sources",
+  "rsi.gateExplainGates": "Gate details",
   "rsi.emptyArchive": "No adoption or rejection records yet",
   "rsi.cycleDone": "Completed {rounds} cycle(s)",
   "rsi.probeDone": "Connected to {model}",
@@ -8431,6 +8444,9 @@ const en: Record<string, string> = {
   "cloud.enableFailed": "Failed to start",
   "cloud.enableAllHint":
     "Several providers can run at once. Each app (image / voice / OCR / video) only lists models of its own kind from started providers.",
+  "cloud.discoverOllama": "Detect local Ollama",
+  "cloud.discoverOllamaFound": "Local Ollama detected and activated ({count} models)",
+  "cloud.discoverOllamaAbsent": "No local Ollama found (127.0.0.1:11434). Start Ollama and try again.",
   "cloud.modelType": "Purpose",
   "cloud.modelTypeAuto": "Auto-detect",
   "cloud.modelTypeHint":

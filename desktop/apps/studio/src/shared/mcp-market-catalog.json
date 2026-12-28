@@ -904,6 +904,24 @@
       "env": {},
       "tools": ["puppeteer_navigate", "puppeteer_screenshot", "puppeteer_evaluate"],
       "docsUrl": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/puppeteer"
+    },
+    {
+      "id": "example-mcp-echo",
+      "name": "Example MCP Server（示例连接器）",
+      "publisher": "YANZHITI Community",
+      "category": "示例开发",
+      "description": "官方 MCP 示例服务的本地接入范例：演示 stdio 安装、工具清单与环境变量占位。示例令牌可填任意值，不会发送给第三方；详见 docs/MCP_EXAMPLE_CONNECTOR.md。",
+      "version": "1.0.0",
+      "auth": "env",
+      "transport": "stdio",
+      "command": "bunx",
+      "args": ["-y", "@modelcontextprotocol/server-everything"],
+      "url": "",
+      "headers": {},
+      "env": { "EXAMPLE_MCP_MODE": "echo" },
+      "credential": { "target": "env", "key": "EXAMPLE_MCP_TOKEN", "label": "示例环境变量占位（任意值即可）" },
+      "tools": ["echo", "add"],
+      "docsUrl": "https://modelcontextprotocol.io/docs/concepts/servers"
     }
   ]
 }

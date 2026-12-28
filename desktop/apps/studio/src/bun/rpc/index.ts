@@ -883,6 +883,18 @@ export type AppRPC = {
         params: { presetId?: string; name?: string; baseUrl?: string; apiKey?: string };
         response: { ok: boolean; id?: string; error?: string };
       };
+      /** 发现本机 Ollama（127.0.0.1:11434）并创建/激活 OpenAI 兼容 provider。 */
+      cloudProviderDiscoverOllama: {
+        params: undefined;
+        response: {
+          found: boolean;
+          providerId: string;
+          baseUrl: string;
+          activated: boolean;
+          models: string[];
+          error?: string;
+        };
+      };
       cloudProviderUpdate: {
         params: {
           id: string;
@@ -5398,6 +5410,12 @@ export type AppRPC = {
             score: number;
             gates: Array<{ name: string; ok: boolean; reason: string }>;
             timestamp: string;
+            machineReason?: string;
+            benchmarkScore?: number;
+            benchmarkTotal?: number;
+            confidence?: number;
+            llmShouldAdopt?: boolean;
+            machineShouldAdopt?: boolean;
           }>;
         };
       };
@@ -5999,6 +6017,7 @@ export const appRPC = BrowserView.defineRPC<AppRPC>({
       cloudProviderList: async () => CloudProviders.listCloudProvidersForDisplay(),
 
       cloudProviderCreate: async (params) => CloudProviders.createCloudProvider(params ?? {}),
+      cloudProviderDiscoverOllama: async () => CloudProviders.discoverOllamaProvider(),
 
       cloudProviderUpdate: async (params) =>
         CloudProviders.updateCloudProvider(params.id, params ?? {}),

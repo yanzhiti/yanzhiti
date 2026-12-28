@@ -467,7 +467,10 @@ export function createTrimmedToolStub(
   };
 }
 
-export function errorResult(message: string) {
+export function errorResult(
+  message: string,
+  meta?: { code?: string; field?: string; expected?: string },
+) {
   // Agent 的工具失败 = 用户看到的「它说做不了」：统一日志里留一份，
   // 事后能回答"当时是哪个工具、报的什么"，而不是只能靠界面上的只言片语。
   logEvent({
@@ -476,7 +479,70 @@ export function errorResult(message: string) {
     event: "agent.tool.failed",
     message: message.slice(0, 500),
   });
-  return { content: [{ type: "text" as const, text: message }], details: { error: message } };
+  return {
+    content: [{ type: "text" as const, text: message }],
+    details: { error: message, ...(meta ?? {}) },
+  };
+}
+
+/**
+ * Agent 工具结构化参数校验示例（Issue #16）：
+ * 历史会话 / 弱模型 / 手写 RPC 传给工具的参数可能绕过 TypeBox schema，
+ * 直接在 execute 里访问 p.name.trim() 这类写法会抛未捕获异常。
+ * 统一在入口做校验：非法参数返回结构化错误（code + field + expected），
+ * 并记录到统一日志；合法参数返回 trim 后的值供后续逻辑使用。
+ */
+export type ToolParamCheck<T> =
+  | { ok: true; value: T }
+  | { ok: false; result: ReturnType<typeof errorResult> };
+
+export function validateToolParams<T>(
+  toolName: string,
+  rawParams: unknown,
+  check: (params: Record<string, unknown>) => ToolParamCheck<T>,
+): ToolParamCheck<T> {
+  if (rawParams === null || typeof rawParams !== "object" || Array.isArray(rawParams)) {
+    const message = `${toolName} invalid arguments: expected an argument object`;
+    return {
+      ok: false,
+      result: errorResult(message, {
+        code: "INVALID_ARGUMENTS",
+        field: "params",
+        expected: "object",
+      }),
+    };
+  }
+  return check(rawParams as Record<string, unknown>);
+}
+
+/** 常用校验器：必填非空字符串参数（自动 trim）。 */
+export function requireStringParam(
+  toolName: string,
+  params: Record<string, unknown>,
+  field: string,
+  opts: { allowEmpty?: boolean } = {},
+): ToolParamCheck<string> {
+  const raw = params[field];
+  if (typeof raw !== "string") {
+    return {
+      ok: false,
+      result: errorResult(
+        `${toolName} needs \`${field}\`: expected a non-empty string`,
+        { code: "INVALID_ARGUMENTS", field, expected: "non-empty string" },
+      ),
+    };
+  }
+  const value = raw.trim();
+  if (!opts.allowEmpty && !value) {
+    return {
+      ok: false,
+      result: errorResult(
+        `${toolName} needs \`${field}\`: expected a non-empty string`,
+        { code: "INVALID_ARGUMENTS", field, expected: "non-empty string" },
+      ),
+    };
+  }
+  return { ok: true, value };
 }
 
 /**
@@ -2946,8 +3012,11 @@ function createDescribeTool(ctx: ToolContext): BuiltTool {
       name: Type.String({ description: "Exact tool name from list_tools." }),
     }),
     execute: async (_toolCallId, p: { name?: string }) => {
-      if (!p.name) return errorResult("describe_tool needs `name`.");
-      const name = p.name.trim();
+      const checked = validateToolParams("describe_tool", p, (params) =>
+        requireStringParam("describe_tool", params, "name"),
+      );
+      if (!checked.ok) return checked.result;
+      const name = checked.value;
       const tools = ctx.currentTools ?? [];
       const hit = tools.find((t) => t.name === name);
       if (!hit) {

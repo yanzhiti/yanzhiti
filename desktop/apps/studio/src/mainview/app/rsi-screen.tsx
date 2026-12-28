@@ -28,6 +28,7 @@ import { Spinner } from "@ui/spinner";
 import { rpcClient } from "@lib/rpc";
 import { useT } from "@stores/ui-lang";
 import { cn } from "@/mainview/lib/utils";
+import { explainRsiDecision, sanitizeRsiText } from "./rsi-gate-explanation";
 import { RsiFoundryStatusPanel } from "./rsi-foundry-status-panel";
 
 type StageKey = "observe" | "reflect" | "propose" | "validate" | "adopt" | "rollback";
@@ -86,6 +87,7 @@ export function RsiScreen() {
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState("");
   const [rounds, setRounds] = useState("1");
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
 
   const status = useQuery({
     queryKey: ["rsi-status"],
@@ -148,6 +150,8 @@ export function RsiScreen() {
 
   const s = status.data;
   const entries = archive.data?.entries ?? [];
+  const focusedEntry = entries.find((e) => e.id === selectedEntryId) ?? entries[0] ?? null;
+  const explanation = explainRsiDecision(focusedEntry);
   const busy =
     probe.isPending ||
     cycle.isPending ||
@@ -438,6 +442,68 @@ export function RsiScreen() {
 
             <div className="space-y-4">
               <RsiFoundryStatusPanel />
+              <Card data-testid="rsi-gate-explanation">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <GaugeIcon className="size-4 text-primary" />
+                    {t("rsi.gateExplainTitle")}
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">{t("rsi.gateExplainDesc")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2.5 text-[11px]">
+                  {focusedEntry ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={focusedEntry.adopted ? "default" : "secondary"}>
+                          {focusedEntry.adopted ? t("rsi.adopted") : t("rsi.rejected")}
+                        </Badge>
+                        <span className="min-w-0 truncate font-mono text-muted-foreground">
+                          #{focusedEntry.round} {sanitizeRsiText(focusedEntry.file, 60)}
+                        </span>
+                      </div>
+                      <p className="rounded-lg bg-muted/40 px-2.5 py-2 leading-relaxed">
+                        {explanation.reason}
+                      </p>
+                      {explanation.healthSources.length > 0 ? (
+                        <div>
+                          <p className="mb-1 font-medium text-muted-foreground">
+                            {t("rsi.gateExplainSources")}
+                          </p>
+                          <ul className="space-y-0.5 font-mono text-[10px] text-muted-foreground">
+                            {explanation.healthSources.map((source, i) => (
+                              <li key={i}>· {source}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {explanation.gates.length > 0 ? (
+                        <div>
+                          <p className="mb-1 font-medium text-muted-foreground">
+                            {t("rsi.gateExplainGates")}
+                          </p>
+                          <ul className="space-y-0.5 text-[10px] text-muted-foreground">
+                            {explanation.gates.map((gate, i) => (
+                              <li key={i} className="flex items-center gap-1.5">
+                                <span className={gate.ok ? "text-primary" : "text-destructive"}>
+                                  {gate.ok ? "✓" : "✗"}
+                                </span>
+                                <span className="font-mono">{gate.name}</span>
+                                {gate.reason ? (
+                                  <span className="min-w-0 truncate">— {gate.reason}</span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="py-3 text-center text-muted-foreground">
+                      {t("rsi.gateExplainEmpty")}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-sm">
@@ -457,7 +523,14 @@ export function RsiScreen() {
                       {entries.map((entry) => (
                         <div
                           key={entry.id}
-                          className="rounded-lg border bg-muted/20 px-2.5 py-2 text-[11px] transition-colors hover:bg-muted/40"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedEntryId(entry.id)}
+                          onKeyDown={(e) => e.key === "Enter" && setSelectedEntryId(entry.id)}
+                          className={cn(
+                            "cursor-pointer rounded-lg border bg-muted/20 px-2.5 py-2 text-[11px] transition-colors hover:bg-muted/40",
+                            focusedEntry?.id === entry.id && "border-primary/40 bg-primary/5",
+                          )}
                         >
                           <div className="flex items-center gap-2">
                             <span
@@ -492,6 +565,9 @@ export function RsiScreen() {
                               {entry.score.toFixed(2)}
                             </span>
                           </div>
+                          <p className="mt-1.5 truncate text-[10px] text-muted-foreground">
+                            {sanitizeRsiText(entry.machineReason || entry.reason, 100)}
+                          </p>
                         </div>
                       ))}
                     </div>

@@ -101,6 +101,15 @@ export const CLOUD_PRESETS: readonly CloudPreset[] = [
     color: "#f97316",
   },
   {
+    id: "ollama-local",
+    name: "Ollama (本地)",
+    vendor: "Ollama",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    models: [],
+    note: "本机 OpenAI 兼容端点，无需 API Key；可通过「发现本地 Ollama」自动创建并激活",
+    color: "#4b5563",
+  },
+  {
     id: "qwen-dashscope",
     name: "通义千问 (Qwen)",
     vendor: "阿里云百炼",

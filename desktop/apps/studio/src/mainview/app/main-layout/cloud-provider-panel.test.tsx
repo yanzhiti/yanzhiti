@@ -125,6 +125,13 @@ mock.module("@lib/rpc", () => ({
       enables.push(params);
       return { ok: true };
     },
+    cloudProviderDiscoverOllama: async () => ({
+      found: false,
+      providerId: "ollama-local",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      activated: false,
+      models: [],
+    }),
     cloudProviderProbe: async () => ({ ok: true, models: [] }),
     checkConnection: async () => ({ connected: true }),
     selectChatModel: async () => ({ ok: true }),

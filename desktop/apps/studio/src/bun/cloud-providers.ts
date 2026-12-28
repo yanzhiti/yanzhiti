@@ -940,6 +940,101 @@ function mergeDiscoveredModels(row: typeof cloudProviders.$inferSelect, ids: str
 }
 
 // ---------------------------------------------------------------------------
+// Ollama 本地端点自动发现（Issue #11）
+// ---------------------------------------------------------------------------
+
+export const OLLAMA_PROVIDER_ID = "ollama-local";
+export const OLLAMA_HOST = "127.0.0.1";
+export const OLLAMA_PORT = 11434;
+export const OLLAMA_API_BASE = `http://${OLLAMA_HOST}:${OLLAMA_PORT}/v1`;
+
+export interface OllamaDiscoveryResult {
+  found: boolean;
+  providerId: string;
+  baseUrl: string;
+  activated: boolean;
+  models: string[];
+  error?: string;
+}
+
+/**
+ * 探测本机 Ollama 的 OpenAI 兼容端点（默认 127.0.0.1:11434/v1），
+ * 发现后创建/复用 provider 并激活为统一网关的云来源；Ollama 不在时安静返回，
+ * 不抛异常、不改动任何配置。
+ */
+export async function discoverOllamaProvider(input?: {
+  host?: string;
+  port?: number;
+  timeoutMs?: number;
+}): Promise<OllamaDiscoveryResult> {
+  const host = (input?.host ?? OLLAMA_HOST).trim();
+  const port = input?.port ?? OLLAMA_PORT;
+  const baseUrl = `http://${host}:${port}/v1`;
+  const result: OllamaDiscoveryResult = {
+    found: false,
+    providerId: OLLAMA_PROVIDER_ID,
+    baseUrl,
+    activated: false,
+    models: [],
+  };
+  // 仅允许本机 / 局域网地址，避免 RPC 被当成内网探测跳板。
+  if (!isLocalBaseUrl(baseUrl)) {
+    return { ...result, error: "只允许本机或局域网地址" };
+  }
+
+  let probe: Awaited<ReturnType<typeof probeProviderKey>>;
+  try {
+    probe = await probeProviderKey({
+      baseUrl,
+      apiKey: "",
+      timeoutMs: input?.timeoutMs ?? 1500,
+    });
+  } catch (e) {
+    return { ...result, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (!probe.ok) {
+    return { ...result, error: probe.error };
+  }
+
+  try {
+    ensureMigrated();
+    let row = getRow(OLLAMA_PROVIDER_ID);
+    if (!row) {
+      const created = createCloudProvider({ presetId: OLLAMA_PROVIDER_ID });
+      if (!created.ok) return { ...result, found: true, error: created.error };
+      row = getRow(OLLAMA_PROVIDER_ID);
+    }
+    if (!row) return { ...result, found: true, error: "无法创建 Ollama 服务商" };
+    if (row.baseUrl !== baseUrl) {
+      updateCloudProvider(OLLAMA_PROVIDER_ID, { baseUrl });
+    }
+    mergeDiscoveredModels(row, probe.models ?? []);
+    // 激活即写入 VLLM_* 槽位并置 SERVER_MODE=remote，统一网关可直接调用。
+    const activated = activateCloudProvider(OLLAMA_PROVIDER_ID);
+    logEvent({
+      source: "app",
+      event: "cloud-provider-ollama-discovered",
+      message: `已发现并激活本机 Ollama：${baseUrl}`,
+      detail: { baseUrl, models: probe.models?.length ?? 0 },
+    });
+    return {
+      found: true,
+      providerId: OLLAMA_PROVIDER_ID,
+      baseUrl,
+      activated: activated.ok,
+      models: probe.models ?? [],
+      error: activated.ok ? undefined : activated.error,
+    };
+  } catch (e) {
+    return {
+      ...result,
+      found: true,
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 旧配置搬家：各功能页自带的地址 + 密钥 → 服务商行
 // ---------------------------------------------------------------------------
 

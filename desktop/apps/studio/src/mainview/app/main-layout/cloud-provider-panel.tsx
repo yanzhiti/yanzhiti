@@ -371,6 +371,21 @@ export function CloudProviderPanel() {
     },
   });
 
+  /** 一键发现本机 Ollama（127.0.0.1:11434）：缺失时安静提示，不阻断设置页。 */
+  const [discoverNotice, setDiscoverNotice] = useState("");
+  const discoverOllama = useMutation({
+    mutationFn: () => rpcClient.cloudProviderDiscoverOllama(undefined),
+    onSuccess: (res) => {
+      setDiscoverNotice(
+        res.found && res.activated
+          ? t("cloud.discoverOllamaFound", { count: String(res.models.length) })
+          : t("cloud.discoverOllamaAbsent"),
+      );
+      invalidate();
+    },
+    onError: () => setDiscoverNotice(t("cloud.discoverOllamaAbsent")),
+  });
+
   useEffect(() => {
     setDraftBase(selected?.baseUrl ?? "");
     // 不预填明文 Key：webview 拿不到明文 key（安全增强），用掩码做 placeholder。
@@ -842,6 +857,18 @@ export function CloudProviderPanel() {
             <PlusIcon data-icon="inline-start" className="size-3.5" />
             {t("cloud.add")}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full"
+            disabled={discoverOllama.isPending}
+            onClick={() => discoverOllama.mutate()}
+          >
+            {t("cloud.discoverOllama")}
+          </Button>
+          {discoverNotice ? (
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{discoverNotice}</p>
+          ) : null}
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             {t("cloud.enableAllHint")}
           </p>
