@@ -5,6 +5,14 @@
 <h1 align="center">YANZHITI（衍智体）</h1>
 
 <p align="center">
+  <a href="https://github.com/yanzhiti/yanzhiti"><img src="https://img.shields.io/badge/GitHub-yanzhiti%2Fyanzhiti-black?logo=github" alt="GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-blue" alt="MIT-NC License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-policy-grey" alt="Security"></a>
+</p>
+
+
+<p align="center">
   <b>自分のソースコードを書き換え、進化し続ける AI ネイティブ・デスクトップ・ワークステーション</b><br/>
   ローカルモデル · 統一推論ゲートウェイ · マルチモーダル Agent · 知識ベースと記憶 · RSI 自己進化エンジン
 </p>
@@ -16,7 +24,7 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
   <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
-  <a href="LICENSE">MIT License</a> ·
+  <a href="LICENSE">MIT-NC License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">オープンソース成長計画</a>
 </p>
 
@@ -57,7 +65,7 @@
 - ローカル RAG 知識ベース、共有長期記憶、Skills、MCP プラグイン市場、自動化。
 
 ### 3. デスクトップとバックエンドを一つの OSS に
-- デスクトップ UI、推論サービス、Agent、ゲートウェイ、知識ベース、RSI エンジンを1つの MIT プロジェクトに統合。
+- デスクトップ UI、推論サービス、Agent、ゲートウェイ、知識ベース、RSI エンジンを1つの MIT-NC プロジェクトに統合。
 - 製品としてそのまま使え、各部品だけを切り出して再利用することも可能です。
 
 ---
@@ -94,7 +102,7 @@ YANZHITI_DESK/
 ├─ tests/          # クロススタック・CI テスト
 ├─ docs/           # ドキュメント、スクリーンショット、成長計画
 ├─ reports/        # 監査・マイルストーン記録
-└─ LICENSE         # MIT
+└─ LICENSE         # MIT-NC
 ```
 
 ## ⚡ クイックスタート
@@ -125,7 +133,7 @@ python run_backend.py app --host 127.0.0.1 --port 8655
 
 ## 🌍 オープンソース・コミュニティ
 
-- ライセンス：**MIT**。
+- ライセンス：**MIT-NC**。
 - 募集分野：モデル/エンジン対応、MCP/Skills、RSI ゲートとベンチマーク、デスクトップ UX、多言語ドキュメント。
 - 成長計画：[`docs/OPEN_SOURCE_GROWTH.md`](./docs/OPEN_SOURCE_GROWTH.md)。
 

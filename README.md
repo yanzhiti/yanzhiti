@@ -5,6 +5,14 @@
 <h1 align="center">YANZHITI · 衍智体</h1>
 
 <p align="center">
+  <a href="https://github.com/yanzhiti/yanzhiti"><img src="https://img.shields.io/badge/GitHub-yanzhiti%2Fyanzhiti-black?logo=github" alt="GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-blue" alt="MIT-NC License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-policy-grey" alt="Security"></a>
+</p>
+
+
+<p align="center">
   <b>会自己改源代码、会自己长出新能力的 AI 原生桌面工作台</b><br/>
   本地模型 · 统一推理网关 · 多模态 Agent 应用 · 知识库与记忆 · RSI 自进化引擎
 </p>
@@ -16,7 +24,7 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub 组织</a> ·
   <a href="https://github.com/yanzhiti/yanzhiti">GitHub 仓库</a> ·
-  <a href="LICENSE">MIT License</a> ·
+  <a href="LICENSE">MIT-NC License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">开源共建 / 增长计划</a>
 </p>
 
@@ -59,7 +67,7 @@
 
 ### 3. 桌面端 + 后端引擎一体化开源
 - 大多数项目只有聊天壳、只有框架库、或只有云服务。
-- YANZHITI 把桌面 UI、推理服务、Agent、网关、知识库、RSI 引擎放在同一个 MIT 开源项目中，可直接拿来当产品，也可拆开复用。
+- YANZHITI 把桌面 UI、推理服务、Agent、网关、知识库、RSI 引擎放在同一个 MIT-NC 开源项目中，可直接拿来当产品，也可拆开复用。
 
 ---
 
@@ -152,7 +160,7 @@ YANZHITI_DESK/
 ├─ tests/                    # 跨栈与 CI 测试
 ├─ docs/                     # 文档、截图与增长计划
 ├─ reports/                  # 审计、里程碑与验证记录
-└─ LICENSE                   # MIT
+└─ LICENSE                   # MIT-NC
 ```
 
 ## ⚡ 快速开始
@@ -198,7 +206,7 @@ python -m pytest tests/unit/auto_evolve -q -p no:cacheprovider
 
 ## 🌍 开源共建
 
-- 许可证：**MIT**，欢迎自由使用、修改、分发与商业化集成。
+- 许可证：**MIT-NC**，欢迎自由使用、修改、分发与商业化集成。
 - 欢迎提交：模型/引擎适配、MCP/Skills、自进化门禁与评测、桌面体验、多语言文档。
 - 适合全球开发者的切入点：
   - `good first issue`: 多语言 README / 文档、示例配置、UI 细节、测试补齐。

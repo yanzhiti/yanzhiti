@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/yanzhiti/yanzhiti/security/advisories/new
+    about: Please report vulnerabilities privately, not as public issues.
+  - name: Good first issues
+    url: https://github.com/yanzhiti/yanzhiti/blob/main/docs/GOOD_FIRST_ISSUES.md
+    about: Start contributing with a scoped, well-defined task.

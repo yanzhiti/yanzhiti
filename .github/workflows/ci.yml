@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  self-evolution-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reproducible self-evolution demo
+        run: python scripts/demo_self_evolution.py
+      - name: Self-evolution challenge baseline
+        run: python scripts/rsi_challenge.py
+
+  desktop-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install workspace deps
+        working-directory: desktop
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Design and navigation gates
+        working-directory: desktop/apps/studio
+        run: |
+          bun test --isolate --timeout 60000 src/mainview/styles/design-system-slop.test.ts src/mainview/app/main-layout/workspace-icons.test.ts src/mainview/app/rsi-foundry-status-panel.test.tsx

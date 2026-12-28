@@ -32,7 +32,7 @@ python scripts\demo_self_evolution.py
 | 25–45s | 终端运行 `scripts/demo_self_evolution.py`，高亮 REJECT/ADOPT | “只改注释？拒绝。真实净改动 + 真实验证？通过并检查点落地。” |
 | 45–60s | 高亮回归拒绝与 ROLLBACK | “引入新失败？立刻拒绝并回滚，主树不被污染。” |
 | 60–75s | 展示本地模型 / Agent / 多模态应用界面 | “同时它还是一个完整本地工作台：模型、网关、Agent、知识库、MCP。” |
-| 75–90s | GitHub org 页面 + `good first issues` | “MIT 开源。带上你的模型适配、MCP、评测或 UI 来共建。” |
+| 75–90s | GitHub org 页面 + `good first issues` | “MIT-NC 开源。带上你的模型适配、MCP、评测或 UI 来共建。” |
 
 ## 录制清单
 

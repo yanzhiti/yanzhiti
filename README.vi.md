@@ -5,6 +5,14 @@
 <h1 align="center">YANZHITI (衍智体)</h1>
 
 <p align="center">
+  <a href="https://github.com/yanzhiti/yanzhiti"><img src="https://img.shields.io/badge/GitHub-yanzhiti%2Fyanzhiti-black?logo=github" alt="GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-blue" alt="MIT-NC License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-policy-grey" alt="Security"></a>
+</p>
+
+
+<p align="center">
   <b>Trạm làm việc AI-native trên desktop có thể tự viết lại mã nguồn của chính mình</b><br/>
   Mô hình cục bộ · Cổng suy luận hợp nhất · Agent đa phương thức · Tri thức & bộ nhớ · Động cơ tự tiến hóa RSI
 </p>
@@ -16,7 +24,7 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
   <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
-  <a href="LICENSE">MIT License</a> ·
+  <a href="LICENSE">MIT-NC License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">Kế hoạch phát triển mã nguồn mở</a>
 </p>
 
@@ -58,7 +66,7 @@ Chúng tôi tin thế hệ phần mềm AI tiếp theo không phải là một h
 
 ### 3. Desktop + backend trong một dự án mã nguồn mở
 - Phần lớn dự án chỉ có vỏ chat, thư viện framework hoặc dịch vụ cloud.
-- YANZHITI gộp UI desktop, suy luận, Agent, gateway, tri thức và RSI vào một dự án MIT.
+- YANZHITI gộp UI desktop, suy luận, Agent, gateway, tri thức và RSI vào một dự án MIT-NC.
 
 ---
 
@@ -94,7 +102,7 @@ YANZHITI_DESK/
 ├─ tests/          # Kiểm thử cross-stack và CI
 ├─ docs/           # Tài liệu, ảnh chụp, kế hoạch phát triển
 ├─ reports/        # Kiểm toán và mốc phát triển
-└─ LICENSE         # MIT
+└─ LICENSE         # MIT-NC
 ```
 
 ## ⚡ Bắt đầu nhanh
@@ -125,7 +133,7 @@ Kiểm thử: `cd desktop/apps/studio; bun test --isolate --timeout 60000`.
 
 ## 🌍 Mã nguồn mở & cộng đồng
 
-- Giấy phép: **MIT**.
+- Giấy phép: **MIT-NC**.
 - Kêu gọi đóng góp: adapter model/engine, MCP/Skills, cổng & benchmark RSI, UX desktop, tài liệu đa ngôn ngữ.
 - Kế hoạch phát triển: [`docs/OPEN_SOURCE_GROWTH.md`](./docs/OPEN_SOURCE_GROWTH.md).
 

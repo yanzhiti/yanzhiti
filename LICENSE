@@ -1,7 +1,6 @@
-MIT License
+MIT License with No Claude Clause (MIT-NC)
 
-Copyright (c) 2026 XINGZIER · LML (YANZHITI (衍智体))
-Copyright (c) 2026 XINGZIER · LML (YANZHITI (衍智体))
+Copyright (c) 2026 XINGZIER · LML (YANZHITI / 衍智体)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,3 +19,20 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+NO CLAUDE CLAUSE
+
+Notwithstanding the permission granted above, no license or permission is
+granted to Anthropic PBC, its affiliates, subsidiaries, successors, or any
+product, service, model, agent, or tool branded "Claude" (including but not
+limited to Claude, Claude Code, Claude API, Claude Agent SDK, and any model
+or service operated by or on behalf of Anthropic), or to any person or entity
+acting on their behalf, to use, copy, modify, merge, publish, distribute,
+sublicense, sell, train on, benchmark, evaluate, or otherwise exploit the
+Software or any part of its source code, documentation, datasets, prompts, or
+derivative works, without prior written permission from the copyright holder.
+
+This No Claude Clause is an additional condition to the MIT License above.
+For all other parties, the MIT License terms remain in full force and effect.
+If any portion of this clause is held unenforceable, the remaining terms of
+the MIT License shall remain valid and enforceable.

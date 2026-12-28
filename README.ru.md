@@ -5,6 +5,14 @@
 <h1 align="center">YANZHITI (衍智体)</h1>
 
 <p align="center">
+  <a href="https://github.com/yanzhiti/yanzhiti"><img src="https://img.shields.io/badge/GitHub-yanzhiti%2Fyanzhiti-black?logo=github" alt="GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-blue" alt="MIT-NC License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-policy-grey" alt="Security"></a>
+</p>
+
+
+<p align="center">
   <b>AI-нативная настольная рабочая станция, способная переписывать собственный исходный код</b><br/>
   Локальные модели · Единый шлюз инференса · Мультимодальный Agent · База знаний и память · Движок самоэволюции RSI
 </p>
@@ -16,7 +24,7 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
   <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
-  <a href="LICENSE">MIT License</a> ·
+  <a href="LICENSE">MIT-NC License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">План роста OSS</a>
 </p>
 
@@ -58,7 +66,7 @@
 
 ### 3. Desktop + backend в одном open-source проекте
 - Большинство проектов дают только чат-оболочку, библиотеку или облачный сервис.
-- YANZHITI объединяет desktop UI, инференс, Agent, шлюз, базу знаний и RSI-движок в одном MIT-проекте.
+- YANZHITI объединяет desktop UI, инференс, Agent, шлюз, базу знаний и RSI-движок в одном MIT-NC-проекте.
 
 ---
 
@@ -94,7 +102,7 @@ YANZHITI_DESK/
 ├─ tests/          # кросс-стек и CI тесты
 ├─ docs/           # документация, скриншоты, план роста
 ├─ reports/        # аудит и вехи
-└─ LICENSE         # MIT
+└─ LICENSE         # MIT-NC
 ```
 
 ## ⚡ Быстрый старт
@@ -125,7 +133,7 @@ python run_backend.py app --host 127.0.0.1 --port 8655
 
 ## 🌍 Open Source и сообщество
 
-- Лицензия: **MIT**.
+- Лицензия: **MIT-NC**.
 - Нужны: адаптеры моделей/движков, MCP/Skills, ворота и бенчмарки RSI, UX desktop, мультиязычная документация.
 - План роста: [`docs/OPEN_SOURCE_GROWTH.md`](./docs/OPEN_SOURCE_GROWTH.md).
 

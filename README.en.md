@@ -5,6 +5,14 @@
 <h1 align="center">YANZHITI</h1>
 
 <p align="center">
+  <a href="https://github.com/yanzhiti/yanzhiti"><img src="https://img.shields.io/badge/GitHub-yanzhiti%2Fyanzhiti-black?logo=github" alt="GitHub"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-blue" alt="MIT-NC License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs Welcome"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-policy-grey" alt="Security"></a>
+</p>
+
+
+<p align="center">
   <b>An AI-native desktop workstation that can evolve its own source code</b><br/>
   Local models · Unified inference gateway · Multimodal Agent apps · Knowledge & memory · RSI self-evolution engine
 </p>
@@ -16,7 +24,7 @@
 <p align="center">
   <a href="https://github.com/yanzhiti">GitHub Org</a> ·
   <a href="https://github.com/yanzhiti/yanzhiti">Repository</a> ·
-  <a href="LICENSE">MIT License</a> ·
+  <a href="LICENSE">MIT-NC License</a> ·
   <a href="./docs/OPEN_SOURCE_GROWTH.md">Open-source growth plan</a>
 </p>
 
@@ -59,7 +67,7 @@ We believe the next generation of AI software is not a prettier chat box, but a 
 
 ### 3. Desktop + backend engine in one open-source project
 - Most projects ship only a chat shell, a framework library, or a cloud service.
-- YANZHITI combines the desktop UI, inference services, Agent, gateway, knowledge base and RSI engine in one MIT-licensed project: use it as a product or reuse its parts.
+- YANZHITI combines the desktop UI, inference services, Agent, gateway, knowledge base and RSI engine in one MIT-NC-licensed project: use it as a product or reuse its parts.
 
 ---
 
@@ -152,7 +160,7 @@ YANZHITI_DESK/
 ├─ tests/                    # Cross-stack and CI tests
 ├─ docs/                     # Docs, screenshots and growth plan
 ├─ reports/                  # Audits, milestones and verification records
-└─ LICENSE                   # MIT
+└─ LICENSE                   # MIT-NC
 ```
 
 ## ⚡ Quick start
@@ -198,7 +206,7 @@ python -m pytest tests/unit/auto_evolve -q -p no:cacheprovider
 
 ## 🌍 Open source & community
 
-- License: **MIT** — free to use, modify, distribute and integrate commercially.
+- License: **MIT-NC** (MIT + No Claude Clause) — free to use, modify, distribute and integrate commercially under the MIT terms, subject to the No Claude Clause in LICENSE.
 - Contributions welcome: model/engine adapters, MCP/Skills, self-evolution gates & benchmarks, desktop UX, multilingual docs.
 - Good entry points for global developers:
   - `good first issue`: docs/translations, example configs, UI polish, test coverage.
