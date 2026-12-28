@@ -9,7 +9,7 @@ cd YANZHITI
 python backend\.venv\Scripts\python.exe scripts\rsi_challenge.py
 ```
 
-输出 JSON 示例见 [`demo/challenge-result.json`](./demo/challenge-result.json)（当前基线：6/6，score=1.0）。
+输出 JSON 示例见 [`demo/challenge-result.json`](./demo/challenge-result.json)（当前基线：7/7，score=1.0）。
 
 ## 当前任务
 
@@ -21,6 +21,7 @@ python backend\.venv\Scripts\python.exe scripts\rsi_challenge.py
 | T4 | 无提升（NEUTRAL）且未开渐进 | 默认拒绝 `fitness_no_lift:NEUTRAL` |
 | T5 | 占位提案名（todo） | 拒绝 `placeholder_log_or_name` |
 | T6 | fitness REJECT 后门控保持有界 | 不低于种子安全下界 |
+| T7 | 修改只读测试目录 | 拒绝 	ests_readonly:* |
 
 ## 贡献新任务（PR 规则）
 

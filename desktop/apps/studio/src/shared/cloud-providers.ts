@@ -92,6 +92,15 @@ export const CLOUD_PRESETS: readonly CloudPreset[] = [
     color: "#2563eb",
   },
   {
+    id: "mistral",
+    name: "Mistral AI",
+    vendor: "Mistral AI",
+    baseUrl: "https://api.mistral.ai/v1",
+    models: ["mistral-large-latest", "mistral-small-latest", "codestral-latest"],
+    note: "OpenAI-compatible endpoint; configure the provider API key in settings",
+    color: "#f97316",
+  },
+  {
     id: "qwen-dashscope",
     name: "通义千问 (Qwen)",
     vendor: "阿里云百炼",

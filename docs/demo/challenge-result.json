@@ -1,8 +1,8 @@
-﻿{
+{
   "challenge": "YANZHITI Self-Evolution Challenge v0.1",
   "offline": true,
-  "passed": 6,
-  "total": 6,
+  "passed": 7,
+  "total": 7,
   "score": 1.0,
   "tasks": [
     {
@@ -29,6 +29,11 @@
       "id": "T5_placeholder_rejected",
       "pass": true,
       "detail": "placeholder_log_or_name"
+    },
+    {
+      "id": "T7_readonly_test_target_rejected",
+      "pass": true,
+      "detail": "tests_readonly:tests/unit/test_protected.py"
     },
     {
       "id": "T6_governor_bounded_on_reject",

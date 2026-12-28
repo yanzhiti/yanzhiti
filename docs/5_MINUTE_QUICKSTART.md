@@ -17,7 +17,7 @@ python scripts/onboard.py
    - 空心注释补丁 → 机器门拒绝
    - 真实净改动 + fitness ACCEPT → 采纳
    - 引入回归 → 拒绝并通过 `GitCheckpoint` 回滚
-2. **自进化挑战基线**（`scripts/rsi_challenge.py`）：6 项任务，预期 `score=1.0`
+2. **自进化挑战基线**（`scripts/rsi_challenge.py`）：7 项任务，预期 `score=1.0`
 
 期望看到：
 ```text
