@@ -1708,6 +1708,22 @@ class RSILoopController:
                     "awaiting_external_executor": True,
                 }
                 _real_task = None
+            # F001/F002：派单门禁（默认 advisory 只记录判定；YZT_DISPATCH_GATE_MODE=enforce
+            # 才真正阻断）。只做白名单 + 同通道跨任务重叠，不检查工作树，避免脏树误伤。
+            if _real_task:
+                try:
+                    from .task_dispatch_gate import daemon_dispatch_check
+                    _dispatch_gate = daemon_dispatch_check(_real_task)
+                    result["dispatch_gate"] = _dispatch_gate
+                    if _dispatch_gate.get("blocked"):
+                        logger.warning(
+                            "[派单门禁] enforce 模式阻断 %s: %s",
+                            _real_task.get("task_id"),
+                            "; ".join(_dispatch_gate.get("errors") or []),
+                        )
+                        _real_task = None
+                except Exception as _dg_exc:  # noqa: BLE001
+                    logger.warning("[派单门禁] 调用异常按放行处理: %s", _dg_exc)
             if _real_task and _real_task.get("whitelist_ok") is True:
                 RealTaskQueue.mark_in_progress(str(_real_task["task_id"]))
                 # ── 阶段5: 执行前建 checkpoint（作用域=任务目标文件）──

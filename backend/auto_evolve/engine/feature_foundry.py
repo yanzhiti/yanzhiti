@@ -3744,11 +3744,13 @@ def sync_archive_from_ledger(ledger_path: Optional[Path] = None) -> List[str]:
     return added
 
 
-def _wiring_candidate_targets(texts: List[str]) -> List[str]:
-    """从 consumer/target_module/规格文本推导真实生产模块路径。
+def _wiring_targets_with_fallback(texts: List[str]) -> tuple[List[str], bool]:
+    """从 consumer/target_module/规格文本推导真实生产模块路径，并标明是否 fallback。
 
     优先采用仓库中真实存在的路径（含 dual_model_gateway/ 等产品模块），
     不再硬编码把接线目标退化为 auto_evolve/engine/__init__.py。
+    返回 ``(targets, is_fallback)``：``is_fallback=True`` 表示文本里没有可解析的
+    真实 .py 目标而退化到了兜底文件，供 ``task_dispatch_gate`` 豁免伪重叠。
     """
     found: List[str] = []
     for text in texts:
@@ -3759,6 +3761,7 @@ def _wiring_candidate_targets(texts: List[str]) -> List[str]:
             if path not in found:
                 found.append(path)
     viable = [p for p in found if (ROOT / p).is_file()]
+    is_fallback = False
     if not viable:
         try:
             from .llm_rsi import _self_modifiable_files_for_prompt
@@ -3771,11 +3774,18 @@ def _wiring_candidate_targets(texts: List[str]) -> List[str]:
             fallback = "auto_evolve/engine/feature_registry.py"
             if (ROOT / fallback).is_file():
                 viable = [fallback]
+                is_fallback = True
             elif allowed:
                 usable = sorted(p for p in allowed if not p.endswith("__init__.py"))
                 if usable:
                     viable = [usable[0]]
-    return viable[:3]
+                    is_fallback = True
+    return viable[:3], is_fallback
+
+
+def _wiring_candidate_targets(texts: List[str]) -> List[str]:
+    """兼容入口：只返回目标路径列表（语义与签名不变）。"""
+    return _wiring_targets_with_fallback(texts)[0]
 
 
 def _enqueue_wiring_task(name: str, spec: Dict[str, Any]) -> Optional[str]:
@@ -3790,7 +3800,7 @@ def _enqueue_wiring_task(name: str, spec: Dict[str, Any]) -> Optional[str]:
             return task_id
         consumer = str(spec.get("consumer") or "")
         target_module = str(spec.get("target_module") or "")
-        targets = _wiring_candidate_targets([
+        targets, target_fallback = _wiring_targets_with_fallback([
             target_module, consumer,
             str(spec.get("rationale") or ""), str(spec.get("capability") or ""),
         ])
@@ -3819,6 +3829,7 @@ def _enqueue_wiring_task(name: str, spec: Dict[str, Any]) -> Optional[str]:
                 " 且主循环单测通过"),
             "status": "pending",
             "priority": 20,
+            "target_fallback": bool(target_fallback),
             "evidence": {
                 "name": name,
                 "capability": str(spec.get("capability") or ""),
