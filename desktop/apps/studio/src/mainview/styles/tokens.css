@@ -66,6 +66,7 @@
   --ws-agent-accent: var(--primary);
   --ws-create-accent: oklch(from var(--primary) calc(l + 0.05) calc(c * 0.8) calc(h + 40));
   --ws-knowledge-accent: oklch(from var(--primary) calc(l + 0.03) calc(c * 0.7) calc(h - 30));
+  --ws-rsi-accent: oklch(from var(--primary) calc(l + 0.02) calc(c * 0.9) calc(h + 18));
   --ws-system-accent: var(--foreground-muted);
 }
 

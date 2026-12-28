@@ -1,14 +1,14 @@
 /**
- * 源码自进化（RSI）控制台。
- *
- * 与 CLI `yanzhiti rsi` 共用同一套 RPC：探测本地模型、跑循环、后台开关、
- * 回滚、验证基线、L3 架构搜索、查看采纳/拒绝记录。
- * 只做展示与触发，所有安全判断（沙箱 / 红线 / 12 门 / 回滚）都在主进程。
+ * 自进化（RSI）控制台 —— 仪器级工作台布局。
+ * 复用既有 RPC：探测本地模型 / 跑循环 / 后台开关 / 回滚 / 基线 / 架构搜索 / 记录。
+ * 所有安全判断仍在主进程；此处只展示与触发。
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ActivityIcon,
   ArchiveRestoreIcon,
+  CheckIcon,
   DnaIcon,
   GaugeIcon,
   NetworkIcon,
@@ -30,11 +30,53 @@ import { useT } from "@stores/ui-lang";
 import { cn } from "@/mainview/lib/utils";
 import { RsiFoundryStatusPanel } from "./rsi-foundry-status-panel";
 
-function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
+type StageKey = "observe" | "reflect" | "propose" | "validate" | "adopt" | "rollback";
+
+const STAGES: { key: StageKey; icon: ReactNode }[] = [
+  { key: "observe", icon: <RadarIcon className="size-3.5" /> },
+  { key: "reflect", icon: <ActivityIcon className="size-3.5" /> },
+  { key: "propose", icon: <DnaIcon className="size-3.5" /> },
+  { key: "validate", icon: <GaugeIcon className="size-3.5" /> },
+  { key: "adopt", icon: <CheckIcon className="size-3.5" /> },
+  { key: "rollback", icon: <RotateCcwIcon className="size-3.5" /> },
+];
+
+function phaseToStage(phase?: string): StageKey | null {
+  const p = (phase ?? "").toLowerCase();
+  if (p.includes("observe") || p.includes("idle") || p.includes("sleep")) return "observe";
+  if (p.includes("reflect") || p.includes("plan")) return "reflect";
+  if (p.includes("propos") || p.includes("generat")) return "propose";
+  if (p.includes("validat") || p.includes("verif") || p.includes("test")) return "validate";
+  if (p.includes("adopt") || p.includes("land")) return "adopt";
+  if (p.includes("rollback") || p.includes("reject") || p.includes("fail")) return "rollback";
+  return null;
+}
+
+function Stat({
+  label,
+  value,
+  icon,
+  tone,
+  hint,
+}: {
+  label: string;
+  value: string | number;
+  icon: ReactNode;
+  tone?: string;
+  hint?: string;
+}) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2.5">
-      <p className="text-[10px] text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", tone)}>{value}</p>
+    <div className="group relative overflow-hidden rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/30">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+        <span className={cn("rounded-md bg-muted/70 p-1.5 text-muted-foreground", tone)}>
+          {icon}
+        </span>
+      </div>
+      <p className={cn("mt-2 text-2xl leading-none font-semibold tracking-tight tabular-nums", tone)}>
+        {value}
+      </p>
+      {hint ? <p className="mt-1.5 truncate text-[10px] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -115,143 +157,350 @@ export function RsiScreen() {
     baseline.isPending ||
     architecture.isPending;
 
-  return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <div className="shrink-0 border-b px-6 py-4">
-        <div className="flex items-center gap-2">
-          <DnaIcon className="size-5 text-primary" />
-          <h1 className="text-lg font-semibold">{t("rsi.title")}</h1>
-          {s?.running ? (
-            <Badge variant="default" className="ml-1">
-              {t("rsi.start")}
-            </Badge>
-          ) : null}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">{t("rsi.desc")}</p>
-      </div>
+  const adopted = s?.adopted ?? 0;
+  const rejected = s?.rejected ?? 0;
+  const total = adopted + rejected;
+  const adoptionRate = total > 0 ? Math.round((adopted / total) * 100) : 0;
+  const currentStage = phaseToStage(s?.phase);
+  const modelReady = Boolean(s?.model.available);
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-        <RsiFoundryStatusPanel />
+  return (
+    <div className="page-enter flex h-full min-h-0 flex-col overflow-hidden">
+      <header className="shrink-0 border-b bg-card/30 px-6 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ws-rsi-accent)]/40 bg-primary/10 text-primary">
+              <DnaIcon className="size-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg leading-tight font-semibold tracking-tight">
+                  {t("rsi.title")}
+                </h1>
+                <Badge variant={s?.running ? "default" : "secondary"}>
+                  {s?.running ? t("rsi.live") : t("rsi.ready")}
+                </Badge>
+                <Badge variant={modelReady ? "outline" : "secondary"}>
+                  {modelReady ? t("rsi.ready") : t("rsi.idle")}
+                </Badge>
+              </div>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                {t("rsi.desc")}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={busy} onClick={() => probe.mutate()}>
+              <NetworkIcon className="size-4" /> {t("rsi.probe")}
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => cycle.mutate()}>
+              {cycle.isPending ? <Spinner className="size-4" /> : <PlayIcon className="size-4" />}
+              {t("rsi.cycle")}
+            </Button>
+            {s?.running ? (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => stop.mutate()}>
+                <SquareIcon className="size-4" /> {t("rsi.stop")}
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => start.mutate()}>
+                <PlayIcon className="size-4" /> {t("rsi.start")}
+              </Button>
+            )}
+          </div>
+        </div>
+
         {notice ? (
-          <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">{notice}</div>
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs">
+            <ActivityIcon className="size-3.5 shrink-0 text-primary" />
+            <span>{notice}</span>
+          </div>
         ) : null}
-        {!s?.model.available ? (
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+        {!modelReady ? (
+          <div className="mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
             {t("rsi.noModel")}
           </div>
         ) : null}
+      </header>
 
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-          <Stat label={t("rsi.round")} value={s?.round ?? 0} />
-          <Stat label={t("rsi.phase")} value={s?.phase ?? "—"} />
-          <Stat label={t("rsi.adopted")} value={s?.adopted ?? 0} tone="text-emerald-600" />
-          <Stat label={t("rsi.rejected")} value={s?.rejected ?? 0} tone="text-destructive" />
-          <Stat label={t("rsi.rollbackCount")} value={s?.rollbackCount ?? 0} />
-          <Stat label={t("rsi.skillsExtracted")} value={s?.skillsExtracted ?? 0} />
-        </div>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <RadarIcon className="size-4 text-primary" />
-              {t("rsi.model")}
-            </CardTitle>
-            <CardDescription className="text-[11px]">{t("rsi.hint")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={s?.model.available ? "default" : "secondary"}>
-                {s?.model.model || "—"}
-              </Badge>
-              <span className="text-muted-foreground">{s?.model.source || "—"}</span>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[1500px] space-y-4 px-6 py-5">
+          {/* Evolution pipeline */}
+          <section className="rounded-xl border bg-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-xs font-semibold tracking-tight">
+                <WorkflowIcon className="size-4 text-primary" />
+                {t("rsi.flow")}
+              </h2>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {t("rsi.phase")}: {s?.phase ?? "—"}
+              </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(s?.sandboxRoots ?? []).map((root) => (
-                <Badge key={root} variant="outline" className="font-mono text-[10px]">
-                  {root}
-                </Badge>
-              ))}
-            </div>
-            <p className="text-[11px] text-muted-foreground">{t("rsi.safety")}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">{t("rsi.title")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="w-24 space-y-1">
-                <Label className="text-[11px]">{t("rsi.round")}</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={rounds}
-                  onChange={(e) => setRounds(e.target.value)}
-                />
-              </div>
-              <Button size="sm" disabled={busy} onClick={() => probe.mutate()}>
-                <NetworkIcon className="size-4" /> {t("rsi.probe")}
-              </Button>
-              <Button size="sm" disabled={busy} onClick={() => cycle.mutate()}>
-                {cycle.isPending ? <Spinner className="size-4" /> : <PlayIcon className="size-4" />}
-                {t("rsi.cycle")}
-              </Button>
-              {s?.running ? (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => stop.mutate()}>
-                  <SquareIcon className="size-4" /> {t("rsi.stop")}
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => start.mutate()}>
-                  <PlayIcon className="size-4" /> {t("rsi.start")}
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => baseline.mutate()}>
-                <GaugeIcon className="size-4" /> {t("rsi.baseline")}
-              </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => architecture.mutate()}>
-                <WorkflowIcon className="size-4" /> {t("rsi.architecture")}
-              </Button>
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => rollback.mutate()}>
-                <RotateCcwIcon className="size-4" /> {t("rsi.rollback")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <ArchiveRestoreIcon className="size-4 text-primary" />
-              {t("rsi.history")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {entries.length === 0 ? (
-              <p className="py-3 text-center text-xs text-muted-foreground">{t("rsi.emptyArchive")}</p>
-            ) : (
-              <div className="space-y-1.5">
-                {entries.map((entry) => (
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {STAGES.map((stage, index) => {
+                const active = currentStage === stage.key;
+                return (
                   <div
-                    key={entry.id}
-                    className="flex items-center justify-between gap-3 rounded-md border px-2.5 py-1.5 text-[11px]"
+                    key={stage.key}
+                    className={cn(
+                      "relative flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs transition-colors",
+                      active
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "bg-muted/25 text-muted-foreground",
+                    )}
                   >
-                    <span className="font-mono text-muted-foreground">#{entry.round}</span>
-                    <span className="min-w-0 flex-1 truncate font-mono">{entry.file}</span>
-                    <Badge variant={entry.adopted ? "default" : "secondary"}>
-                      {entry.adopted ? t("rsi.adopted") : t("rsi.rejected")}
-                    </Badge>
-                    <span className="w-10 text-right tabular-nums">{entry.score.toFixed(2)}</span>
+                    <span
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-md border",
+                        active ? "border-primary/40 bg-primary/10" : "bg-background/60",
+                      )}
+                    >
+                      {stage.icon}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[10px] text-muted-foreground">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="block truncate font-medium">
+                        {t(`rsi.stage.${stage.key}`)}
+                      </span>
+                    </span>
                   </div>
-                ))}
+                );
+              })}
+            </div>
+          </section>
+
+          {/* KPI strip */}
+          <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Stat
+              label={t("rsi.round")}
+              value={s?.round ?? 0}
+              icon={<ActivityIcon className="size-3.5" />}
+              hint={s?.phase ?? "—"}
+            />
+            <Stat
+              label={t("rsi.phase")}
+              value={s?.phase ?? "—"}
+              icon={<WorkflowIcon className="size-3.5" />}
+            />
+            <Stat
+              label={t("rsi.adopted")}
+              value={adopted}
+              tone="text-success-intense dark:text-success-strong"
+              icon={<CheckIcon className="size-3.5" />}
+            />
+            <Stat
+              label={t("rsi.rejected")}
+              value={rejected}
+              tone="text-destructive"
+              icon={<RotateCcwIcon className="size-3.5" />}
+            />
+            <Stat
+              label={t("rsi.adoptionRate")}
+              value={`${adoptionRate}%`}
+              icon={<GaugeIcon className="size-3.5" />}
+              hint={`${adopted} / ${total}`}
+            />
+            <Stat
+              label={t("rsi.skillsExtracted")}
+              value={s?.skillsExtracted ?? 0}
+              icon={<DnaIcon className="size-3.5" />}
+              hint={`${t("rsi.rollbackCount")}: ${s?.rollbackCount ?? 0}`}
+            />
+          </section>
+
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)]">
+            <div className="space-y-4">
+              {/* Control center */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <PlayIcon className="size-4 text-primary" />
+                    {t("rsi.control")}
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">{t("rsi.hint")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="w-24 space-y-1.5">
+                      <Label className="text-[11px]">{t("rsi.round")}</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={rounds}
+                        onChange={(e) => setRounds(e.target.value)}
+                      />
+                    </div>
+                    <Button size="sm" disabled={busy} onClick={() => probe.mutate()}>
+                      <NetworkIcon className="size-4" /> {t("rsi.probe")}
+                    </Button>
+                    <Button size="sm" disabled={busy} onClick={() => cycle.mutate()}>
+                      {cycle.isPending ? (
+                        <Spinner className="size-4" />
+                      ) : (
+                        <PlayIcon className="size-4" />
+                      )}
+                      {t("rsi.cycle")}
+                    </Button>
+                    {s?.running ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => stop.mutate()}
+                      >
+                        <SquareIcon className="size-4" /> {t("rsi.stop")}
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => start.mutate()}
+                      >
+                        <PlayIcon className="size-4" /> {t("rsi.start")}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-3">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => baseline.mutate()}
+                    >
+                      <GaugeIcon className="size-4" /> {t("rsi.baseline")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => architecture.mutate()}
+                    >
+                      <WorkflowIcon className="size-4" /> {t("rsi.architecture")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => rollback.mutate()}
+                    >
+                      <RotateCcwIcon className="size-4" /> {t("rsi.rollback")}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Model + safety */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      <RadarIcon className="size-4 text-primary" />
+                      {t("rsi.model")}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={modelReady ? "default" : "secondary"}>
+                        {s?.model.model || "—"}
+                      </Badge>
+                      <span className="text-muted-foreground">{s?.model.source || "—"}</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {t("rsi.hint")}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      <ArchiveRestoreIcon className="size-4 text-primary" />
+                      {t("rsi.safetyTitle")}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-xs">
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {t("rsi.safety")}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(s?.sandboxRoots ?? []).map((root) => (
+                        <Badge key={root} variant="outline" className="font-mono text-[10px]">
+                          {root}
+                        </Badge>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+
+            <div className="space-y-4">
+              <RsiFoundryStatusPanel />
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <ArchiveRestoreIcon className="size-4 text-primary" />
+                    {t("rsi.activity")}
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">{t("rsi.history")}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {entries.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 py-6 text-center text-xs text-muted-foreground">
+                      <ArchiveRestoreIcon className="size-5 opacity-50" />
+                      {t("rsi.emptyArchive")}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {entries.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="rounded-lg border bg-muted/20 px-2.5 py-2 text-[11px] transition-colors hover:bg-muted/40"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                entry.adopted ? "bg-primary" : "bg-destructive",
+                              )}
+                            />
+                            <span className="font-mono text-muted-foreground">
+                              #{entry.round}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate font-mono">
+                              {entry.file}
+                            </span>
+                            <Badge variant={entry.adopted ? "default" : "secondary"}>
+                              {entry.adopted ? t("rsi.adopted") : t("rsi.rejected")}
+                            </Badge>
+                          </div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full",
+                                  entry.adopted ? "bg-primary" : "bg-destructive/70",
+                                )}
+                                style={{
+                                  width: `${Math.max(6, Math.min(100, Math.round(entry.score * 100)))}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="w-8 text-right font-mono tabular-nums">
+                              {entry.score.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

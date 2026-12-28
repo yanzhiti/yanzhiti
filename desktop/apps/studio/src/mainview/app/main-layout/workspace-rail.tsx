@@ -51,10 +51,10 @@ function WorkspaceButton({
           aria-current={active ? "page" : undefined}
           onClick={onClick}
           className={cn(
-            "flex w-14 flex-col items-center gap-1 rounded-xl py-2 transition-colors",
+            "relative flex w-14 flex-col items-center gap-1 rounded-2xl py-2 transition-all duration-200",
             active
-              ? "bg-primary/10 text-primary"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              ? "bg-primary/10 text-primary ring-1 ring-primary/25"
+              : "text-muted-foreground hover:bg-muted/80 hover:text-foreground active:scale-[0.98]",
           )}
         >
           {children}
@@ -111,7 +111,7 @@ export function WorkspaceRail() {
     <TooltipProvider delayDuration={300}>
       <nav
         aria-label="工作区导航"
-        className="flex w-16 shrink-0 flex-col items-center gap-1 border-r bg-muted/40 pb-3"
+        className="flex w-16 shrink-0 flex-col items-center gap-1 border-r bg-background/60 pb-3"
       >
         {/* 拖拽区：无框窗口标题栏 */}
         <div className="electrobun-webkit-app-region-drag h-10 w-full shrink-0" />

@@ -40,10 +40,10 @@ function NavItem({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={cn(
-        "group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors",
+        "group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-all duration-150",
         active
-          ? "bg-primary/8 font-medium text-primary"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-primary/10 font-medium text-primary ring-1 ring-primary/20"
+          : "text-muted-foreground hover:bg-muted/80 hover:text-foreground",
       )}
     >
       {/* 激活态左缘指示条 */}
@@ -99,7 +99,7 @@ export function WorkspaceNav() {
   return (
     <nav
       aria-label={`${t(ws.labelKey)}导航`}
-      className="flex w-44 shrink-0 flex-col border-r bg-background/50"
+      className="flex w-44 shrink-0 flex-col border-r bg-background/40"
     >
       {/* 拖拽区 */}
       <div className="electrobun-webkit-app-region-drag h-10 w-full shrink-0" />

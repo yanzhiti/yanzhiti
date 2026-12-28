@@ -153,7 +153,7 @@ function ContextHeader() {
   const appLabel = route.path === "settings" ? t("nav.settings") : t(`apps.${activeApp}`);
 
   return (
-    <header className="electrobun-webkit-app-region-drag flex shrink-0 items-center gap-2 px-4 pt-4 pb-2">
+    <header className="electrobun-webkit-app-region-drag flex shrink-0 items-center gap-2 border-b border-hairline/70 bg-background/50 px-4 pt-4 pb-2">
       {/* 面包屑：工作区 › 应用 */}
       <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
         <span className="truncate text-sm font-semibold tracking-tight text-foreground">

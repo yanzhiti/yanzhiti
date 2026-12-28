@@ -149,13 +149,22 @@ export function RsiFoundryStatusPanel() {
 
   return (
     <div
-      className="rounded-lg border bg-card p-3"
+      className="relative overflow-hidden rounded-xl border bg-card p-4"
       data-testid="rsi-foundry-status-panel"
       data-sidecar-state={view.state}
     >
+      <span
+        className={cn(
+          "absolute inset-y-0 left-0 w-0.5",
+          running ? "bg-primary" : degraded ? "bg-destructive" : "bg-muted-foreground/40",
+        )}
+        aria-hidden
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <ActivityIcon className="size-4 text-primary" />
-        <h2 className="text-sm font-medium">{t("rsiFoundry.title")}</h2>
+        <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <ActivityIcon className="size-4" />
+        </span>
+        <h2 className="text-sm font-semibold tracking-tight">{t("rsiFoundry.title")}</h2>
         <span
           className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-[10px] font-medium text-muted-foreground"
           data-testid="rsi-foundry-readonly"
@@ -227,9 +236,12 @@ export function RsiFoundryStatusPanel() {
       )}
 
       {running && cells.length > 0 && (
-        <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="rsi-foundry-cells">
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="rsi-foundry-cells">
           {cells.map((cell) => (
-            <div key={cell.label} className="rounded-md border bg-muted/30 px-2.5 py-1.5">
+            <div
+              key={cell.label}
+              className="rounded-lg border bg-muted/20 px-2.5 py-2 transition-colors hover:bg-muted/40"
+            >
               <p className="text-[10px] text-muted-foreground">{cell.label}</p>
               <p className="mt-0.5 truncate font-mono text-xs tabular-nums">{cell.value}</p>
             </div>
