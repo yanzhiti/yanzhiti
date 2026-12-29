@@ -449,12 +449,78 @@ class PseudoProgramOptimizeRequest(BaseModel):
 # ── Endpoints ──────────────────────────────────────────────────────
 
 
+_DAEMON_HEARTBEAT_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..",
+                 "auto_evolve", "engine", "data", "rsi_heartbeat.json")
+)
+
+_QUEUE_AUDIT_KEYS = (
+    "reconcile_ok",
+    "reconcile_error",
+    "stranded",
+    "wake_dispatched",
+    "violations",
+    "budget_available_tokens",
+    "budget_reservations",
+)
+
+
+def _read_daemon_queue_audit() -> dict[str, Any]:
+    """只读合并 daemon 心跳里的任务对账/预算脉搏（脱敏 + no_raise）。
+
+    心跳由 rsi_daemon._write_heartbeat 原子写盘；这里只挑白名单字段，
+    绝不回写队列或账本，也不能让监控字段异常影响 /rsi/status 主响应。
+    """
+    try:
+        hb_path = _DAEMON_HEARTBEAT_PATH
+        if not os.path.isfile(hb_path):
+            return {}
+        with open(hb_path, "r", encoding="utf-8") as fh:
+            hb = _json.load(fh)
+        if not isinstance(hb, dict):
+            return {}
+        audit = hb.get("queue_audit")
+        if not isinstance(audit, dict):
+            return {}
+        import re as _re
+
+        def _clean(text: str, limit: int) -> str:
+            text = _re.sub(r"[A-Za-z]:\\[^\s\"'<>)]+", "[path]", text)
+            text = _re.sub(
+                r"(sk-[A-Za-z0-9_-]{6,}|ghp_[A-Za-z0-9]{6,}|Bearer\s+[A-Za-z0-9._-]+)",
+                "[REDACTED]", text,
+            )
+            return " ".join(text[:limit].split())
+
+        out: dict[str, Any] = {}
+        for key in _QUEUE_AUDIT_KEYS:
+            if key not in audit:
+                continue
+            val = audit[key]
+            if isinstance(val, (bool, int)):
+                out[key] = val
+            elif isinstance(val, float) and val == val and abs(val) != float("inf"):
+                out[key] = round(val, 3)
+            elif isinstance(val, str):
+                out[key] = _clean(val, 160)
+            elif isinstance(val, list):
+                out[key] = [_clean(str(item), 120) for item in val[:5]]
+        ts = hb.get("timestamp")
+        if isinstance(ts, str) and ts.strip():
+            out["heartbeat_ts"] = ts.strip()[:64]
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 @router.get("/status", summary="RSI loop real-time status")
 async def rsi_status() -> dict[str, Any]:
     """返回 RSI 循环当前运行状态（含进化方向/休眠/审查等完整字段）。"""
     engine = _ensure_engine()
     try:
         base = engine.rsi_status()
+        # 任务对账 / 预算脉搏：来自 daemon 心跳，只读透出，缺省为空字典
+        base["queue_audit"] = _read_daemon_queue_audit()
         # 补充前端需要的额外字段
         loop = engine.rsi_loop
         base["evolve_direction"] = getattr(loop, '_mentor_goal', '') or ''

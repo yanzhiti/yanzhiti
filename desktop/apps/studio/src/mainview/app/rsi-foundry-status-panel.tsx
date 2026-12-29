@@ -47,6 +47,14 @@ type RsiFoundryView = {
     budget: string;
     heartbeat: string;
   } | null;
+  queueAudit: {
+    status: "idle" | "ok" | "violation";
+    stranded: string;
+    wakeDispatched: string;
+    budgetAvailableTokens: string;
+    budgetReservations: string;
+    violations: number;
+  } | null;
   error: string;
 };
 
@@ -73,6 +81,26 @@ function metricText(raw: unknown): string {
   if (typeof raw === "boolean") return raw ? "true" : "false";
   if (typeof raw === "string" && raw.trim()) return raw.trim().slice(0, 64);
   return "-";
+}
+
+function parseQueueAudit(raw: unknown): RsiFoundryView["queueAudit"] {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const audit = asRecord(raw);
+  const violations = Array.isArray(audit.violations) ? audit.violations.length : 0;
+  const hasReconcile = typeof audit.reconcile_ok === "boolean";
+  const status: "idle" | "ok" | "violation" = !hasReconcile
+    ? "idle"
+    : audit.reconcile_ok === true && violations === 0
+      ? "ok"
+      : "violation";
+  return {
+    status,
+    stranded: metricText(audit.stranded),
+    wakeDispatched: metricText(audit.wake_dispatched),
+    budgetAvailableTokens: metricText(audit.budget_available_tokens),
+    budgetReservations: metricText(audit.budget_reservations),
+    violations,
+  };
 }
 
 function parseView(raw: unknown): RsiFoundryView {
@@ -106,6 +134,7 @@ function parseView(raw: unknown): RsiFoundryView {
           heartbeat: metricText(rsiData.ts ?? rsiData.heartbeat ?? rsiData.heartbeat_at),
         }
       : null,
+    queueAudit: parseQueueAudit(rsiData.queue_audit),
     error: asText(root.error),
   };
 }
@@ -246,6 +275,57 @@ export function RsiFoundryStatusPanel() {
               <p className="mt-0.5 truncate font-mono text-xs tabular-nums">{cell.value}</p>
             </div>
           ))}
+        </div>
+      )}
+
+      {view.rsi?.ok && view.queueAudit && (
+        <div className="mt-3" data-testid="rsi-foundry-queue-audit">
+          <div className="mb-1.5 flex items-center gap-2 text-[11px] font-medium">
+            <span>{t("rsiFoundry.queueAuditTitle")}</span>
+            <span
+              className={cn(
+                "inline-flex h-4 items-center rounded-full px-1.5 text-[10px]",
+                view.queueAudit.status === "ok"
+                  ? "bg-success-emphasis/15 text-success-intense dark:text-success-strong"
+                  : view.queueAudit.status === "violation"
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-muted text-muted-foreground",
+              )}
+            >
+              {view.queueAudit.status === "ok"
+                ? t("rsiFoundry.queueAuditOk")
+                : view.queueAudit.status === "violation"
+                  ? t("rsiFoundry.queueAuditBad")
+                  : t("rsiFoundry.queueAuditIdle")}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {[
+              { label: t("rsiFoundry.stranded"), value: view.queueAudit.stranded },
+              { label: t("rsiFoundry.wakeDispatched"), value: view.queueAudit.wakeDispatched },
+              {
+                label: t("rsiFoundry.budgetAvailable"),
+                value: view.queueAudit.budgetAvailableTokens,
+              },
+              {
+                label: t("rsiFoundry.budgetReservations"),
+                value: view.queueAudit.budgetReservations,
+              },
+            ].map((cell) => (
+              <div
+                key={cell.label}
+                className="rounded-lg border bg-muted/20 px-2.5 py-2 transition-colors hover:bg-muted/40"
+              >
+                <p className="text-[10px] text-muted-foreground">{cell.label}</p>
+                <p className="mt-0.5 truncate font-mono text-xs tabular-nums">{cell.value}</p>
+              </div>
+            ))}
+          </div>
+          {view.queueAudit.violations > 0 && (
+            <p className="mt-1.5 text-[11px] text-destructive">
+              {t("rsiFoundry.violations")}: {view.queueAudit.violations}
+            </p>
+          )}
         </div>
       )}
 

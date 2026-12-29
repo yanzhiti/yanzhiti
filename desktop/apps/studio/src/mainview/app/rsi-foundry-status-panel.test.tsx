@@ -206,3 +206,68 @@ test("异常形态数据（缺字段/未知状态/magic 兜底）不崩不漏脏
   expect(el.textContent).not.toMatch(/rsiFoundry\.[a-zA-Z]/);
   expect(statusCalls).toBeGreaterThan(0);
 });
+
+test("对账脉搏：展示 queue_audit 搁浅/续接/预算指标与违例", async () => {
+  const el = await renderPanel({
+    status: { state: "running", reason: null, port: 8655, pid: 4321 },
+    config: { mode: "enabled", port: "8655", repoDir: "", pythonConfigured: true },
+    health: { ok: true, status: 200 },
+    rsi: {
+      ok: true,
+      status: 200,
+      data: {
+        phase: "evolve",
+        running: true,
+        halted: false,
+        current_round: 12,
+        total_rounds: 30,
+        tokens_used: 4096,
+        budget: 16384,
+        ts: "2026-12-28T10:00:00Z",
+        queue_audit: {
+          reconcile_ok: false,
+          stranded: 2,
+          wake_dispatched: 1,
+          budget_available_tokens: 12288,
+          budget_reservations: 1,
+          violations: ["stranded task without wait reason"],
+          heartbeat_ts: "2026-12-28T10:00:00Z",
+        },
+      },
+    },
+  });
+  const audit = el.querySelector('[data-testid="rsi-foundry-queue-audit"]');
+  expect(audit).toBeTruthy();
+  const text = audit?.textContent ?? "";
+  expect(text).toContain("任务对账 / 预算");
+  expect(text).toContain("对账异常");
+  expect(text).toContain("搁浅任务");
+  expect(text).toContain("续接 wake");
+  expect(text).toContain("12288");
+  expect(text).toContain("对账违例: 1");
+  expect(el.textContent).not.toMatch(/\bundefined\b|\bNaN\b|\[object Object\]/);
+});
+
+test("queue_audit 为空对象时显示待对账区块（daemon 尚未产出心跳）", async () => {
+  const el = await renderPanel({
+    status: { state: "running", reason: null, port: 8655, pid: 4321 },
+    config: { mode: "enabled", port: "8655", repoDir: "", pythonConfigured: true },
+    health: { ok: true, status: 200 },
+    rsi: { ok: true, status: 200, data: { phase: "evolve", running: true, queue_audit: {} } },
+  });
+  const audit = el.querySelector('[data-testid="rsi-foundry-queue-audit"]');
+  expect(audit).toBeTruthy();
+  expect(audit?.textContent).toContain("待对账");
+  expect(audit?.textContent).toContain("搁浅任务");
+  expect(el.textContent).not.toMatch(/\bundefined\b|\bNaN\b|\[object Object\]/);
+});
+
+test("无 queue_audit 字段时不渲染对账区块（向后兼容旧侧车）", async () => {
+  const el = await renderPanel({
+    status: { state: "running", reason: null, port: 8655, pid: 4321 },
+    config: { mode: "enabled", port: "8655", repoDir: "", pythonConfigured: true },
+    health: { ok: true, status: 200 },
+    rsi: { ok: true, status: 200, data: { phase: "evolve", running: true } },
+  });
+  expect(el.querySelector('[data-testid="rsi-foundry-queue-audit"]')).toBeNull();
+});

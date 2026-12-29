@@ -244,3 +244,38 @@ class TestTaskWorktreeAndSession:
         )
         assert res3["timed_out"] is True
         assert res3["ok"] is False
+
+
+def test_rsi_status_queue_audit_readonly(tmp_path, monkeypatch):
+    """/api/rsi/status 只读透出 daemon 心跳的 queue_audit，脱敏且异常降级空字典。"""
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[3] / "src"))
+    from yanzhiti.app.routers import rsi
+
+    hb = tmp_path / "rsi_heartbeat.json"
+    monkeypatch.setattr(rsi, "_DAEMON_HEARTBEAT_PATH", str(hb))
+    assert rsi._read_daemon_queue_audit() == {}
+
+    hb.write_text(json.dumps({
+        "timestamp": "2026-12-28T10:00:00Z",
+        "queue_audit": {
+            "reconcile_ok": False,
+            "stranded": 2,
+            "wake_dispatched": 1,
+            "violations": ["stranded C:\\Users\\secret\\x.py"],
+            "budget_available_tokens": 12288,
+            "budget_reservations": 1,
+            "unexpected": "ignored",
+        },
+    }), encoding="utf-8")
+    audit = rsi._read_daemon_queue_audit()
+    assert audit["reconcile_ok"] is False
+    assert audit["stranded"] == 2
+    assert audit["budget_available_tokens"] == 12288
+    assert audit["heartbeat_ts"] == "2026-12-28T10:00:00Z"
+    assert "unexpected" not in audit
+    assert len(audit["violations"]) == 1
+    assert "[path]" in audit["violations"][0]
+    assert "C:\\Users\\secret" not in audit["violations"][0]
+
+    hb.write_text("{broken", encoding="utf-8")
+    assert rsi._read_daemon_queue_audit() == {}
