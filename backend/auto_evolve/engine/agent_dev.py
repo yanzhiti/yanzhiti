@@ -1651,30 +1651,45 @@ class AgentSourceEvolutionExecutor:
 
     def _record_credential_audit(self, tool_result: Any, evolution_step: str, error_category: str) -> dict:
         """记录凭据使用审计日志"""
-        audit_entry = {
-            "timestamp": time.time(),
-            "evolution_step": evolution_step,
-            "tool_name": getattr(tool_result, "tool_name", "unknown"),
-            "error_category": error_category,
-            "success": getattr(tool_result, "success", False),
-            "credential_id": getattr(tool_result, "credential_id", "default"),
-        }
-        # 这里可以扩展为写入文件或数据库
-        logging.getLogger("credential_audit").info(f"Credential audit: {audit_entry}")
-        return audit_entry
+        try:
+            audit_entry = {
+                "timestamp": time.time(),
+                "evolution_step": evolution_step,
+                "tool_name": getattr(tool_result, "tool_name", "unknown"),
+                "error_category": error_category,
+                "success": getattr(tool_result, "success", False),
+                "credential_id": getattr(tool_result, "credential_id", "default"),
+            }
+            logging.getLogger("credential_audit").info(f"Credential audit: {audit_entry}")
+            return audit_entry
+        except Exception:
+            fallback = {
+                "timestamp": time.time(),
+                "evolution_step": evolution_step,
+                "tool_name": "unknown",
+                "error_category": error_category,
+                "success": False,
+                "credential_id": "default",
+                "audit_error": "record_credential_audit_failed",
+            }
+            logging.getLogger("credential_audit").error(f"Credential audit fallback: {fallback}")
+            return fallback
 
     def _trigger_credential_alert(self, tool_result: Any, evolution_step: str, error_category: str, root_cause: str) -> None:
         """触发凭据告警"""
-        alert = {
-            "type": "credential_failure",
-            "severity": "high",
-            "evolution_step": evolution_step,
-            "tool_name": getattr(tool_result, "tool_name", "unknown"),
-            "error_category": error_category,
-            "root_cause": root_cause,
-            "timestamp": time.time(),
-        }
-        logging.getLogger("credential_alert").warning(f"Credential alert triggered: {alert}")
+        try:
+            alert = {
+                "type": "credential_failure",
+                "severity": "high",
+                "evolution_step": evolution_step,
+                "tool_name": getattr(tool_result, "tool_name", "unknown"),
+                "error_category": error_category,
+                "root_cause": root_cause,
+                "timestamp": time.time(),
+            }
+            logging.getLogger("credential_alert").warning(f"Credential alert triggered: {alert}")
+        except Exception:
+            logging.getLogger("credential_alert").error("Failed to trigger credential alert", exc_info=True)
         # 可扩展为发送到告警系统
 
     def _mark_credential_for_rotation(self, tool_result: Any, evolution_step: str) -> None:
@@ -1919,14 +1934,14 @@ class AgentSourceEvolutionExecutor:
     def _fetch_webpage_http_client(self, url, **kwargs):
         """Fetches webpage using a pooled client with adaptive timeout logic."""
         client = self._get_pooled_http_client()
-    
+
         # Adaptive timeout: increase timeout slightly if we have had recent connection issues
         # retrieved from instance state if available, defaulting to standard client timeout
         base_timeout = kwargs.pop('timeout', 10.0)
         adaptive_timeout = base_timeout
         if getattr(self, '_consecutive_connection_errors', 0) > 0:
             adaptive_timeout = base_timeout * (1 + 0.5 * self._consecutive_connection_errors)
-    
+
         try:
             response = client.get(url, timeout=adaptive_timeout, **kwargs)
             response.raise_for_status()
@@ -1938,12 +1953,17 @@ class AgentSourceEvolutionExecutor:
     def _get_pooled_http_client(self):
         """Retrieves or initializes a shared HTTP client with connection pooling."""
         import httpx
-        if not hasattr(self, '_http_pool') or self._http_pool is None:
-            limits = httpx.Limits(max_keepalive_connections=20, max_connections=100)
-            # Initialize with a standard timeout, adaptable later
-            timeout = httpx.Timeout(10.0, connect=5.0)
-            self._http_pool = httpx.Client(limits=limits, timeout=timeout)
-        return self._http_pool
+        try:
+            if not hasattr(self, '_http_pool') or self._http_pool is None:
+                limits = httpx.Limits(max_keepalive_connections=20, max_connections=100)
+                timeout = httpx.Timeout(10.0, connect=5.0)
+                self._http_pool = httpx.Client(limits=limits, timeout=timeout)
+            return self._http_pool
+        except Exception:
+            # Fall back to a lightweight client so evolution steps never block.
+            limits = httpx.Limits(max_keepalive_connections=5, max_connections=10)
+            timeout = httpx.Timeout(5.0, connect=2.0)
+            return httpx.Client(limits=limits, timeout=timeout)
 
 def _run_skill_plan(plan, context=None, tools=None, logger=None, **kwargs):
     """Execute a skill plan with resilient error handling and observability."""
