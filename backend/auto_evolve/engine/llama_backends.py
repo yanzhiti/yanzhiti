@@ -619,6 +619,9 @@ class LlamaServerRunner:
             "max_tokens": max_tokens,
             "temperature": temperature,
             "stream": False,
+            # llama-server 默认只按请求开启前缀 KV 复用；RSI 每轮复用同一长系统提示，
+            # 不开会在每轮重复 prefill（实测 1428 tok: 5068-7175ms → 953-969ms）。
+            "cache_prompt": True,
         }
         if reasoning_effort:
             payload["reasoning_effort"] = reasoning_effort
