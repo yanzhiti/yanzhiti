@@ -4299,6 +4299,21 @@ class EvolutionExecutor:
         if not rel:
             return "自改进被拒绝: 目标文件不在可修改清单内且无可降级候选"
 
+        # 失败记忆兜底：即便 hint / action.target 显式指定了饱和文件也改选，
+        # 避免旧 hint 把目标再次钉死在近期连续失败的文件上。
+        try:
+            from .target_localization import saturated_targets
+            _ledger = os.path.join(
+                project_root, "auto_evolve", "engine", "data",
+                "evolution_failure_ledger.jsonl",
+            )
+            _sat = saturated_targets(_ledger)
+            if rel in _sat:
+                logger.info("自改进目标 %s 已冷却(近期失败 %d 次)，重新选择", rel, _sat[rel])
+                rel = self._improve_select_file(candidates, hint, action, project_root)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("饱和目标兜底检查跳过(%s)", exc)
+
         # Phase 2: 整文件重生成 + 12门管线落地
         return self._improve_regenerate_file(rel, hint, target, action, project_root)
 
@@ -4338,6 +4353,23 @@ class EvolutionExecutor:
             except OSError:
                 summary = "(不可读)"
             pairs.append((cand, summary))
+
+        # 失败记忆（2026-12-30 第二轮）：近期连续失败/饱和的文件先剔除，
+        # 再按 hint 相关性排序，防止同一已饱和文件反复占据 Top 1。
+        try:
+            from .target_localization import saturated_targets
+            _ledger = os.path.join(
+                project_root, "auto_evolve", "engine", "data",
+                "evolution_failure_ledger.jsonl",
+            )
+            _sat = saturated_targets(_ledger)
+            if _sat:
+                _fresh = [it for it in pairs if it[0] not in _sat]
+                if _fresh:
+                    pairs = _fresh
+                    logger.info("目标选择冷却 %d 个饱和文件: %s", len(_sat), sorted(_sat)[:3])
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("饱和目标过滤跳过(%s)", exc)
 
         # 按 hint 关键词相关性排序，裁剪到 Top 12
         def _relevance(item: tuple[str, str]) -> int:

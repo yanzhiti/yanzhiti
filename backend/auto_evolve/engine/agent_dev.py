@@ -66,6 +66,11 @@ def _gate_rules_block(with_calibration: bool = False) -> str:
         "否则 M-CLAIM-UNFULFILLED 拒绝。\n"
         "- 保持公开签名与返回形状不变；新增字段/局部变量必须有真实生产消费者。\n"
         "- 只承诺本轮 diff 真正实现的最小改动，不要把改进意图里的宏大处方当承诺。\n"
+        "- 最小编辑铁律：保留原有代码、分支与副作用，只改与意图直接相关的最小必要行"
+        "（目标 ≤10 行净改动，绝不超过上面总行数上限）；不得把函数体掏空为常量返回，"
+        "不得新增未被现有代码调用的成员/辅助函数。\n"
+        "- 只能使用结构索引中列出的已存在 self 成员与函数/方法名；不要臆造 self 属性，"
+        "不要改变既有方法的参数个数或调用形态。\n"
     )
     try:
         from . import gate_governor as _gg
@@ -874,7 +879,10 @@ class AgentSourceEvolutionExecutor:
             "**函数名**、**类名**或 **类名.方法名**（不要写占位符，直接写字面名称）；"
             "不要重写未列出的部分；必须保持 target 的公开签名，供外部 import 使用；"
             "新增**方法**（属于类的函数）时 target 写类名（如 SkillComposer），代码写在类内；"
-            "只有新增**模块级顶层函数**时才用空 target。"
+            "只有新增**模块级顶层函数**时才用空 target。\n"
+            "最小编辑：replace 输出的是该成员的新完整定义，但必须逐行保留原函数体其余逻辑，"
+            "只针对意图做最小必要改动（优先 ≤10 行净改动）；只能引用索引中「已存在 self 成员」"
+            "列出的属性，不得臆造 self.xxx；不得改变任何既有方法的参数个数或调用形态。"
             + _gate_rules_block(with_calibration=True)
         )
         user_b = (f"文件 {fp} 的改进意图：{intent or '整体加固/增强'}\n"
@@ -1207,7 +1215,12 @@ class AgentSourceEvolutionExecutor:
                     if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
                         methods[n.name] = {"start": n.lineno, "end": n.end_lineno, "kind": "method"}
                 classes[node.name] = {"start": node.lineno, "end": node.end_lineno, "methods": methods}
-        return {"classes": classes, "funcs": funcs}
+        try:
+            from .target_localization import extract_class_grounding
+            grounding = extract_class_grounding(content)
+        except Exception:  # noqa: BLE001  grounding 是提示增强，绝不阻断索引
+            grounding = {}
+        return {"classes": classes, "funcs": funcs, "grounding": grounding}
 
     @staticmethod
     def _render_index(fp: str, index: dict) -> str:
@@ -1220,16 +1233,27 @@ class AgentSourceEvolutionExecutor:
                 lines.append("  ... (顶层函数过多，索引已截断)")
                 return "\n".join(lines)
             lines.append(f"  def {name}  (L{info['start']}-L{info['end']}, 顶层函数)")
+        grounding = index.get("grounding") or {}
         for cname, cinfo in sorted(index.get("classes", {}).items()):
             if len(lines) >= MAX_LINES:
                 lines.append("  ... (类过多，索引已截断)")
                 return "\n".join(lines)
             lines.append(f"  class {cname}  (L{cinfo['start']}-L{cinfo['end']})")
+            g = grounding.get(cname) or {}
+            attrs = g.get("self_attrs") or []
+            arities = g.get("method_arities") or {}
+            if attrs:
+                lines.append(f"      已存在 self 成员: {', '.join(attrs[:60])}")
             for mname, minfo in sorted(cinfo.get("methods", {}).items()):
                 if len(lines) >= MAX_LINES:
                     lines.append("  ... (方法过多，索引已截断)")
                     return "\n".join(lines)
-                lines.append(f"      def {mname}  (L{minfo['start']}-L{minfo['end']}, 方法, 目标: {cname}.{mname})")
+                arity = arities.get(mname)
+                arity_note = f", 位置参数={arity}" if isinstance(arity, int) and arity >= 0 else ""
+                lines.append(
+                    f"      def {mname}  (L{minfo['start']}-L{minfo['end']}, 方法, "
+                    f"目标: {cname}.{mname}{arity_note})"
+                )
         return "\n".join(lines)
 
     @staticmethod

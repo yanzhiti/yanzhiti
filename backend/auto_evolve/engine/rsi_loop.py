@@ -268,6 +268,52 @@ def _dedup_proposals_by_target(proposals) -> "tuple[list, list]":
     return kept, skipped
 
 
+def _fast_gate_proposals(proposals: list, allowed_files=None) -> "tuple[list, list, str]":
+    """验证前确定性快筛：短路必然过不了源码机器门的外部工具候选。
+
+    2026-12-30 10h 实测根因：341 条归档中 293 条（85.9%）因
+    ``--inject-simulated`` 注入的外部工具故障（send_email/parse_json/
+    search_documents/fetch_webpage）以 ``no_py_target_files`` 被拒，
+    但仍走完整 LLM 验证 + 独立评审 + 归档，烧掉约 7900s 推理预算。
+    对齐 AlphaEvolve 的分层校验（便宜的结构预检先短路，昂贵评估只留给
+    有真实 .py 落地路径的候选）与 Agentless 的分层定位。
+
+    返回 ``(保留, 被短路, 定位到的真实 .py 文件)``；绝不改变验收门槛。
+    """
+    try:
+        from .target_localization import can_produce_py_diff, localize_code_target
+    except Exception:  # noqa: BLE001  定位模块异常时保持原行为，不误杀候选
+        return list(proposals or []), [], ""
+    kept: list = []
+    rejected: list = []
+    localized = ""
+    for p in proposals or []:
+        if not isinstance(p, dict):
+            kept.append(p)
+            continue
+        target = str(p.get("target") or "")
+        hint = p.get("evolution_hint") or {}
+        acts = []
+        if isinstance(hint, dict) and hint.get("action"):
+            acts.append(str(hint["action"]))
+        for act in (p.get("evolution_actions") or p.get("actions") or []):
+            if isinstance(act, dict) and act.get("action"):
+                acts.append(str(act["action"]))
+            elif isinstance(act, str):
+                acts.append(act)
+        if not can_produce_py_diff(target, acts, allowed_files):
+            rejected.append(p)
+            # 2026-12-30 第二轮：模拟外部工具故障不再映射为源码编辑目标。
+            # 第一轮复测证明把 search_documents/fetch_webpage 钉死到
+            # retry_policy.py 会导致 25/25 外科编辑全部落在已饱和文件上空转。
+            # 源码目标改由 select_code_target 从真实缺陷证据 + 冷却名单选取。
+            continue
+        kept.append(p)
+        if not localized and target.endswith(".py"):
+            localized = target
+    return kept, rejected, localized
+
+
 #: 冻结留出基准目录（与 fitness_judge.FROZEN_HOLDOUT_TEST_DIR 同步）。
 #: 整目录禁止被任何进化动作触碰—— CONSTITUTION_FILES 只能枚举当前文件，
 #: 这里用路径前缀覆盖未来新增的基准文件。
@@ -2048,6 +2094,21 @@ class RSILoopController:
                     # Phase 3: Propose
                     self._set_phase(RSIPhase.PROPOSING)
                     proposals = self._propose(weaknesses)
+                    # 验证前确定性快筛（2026-12-30）：外部工具目标无 .py 落地路径，
+                    # 短路昂贵的 LLM 验证/独立评审，并把定位到的真实 .py 交给代码通道。
+                    from .llm_rsi import _self_modifiable_files_for_prompt
+                    _allowed = _self_modifiable_files_for_prompt()
+                    proposals, _fast_rejected, _localized = _fast_gate_proposals(
+                        proposals, _allowed,
+                    )
+                    if _fast_rejected:
+                        logger.info(
+                            "[目标快筛] round=%d 短路 %d 条无 .py 落地路径候选: %s",
+                            round_num, len(_fast_rejected),
+                            [str(p.get("target", ""))[:40] for p in _fast_rejected[:3]],
+                        )
+                    if _localized:
+                        self._last_code_target = _localized
                     result["proposals"] = proposals
                     if not proposals:
                         logger.info("无改进候选，跳过本轮 (round=%d)", round_num)
@@ -5862,12 +5923,37 @@ class RSILoopController:
         if getattr(executor, "llm", None) is None:
             return None
 
-        # 组装 hint：导师目标优先，其次给一个通用的自进化增强方向
+        # 组装 hint（2026-12-30 第二轮）：按「冷却过滤 → 真实代码缺陷证据 →
+        # 失败最少轮换」选目标；模拟外部工具故障不再驱动源码编辑，全部候选
+        # 饱和时跳过本轮，避免把模型反复钉死在已饱和文件上空转。
         mentor = self._mentor_goal or ""
-        hint = mentor or (
-            "做一次多文件大功能自进化：扫描 auto_evolve 源码，识别并消除阻碍自进化"
-            "能力提升的缺陷（健壮性/日志/可观测/防腐烂），实现一处跨模块增强。"
-        )
+        hint = ""
+        try:
+            from .target_localization import format_target_hint, select_code_target
+            _cfg_now = engine_config()
+            _data_dir = _cfg_now.data_dir
+            from .llm_rsi import _self_modifiable_files_for_prompt
+            _allowed = _self_modifiable_files_for_prompt()
+            _logs = [Path(_data_dir) / "rsi_daemon_runtime.log"]
+            _target, _evidence = select_code_target(
+                _allowed or [], data_dir=_data_dir, log_paths=_logs,
+                round_num=round_num,
+            )
+            if not _target:
+                logger.info(
+                    "agent 定期大改进跳过 (round=%d): %s", round_num, _evidence,
+                )
+                return {"triggered": False, "reason": _evidence}
+            hint = format_target_hint(_target, _evidence)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("定向源码目标选择失败(%s)，回退导师目标", exc)
+        if mentor:
+            hint = (hint + "\n导师目标：" + mentor).strip()
+        if not hint:
+            hint = (
+                "做一次多文件大功能自进化：扫描 auto_evolve 源码，识别并消除阻碍自进化"
+                "能力提升的缺陷（健壮性/日志/可观测/防腐烂），实现一处跨模块增强。"
+            )
         from .llm_rsi import EvolutionAction
         action = EvolutionAction(
             action="improve_own_code", target="source",

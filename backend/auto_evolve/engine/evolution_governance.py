@@ -341,10 +341,13 @@ class CircuitBreakerConfig:
         refactoring_plan = []
 
         for node in topological_plan.get("nodes", []):
-            node_impact = ImpactAssessor().assess(
-                {**evo_state, "target_node": node.get("id")}
-            )
-            overall = node_impact.calculate_overall()
+            try:
+                node_impact = ImpactAssessor().assess(
+                    {**evo_state, "target_node": node.get("id")}
+                )
+                overall = node_impact.calculate_overall()
+            except Exception:
+                continue
             if overall < self.refactoring_impact_threshold:
                 refactoring_plan.append({
                     "node_id": node.get("id"),

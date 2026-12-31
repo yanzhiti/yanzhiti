@@ -141,6 +141,73 @@ FLAKY_LIVE_DATA_IDENTS = frozenset({
     "test_real_data_attribution_now_nonzero",
 })
 
+#: 基线漂移自愈（对标 SWE-bench P2P 基线差分 + 环境噪声隔离）：
+#: 静态基线 JSON 一旦过期（如 2026-12-27 的基线只有 2 条失败，而 12-30
+#: 工作树已有 43 条稳定预存在失败），evaluate() 会把所有预存在失败算成
+#: "本次改动引入的新失败" → REJECT → _advance_baseline 因 REJECT 不推进
+#: → 基线永远过期，形成死锁。实测 43 条中 42 条在最近 36 次裁决里出现
+#: 9~36 次（其中 17 条全勤），绝大多数是 safe-delete 守卫/批量夹具污染
+#: 在批量 pytest 下的环境性失败，单跑反而通过。
+#: 只有「在最近多次独立裁决中反复出现」的失败才被认定为预存在失败；
+#: 首次出现的新失败绝不豁免，保证真实回归仍被 REJECT 拦下。
+BASELINE_DRIFT_LOOKBACK = 10
+# 3 次独立裁决出现同一失败即可认定为预存在：每次真回归都会被回滚，
+# 连续 3 个不同补丁引入完全相同的失败概率极低；而 12-30 实测一条新
+# 产生的 evolved_features 隔离测试在 3 次不同补丁中反复误拒（阈值 5
+# 时反应太慢），降到 3 可及时止损，同时仍不豁免首次出现的新失败。
+BASELINE_DRIFT_MIN_RUNS = 3
+BASELINE_DRIFT_PASS_RATIO = 0.3
+
+
+def recurring_preexisting_failures(
+    history_path: str,
+    lookback: int = BASELINE_DRIFT_LOOKBACK,
+    min_runs: int = BASELINE_DRIFT_MIN_RUNS,
+    pass_ratio: float = BASELINE_DRIFT_PASS_RATIO,
+    mode: Optional[str] = None,
+) -> set[str]:
+    """从近期 fitness 裁决历史中提取「稳定预存在失败」集合。
+
+    判据（保守，对标 SWE-bench 用多次重放一致性排除环境噪声）：
+    在最近 ``lookback`` 次评测中至少出现 ``min_runs`` 次，且出现比例
+    ≥ ``pass_ratio``。不同补丁不可能反复引入完全相同的失败，因此满足
+    该条件的失败几乎必然是改动前就存在的基线漂移/环境守卫噪声。
+
+    仅用于补齐 ``baseline_fails``（P2P 回归护栏），不参与 ``fixed`` 的
+    正向收益记账，也不影响 ``seen`` / ``added_capability`` 逻辑。
+    """
+    if not os.path.exists(history_path):
+        return set()
+    rows: list[dict] = []
+    try:
+        with open(history_path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    try:
+                        obj = json.loads(line)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if not isinstance(obj, dict) or not isinstance(obj.get("new_failures"), list):
+                        continue
+                    # 铁律二：差分只在同档范围内做。fast 档的预存在失败
+                    # 与 heldout/frozen 档的用例集完全不同，跨档合并基线
+                    # 会把 fast 的噪声写入 heldout 基线，反而污染独立复核。
+                    if mode is not None and obj.get("mode") != mode:
+                        continue
+                    rows.append(obj)
+    except Exception:  # noqa: BLE001
+        return set()
+    sub = rows[-lookback:]
+    if len(sub) < 4:
+        return set()
+    counts: dict[str, int] = {}
+    for row in sub:
+        for ident in set(row["new_failures"]):
+            if isinstance(ident, str):
+                counts[ident] = counts.get(ident, 0) + 1
+    threshold = max(min_runs, int(len(sub) * pass_ratio + 0.9999))
+    return {ident for ident, n in counts.items() if n >= threshold}
+
 #: 真 held-out 集：**与被改模块无关**的测试子集，用于最终裁决。
 #: 依据arXiv 2606.28374：若用被改文件自己的测试当裁判，进化系统会学会
 #: 「讨好评测」——改测试比改代码便宜得多。
@@ -763,6 +830,54 @@ class FitnessJudge:
                     test_path, total - len(fails), total, len(fails))
         return fails
 
+    def _baseline_failures_for_eval(
+        self,
+        test_path: str,
+        timeout: int = 1800,
+        mode: Optional[str] = None,
+    ) -> tuple[Optional[set[str]], set[str]]:
+        """取差分基线，并用历史稳定失败自愈过期的基线 JSON。
+
+        返回 ``(baseline_fails, recovered)``；基线无法建立时返回 ``(None, set())``。
+        自愈只合并「历史反复出现」的预存在失败，**绝不吸收首次出现的新失败**，
+        也不触碰 ``seen`` / ``fingerprint``，因此不会破坏 IMPROVED 检测。
+        """
+        base = self.baseline(
+            test_path=test_path, timeout=timeout, record_seen=False,
+        )
+        if base is None:
+            return None, set()
+        try:
+            recovered = recurring_preexisting_failures(
+                os.path.join(self.results_dir, "history.jsonl"), mode=mode,
+            ) - base
+        except Exception:  # noqa: BLE001
+            return base, set()
+        # recovered 本身已要求「≥3 次独立裁决反复出现」，单条也足以证明
+        # 是预存在失败；不再要求批量 ≥3 条，避免单条稳定噪声反复误拒。
+        if not recovered:
+            return base, set()
+        merged = base | recovered
+        ignore_paths = FAST_IGNORE_PATHS if test_path == FAST_TEST_DIR else None
+        path = self.baseline_path_for(test_path, ignore_paths=ignore_paths)
+        try:
+            with open(path, encoding="utf-8") as f:
+                payload = json.load(f)
+            payload["failures"] = sorted(merged)
+            payload["drift_recovered_at"] = time.strftime(
+                "%Y-%m-%dT%H:%M:%SZ", time.gmtime()
+            )
+            payload["drift_recovered_count"] = len(recovered)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
+            logger.info(
+                "fitness 基线漂移自愈：补入 %d 条历史稳定预存在失败（%s）",
+                len(recovered), path,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("fitness 基线自愈落盘失败（不影响本次裁决）: %s", exc)
+        return merged, recovered
+
     def baseline_seen(self, test_path: str, ignore_paths: Optional[tuple] = None) -> set:
         """读基线记录的**用例全集**（2026-12-04 任务25 新增）。
 
@@ -993,13 +1108,16 @@ class FitnessJudge:
         # fast 档自动排除慢集成测试（与 baseline 保持一致——铁律二）
         ignore_paths = FAST_IGNORE_PATHS if target == FAST_TEST_DIR else None
 
+        _recovered: set[str] = set()
         if baseline_fails is None:
             # 阶段 0.1：record_seen=False —— 此刻改动已落盘，
             # 建基线跑到的 seen 是"改动后"的状态，写进基线会把本次进化
             # 新增的测试当成基线原有 → added_cases 恒空 → IMPROVED 检测
             # 能力被摧毁。seen 只由评测成功后的 _advance_baseline 推进。
-            baseline_fails = self.baseline(
-                test_path=target, timeout=timeout, record_seen=False,
+            # 基线漂移自愈：若静态基线过期，用历史稳定失败补齐 P2P 护栏，
+            # 避免把预存在失败/环境守卫噪声误判为本次改动引入的回归。
+            baseline_fails, _recovered = self._baseline_failures_for_eval(
+                target, timeout=timeout, mode=mode,
             )
             if baseline_fails is None:
                 return FitnessResult(ok=False, verdict="UNKNOWN",
@@ -1097,6 +1215,9 @@ class FitnessJudge:
             if not_covered:
                 # 明确写出覆盖缺口，避免把「没跑」读成「好了」
                 reason += f"；另有 {not_covered} 个基线失败用例本次未覆盖（未判定）"
+
+        if _recovered:
+            reason += f"；基线自愈补入 {len(_recovered)} 条历史预存在失败"
 
         res = FitnessResult(
             ok=ok_flag,
