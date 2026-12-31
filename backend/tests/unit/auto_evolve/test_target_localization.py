@@ -195,3 +195,22 @@ def test_select_code_target_returns_none_when_all_saturated(tmp_path):
     ), encoding="utf-8")
     t, reason = tl.select_code_target([hot], ledger_path=ledger)
     assert t is None and "saturated" in reason
+
+
+def test_barrel_init_excluded_from_self_modify_whitelist():
+    """包导出桶 __init__.py 不得进入自修改白名单（10h 实测 8/8 空产出）。"""
+    from auto_evolve.engine.llm_rsi import (
+        _SELF_MODIFY_BLOCKLIST,
+        _self_modifiable_files_for_prompt,
+        EvolutionExecutor,
+    )
+
+    assert "__init__.py" in _SELF_MODIFY_BLOCKLIST
+    assert "__init__.py" in EvolutionExecutor._SELF_MODIFY_BLOCKLIST
+    allowed = _self_modifiable_files_for_prompt()
+    assert allowed
+    assert not any(p.endswith("/__init__.py") for p in allowed)
+    # 用生产白名单驱动 selector，多轮均不得选出 __init__.py
+    for rnd in range(10):
+        t, _ = tl.select_code_target(allowed, ledger_path=None, round_num=rnd)
+        assert t and not t.endswith("/__init__.py")

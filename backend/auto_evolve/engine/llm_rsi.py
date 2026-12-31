@@ -1897,6 +1897,11 @@ _SELF_MODIFY_BLOCKLIST = (
     # 外部 worker 修复叠加（r7764/r7896 返回键变化、duplicate def），造成 p0/p1g/p1q
     # 假新失败与 harness 半写坏文件；由人工维护，不再自动自改。
     "feature_foundry.py",
+    # 2027-01-01：包导出桶文件（33KB 纯 import re-export）不是可外科修复的逻辑单元。
+    # 10h Inkling 长跑中 8/8 次外科编辑全钉在 engine/__init__.py，均
+    # single_shot:empty;per_member:empty 空产出、每次约 21min，净烧 ~2.8h 且 0 采纳；
+    # 该类文件无局部缺陷可定位，从自修改白名单整体排除。
+    "__init__.py",
 )
 
 
@@ -1929,7 +1934,7 @@ def _self_modifiable_files_for_prompt() -> list[str]:
             continue
         for path in sorted(glob.glob(os.path.join(_d, "*.py"))):
             rel = os.path.relpath(path, _repo_root).replace(os.sep, "/")
-            if rel not in files:
+            if os.path.basename(rel) not in _SELF_MODIFY_BLOCKLIST and rel not in files:
                 files.append(rel)
     return files
 
