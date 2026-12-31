@@ -3613,6 +3613,54 @@ def sweep_orphans(feature_dir: Optional[Path] = None,
                    {"ts": time.time(), "name": name, "status": "swept", "files": moved})
         swept.append(name)
         logger.info("[FeatureFoundry] 孤儿已隔离: %s → %s", name, quar)
+    # 全量启动清扫时一并处理「只有隔离测试、没有能力模块」的孤儿测试：
+    # P1A/P1J/P3G/P4A/P6Q 等探针会只落 test_feat_<name>.py 而不落
+    # feat_<name>.py，sweep_orphans 按 features/ 遍历会漏掉它们，导致
+    # feature_registry.call(name) 永久 KeyError，污染真 fitness 基线。
+    if names is None:
+        sweep_orphan_tests(fdir, tdir, ledger_path)
+    return swept
+
+
+def sweep_orphan_tests(
+    feature_dir: Optional[Path] = None,
+    test_dir: Optional[Path] = None,
+    ledger_path: Optional[Path] = None,
+) -> List[str]:
+    """把无对应能力模块、且无账本保留证据的 `test_feat_*.py` 移入 `_quarantine_tests/`。
+
+    绝不直接删除；目标目录已有 `conftest.py` 设 `collect_ignore_glob = ["test_*.py"]`，
+    隔离后 pytest 不再收集，但文件仍可回溯。与 `sweep_orphans` 同一放行判据：
+    已注册能力 / 账本 adopted·seeded·wiring / 生产代码真实消费的测试一律保留。
+    """
+    fdir = Path(feature_dir) if feature_dir else FEATURE_DIR
+    tdir = Path(test_dir) if test_dir else TEST_DIR
+    if not tdir.is_dir():
+        return []
+    rows = _read_ledger(ledger_path)
+    keep = _keep_capability_names(rows)
+    registered = (
+        {p.stem[5:] for p in fdir.glob("feat_*.py")} if fdir.is_dir() else set()
+    )
+    quar = tdir / "_quarantine_tests"
+    swept: List[str] = []
+    for path in sorted(tdir.glob("test_feat_*.py")):
+        name = path.stem[len("test_feat_"):]
+        if not name or name in registered or name in keep:
+            continue
+        if _is_production_referenced(name):
+            continue
+        try:
+            quar.mkdir(parents=True, exist_ok=True)
+            dst = quar / path.name
+            if dst.exists():
+                dst.unlink()
+            path.rename(dst)
+        except OSError as exc:  # noqa: BLE001
+            logger.warning("[FeatureFoundry] 孤儿测试隔离失败 %s: %s", path, exc)
+            continue
+        swept.append(name)
+        logger.info("[FeatureFoundry] 孤儿测试已隔离: %s → %s", path.name, quar)
     return swept
 
 
