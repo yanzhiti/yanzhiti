@@ -6,15 +6,27 @@
 import sys
 import os
 from pathlib import Path
+
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from directions._common.gene_registry import GeneRegistry, Gene, create_gene_registry
-from directions._common.sandbox import SandboxActuator, run_in_sandbox
-from directions._common.observer import TaskObserver, observe
-from directions._common.unified_loop import UnifiedClosedLoop, Task, HypothesisGenerator, Reflector
-from directions._common.harness_evolver import HarnessEvolver
-from directions._common.red_queen_validator import RedQueenValidator, create_red_queen_validator
-from directions._common.orchestrator import EvolutionOrchestrator, EvolutionConfig, create_orchestrator
+try:
+    from directions._common.gene_registry import GeneRegistry, Gene, create_gene_registry
+    from directions._common.sandbox import SandboxActuator, run_in_sandbox
+    from directions._common.observer import TaskObserver, observe
+    from directions._common.unified_loop import UnifiedClosedLoop, Task, HypothesisGenerator, Reflector
+    from directions._common.harness_evolver import HarnessEvolver
+    from directions._common.red_queen_validator import RedQueenValidator, create_red_queen_validator
+    from directions._common.orchestrator import EvolutionOrchestrator, EvolutionConfig, create_orchestrator
+except ImportError as _exc:  # pragma: no cover - 见下方说明
+    # 2027-01-01：``directions/`` 包早已不在仓库里（全仓搜不到），这份老测试在
+    # collection 阶段就 ImportError，把 ``pytest tests/*.py`` 整批打挂。
+    # 与其静默丢失意图，不如显式 skip 并保留历史。
+    pytest.skip(
+        f"被测模块 directions._common 已不存在（{_exc}）",
+        allow_module_level=True,
+    )
 
 
 def test_gene_registry():

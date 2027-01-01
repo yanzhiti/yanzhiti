@@ -5,7 +5,15 @@
 
 import sys
 import os
+
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+if not __import__("importlib").util.find_spec("directions"):
+    # 2027-01-01：``directions/`` 包已不在仓库里（全仓搜不到），这份老测试每次
+    # 都趴在 ModuleNotFoundError 上；同 test_core_modules.py，显式 skip 保留历史。
+    pytest.skip("被测模块 directions._common 已不存在", allow_module_level=True)
 
 def test_imports():
     """测试所有模块可导入"""
