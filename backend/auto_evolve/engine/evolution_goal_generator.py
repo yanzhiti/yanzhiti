@@ -205,8 +205,15 @@ class EvolutionGoalGenerator:
             available = self._opportunities_cache
 
         # 加权随机选择（优先级高的更容易被选中，但不保证——保留多样性）
-        weights = [o.priority for o in available]
-        opp = random.choices(available, weights=weights, k=1)[0]
+        # 注：random.choices 在权重全为 0 时抛 ValueError，在表为空时抛
+        # IndexError；旧代码只捕 IndexError 又回落到 available[0]，等于把
+        # 「全零权重」这条真实路径留成崩点（且空表时回落仍会再抛）。
+        weights = [max(0.0, float(o.priority)) for o in available]
+        if any(weights):
+            opp = random.choices(available, weights=weights, k=1)[0]
+        else:
+            # 优先级全为非正数：退化为均匀随机，保留多样性且不抛异常。
+            opp = random.choice(available)
 
         # 记录冷却
         self._recent_goals[f"{opp.kind}:{opp.module}"] = round_num

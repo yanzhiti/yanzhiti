@@ -230,6 +230,27 @@ class TestEvolutionGoalGenerator:
         assert "epsilon" in s
         assert "cached_opportunities" in s
 
+    def test_zero_weight_opportunities_fall_back_to_uniform(self):
+        """权重全为 0 时 random.choices 抛 ValueError；必须退化为均匀随机。
+
+        2027-01-01 修复：旧实现只捕 IndexError 并回落到 available[0]，
+        全零权重这条真实路径仍是硬崩点。
+        """
+        gen = EvolutionGoalGenerator(epsilon=1.0)
+        gen._opportunities_cache = [
+            EvolutionOpportunity(kind="REFACTOR", module="a.py", symbol="f",
+                                 detail="d", priority=0.0),
+            EvolutionOpportunity(kind="TEST_COVER", module="b.py", symbol="g",
+                                 detail="d", priority=-1.0),
+        ]
+        gen._cache_round = 1
+        picked = {
+            gen.maybe_generate_exploration_goal(r, force=True).target_module
+            for r in range(2, 12)  # <20 轮内不会触发机会缓存重扫
+        }
+        assert picked <= {"a.py", "b.py"}
+        assert picked, "零权重目标也必须能选出目标，不能抛异常"
+
 
 # ============================================================
 # 4. MAP-Elites 程序数据库测试
