@@ -1041,6 +1041,9 @@ class TestWecomChannelSendMethods:
     ):
         """send_content_parts should send text content."""
         wecom_channel._client = mock_ws_client
+        # V7 合规闸：默认 WECOM_APPROVAL_MODE=high_review 会把回复扣下走人工确认
+        # 卡片（reply_guard），这里测的是直接流式发送，先关掉审批闸。
+        wecom_channel.require_human_approval = False
         from yanzhiti.schemas import TextContent
 
         parts = [TextContent(type="text", text="Hello World")]
@@ -1062,6 +1065,8 @@ class TestWecomChannelSendMethods:
     ):
         """send_content_parts should apply bot prefix."""
         wecom_channel._client = mock_ws_client
+        # 同上：V7 默认人工审批模式会拦住流式回复，本用例只验前缀拼接。
+        wecom_channel.require_human_approval = False
         wecom_channel.bot_prefix = "[Bot]"
         from yanzhiti.schemas import TextContent
 
