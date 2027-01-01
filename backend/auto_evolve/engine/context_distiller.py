@@ -84,7 +84,7 @@ class DistillStats:
     def ratio(self) -> float:
         if not self.original_chars:
             return 1.0
-        return round(self.distilled_chars / self.original_chars, 3)
+        return round(min(1.0, max(0.0, self.distilled_chars / self.original_chars)), 3)
 
     def to_dict(self) -> dict:
         return {
@@ -185,10 +185,31 @@ _PATH_RE = re.compile(
 )
 _NUM_RE = re.compile(r"\b\d+\b|0x[0-9a-fA-F]+")
 
+#: 失败标记：真实 ``result`` 往往是「动作回显 + 换行 + 门禁裁决」的多行文本，
+#: 真正的失败原因在带这些标记的那一行。
+_FAILURE_MARKERS = ("失败", "拒绝", "无效")
+
+
+def _failure_line(text: str) -> str:
+    """从多行执行结果里捞出真正的失败行（取最后一条带失败标记的行）。
+
+    2027-01-01 实测：``result`` 常是「观测增强已记录: scan_rule={...}」+
+    换行 + 「[机器验收门拒绝·失败] no_py_target_files → 已回滚」。直接对整段
+    做 160 字符截断时，保留下来的全是前缀回显，真正的失败类型被切掉，
+    于是 58 条真实失败聚成一条噪声签名（还因 sources 列表不同被拆成 7/3）。
+    """
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    matched = [ln for ln in lines if any(m in ln for m in _FAILURE_MARKERS)]
+    if matched:
+        return matched[-1]
+    return lines[-1]
+
 
 def normalize_error(text: str) -> str:
     """归一化错误文案：剥离目标文件名、数字、路径，保留错误门与失败类型。"""
-    cleaned = _PATH_RE.sub("<FILE>", str(text or ""))
+    cleaned = _PATH_RE.sub("<FILE>", _failure_line(text))
     cleaned = _NUM_RE.sub("#", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned[:160]

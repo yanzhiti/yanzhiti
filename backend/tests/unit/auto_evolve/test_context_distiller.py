@@ -144,8 +144,37 @@ def test_prompt_wiring_on_real_archive_data():
     assert stats.distilled_chars < old_size * 0.35
     assert len(compact) <= 5
     # 错误聚类 section 是条件注入：真实数据达阈值时必须出现。
+    # 签名已抽象掉文件名（能抽象出 <FILE> 就抽象），但是否出现 <FILE> 取决于
+    # 真实失败里有没有 .py 路径；硬性不变量是「签名里不得漏出裸 .py 路径」。
     if "高频重复错误" in prompt:
-        assert "<FILE>" in prompt
+        error_block = prompt.split("高频重复错误", 1)[1]
+        sig_lines = [ln for ln in error_block.splitlines()
+                     if ln.startswith("- ") and "（" in ln]
+        assert sig_lines, "section 存在但没有任何簇签名行"
+        assert all(".py" not in ln for ln in sig_lines), sig_lines
+
+
+def test_normalize_error_keeps_gate_line_of_multiline_result():
+    """多行 result 里，真正的失败原因是带「失败/拒绝/无效」的那一行。"""
+    raw = (
+        "观测增强已记录: scan_rule={'name': 'backend_connectivity_health', "
+        "'sources': ['search_documents', 'fetch_webpage']} feedback_source=\n"
+        "[机器验收门拒绝·失败] no_py_target_files → 已回滚"
+    )
+    assert normalize_error(raw) == "[机器验收门拒绝·失败] no_py_target_files → 已回滚"
+
+
+def test_cluster_ignores_action_echo_prefix():
+    """前缀回显不同、失败行相同 → 必须聚成同一条簇（否则阈值永远达不到）。"""
+    a = ("观测增强已记录: scan_rule={'name': 'a'} feedback_source=\n"
+         "[机器验收门拒绝·失败] no_py_target_files → 已回滚")
+    b = ("重试规则已记录: target=search_documents, params={'max_attempts': 3}\n"
+         "[机器验收门拒绝·失败] no_py_target_files → 已回滚")
+    clusters, total = cluster_recent_errors([a, b], threshold=0.5)
+    assert total == 2
+    assert len(clusters) == 1
+    assert clusters[0][1] == 2
+    assert clusters[0][2] == 1.0
 
 
 @_LEDGER_SKIP
