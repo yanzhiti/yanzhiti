@@ -441,6 +441,22 @@ def _write_worker_plan(plan: dict[str, Any]) -> Path:
     return plan_path
 
 
+def _worker_env() -> dict[str, str]:
+    """Subprocess env that can still import ``yanzhiti`` from a source checkout.
+
+    ``python -c`` 选不到 pytest 在 conftest 里做的 sys.path 手术：源码直跑
+    （未 editable 安装）时，子进程报 ``ModuleNotFoundError: No module named
+    'yanzhiti'``，整个 update worker 直接以 1 退出。把包根目录补进
+    PYTHONPATH，已安装环境里多这一条也无害。
+    """
+    env = os.environ.copy()
+    src_root = str(Path(__file__).resolve().parents[2])
+    parts = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
+    if src_root not in parts:
+        env["PYTHONPATH"] = os.pathsep.join([src_root, *parts])
+    return env
+
+
 def _spawn_update_worker(
     plan_path: Path,
     *,
@@ -452,7 +468,7 @@ def _spawn_update_worker(
         "import sys; "
         "sys.exit(run_update_worker(sys.argv[1]))"
     )
-    kwargs: dict[str, Any] = {"stdin": subprocess.DEVNULL}
+    kwargs: dict[str, Any] = {"stdin": subprocess.DEVNULL, "env": _worker_env()}
     if capture_output:
         kwargs.update(
             {
