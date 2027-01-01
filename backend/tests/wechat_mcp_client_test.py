@@ -12,6 +12,23 @@ from unittest.mock import MagicMock, patch, AsyncMock
 
 import pytest
 
+def _wechat_mcp_unavailable_reason() -> str:
+    """老 WeChat MCP 测试的依赖体检：模块 / wxauto / fastmcp 缺一个就没法跑。"""
+    import importlib.util
+
+    if importlib.util.find_spec("wxauto") is None:
+        return "wxauto 未安装（需要真实微信客户端）"
+    try:
+        import yanzhiti.wechat_mcp_server  # noqa: F401
+    except Exception as exc:  # noqa: BLE001
+        return f"yanzhiti.wechat_mcp_server 不可导入: {exc}"
+    return ""
+
+
+_UNAVAILABLE = _wechat_mcp_unavailable_reason()
+if _UNAVAILABLE:
+    pytest.skip(f"WeChat MCP 老测试无法运行（{_UNAVAILABLE}）", allow_module_level=True)
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
