@@ -1058,6 +1058,19 @@ class Processor:
             if not isinstance(raw_policy, dict):
                 raw_policy = payload.get("dead_letter_recovery_policy")
             recovery_policy = raw_policy if isinstance(raw_policy, dict) else None
+            if not (
+                admissions
+                or quarantine_map
+                or compensation_map
+                or checkpoint_map
+                or replay_history
+                or recovery_policy
+            ):
+                # 无任何死信输入：不生成空计划，也不往普通 payload 里注入空键。
+                # （`_plan_replay_admission` 等在无 payloads/records 时也是早退；
+                #  此处原先缺守卫，导致 `proc({"a": 1})` 被多塞一个
+                #  `replay_dead_letter_plan`，破坏「原样返回」契约。）
+                return None
             from auto_evolve.engine import feature_registry
             plan = feature_registry.call(
                 "processor_dead_letter_replay_planner",
