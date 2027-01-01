@@ -59,6 +59,6 @@ def test_filesystem_memory_skips_vendor_dirs(tmp_path):
     (tmp_path / "src" / "a.py").write_text("memory keyword here", encoding="utf-8")
     fs = FileSystemMemory(tmp_path)
     results = fs.search("memory keyword", top_k=5)
-    paths = [r["path"] for r in results]
+    paths = [Path(r["path"]).as_posix() for r in results]
     assert not any("node_modules" in p for p in paths)
-    assert any("src/a.py" in p for p in paths)
+    assert any(p.endswith("src/a.py") for p in paths), paths
