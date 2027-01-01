@@ -242,6 +242,19 @@ def saturated_targets(
         span = tail[-1][1] - tail[0][1]
         if tail[0][1] > 0 and tail[-1][1] > 0 and span <= window_sec:
             out[t] = max(out.get(t, 0), len(tail))
+    # 持久死路记忆：连续 ≥2 次「无有效产出」(empty_output) 的同一文件不受
+    # window_sec 限制。实测 14-21min/次失败，远超 30min 窗口，若不跨窗口
+    # 记忆，同一文件会被无限重试（__init__.py 8/8、agent_dev.py 2/2 空产出）。
+    last_t, _, last_cat = rows[-1]
+    if last_cat == "empty_output":
+        n = 0
+        for t, _, cat in reversed(rows):
+            if cat == "empty_output" and t == last_t:
+                n += 1
+            else:
+                break
+        if n >= 2:
+            out[last_t] = max(out.get(last_t, 0), n)
     return out
 
 

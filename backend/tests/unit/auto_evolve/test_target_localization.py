@@ -214,3 +214,107 @@ def test_barrel_init_excluded_from_self_modify_whitelist():
     for rnd in range(10):
         t, _ = tl.select_code_target(allowed, ledger_path=None, round_num=rnd)
         assert t and not t.endswith("/__init__.py")
+
+
+def test_empty_output_persistent_cooldown_across_windows(tmp_path):
+    """连续 ≥2 次空产出不受 30min 窗口限制，跨小时也须冷却。"""
+    import json
+    from datetime import datetime, timezone, timedelta
+
+    now = datetime.now(timezone.utc)
+    target = "auto_evolve/engine/agent_dev.py"
+    ledger = tmp_path / "evolution_failure_ledger.jsonl"
+    ledger.write_text("\n".join(
+        json.dumps({
+            "ts": (now - timedelta(hours=4 - i)).isoformat(),
+            "target": target, "action": "modify_source",
+            "strategy": "surgical_code_edit", "category": "empty_output",
+            "reason": "外科式编辑失败(无有效产出): empty_output",
+        }) for i in range(2)
+    ), encoding="utf-8")
+    sat = tl.saturated_targets(ledger, window_sec=1800.0)
+    assert target in sat and sat[target] >= 2
+
+
+def test_validate_target_fallback_rotates_skips_oversized_and_cooled(tmp_path):
+    """Phase1 空返回时不得恒降级到 candidates[0] 或超大/冷却文件。"""
+    import json
+    from auto_evolve.engine.llm_rsi import EvolutionExecutor
+
+    root = tmp_path / "repo"
+    (root / "auto_evolve" / "engine").mkdir(parents=True)
+    names = ["agent_dev.py", "anchor.py", "apex_layer.py", "architecture_executor.py"]
+    for n in names:
+        p = root / "auto_evolve" / "engine" / n
+        p.write_text("x = 1\n" * (6000 if n == "agent_dev.py" else 2), encoding="utf-8")
+    # agent_dev.py 超过 30KB；apex_layer.py 进冷却
+    assert (root / "auto_evolve" / "engine" / "agent_dev.py").stat().st_size > 30000
+    ledger = root / "auto_evolve" / "engine" / "data" / "evolution_failure_ledger.jsonl"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text("\n".join(
+        json.dumps({
+            "ts": "2026-12-31T10:00:00Z",
+            "target": "auto_evolve/engine/apex_layer.py",
+            "action": "modify_source", "strategy": "surgical_code_edit",
+            "category": "empty_output",
+        }) for _ in range(2)
+    ), encoding="utf-8")
+    candidates = [f"auto_evolve/engine/{n}" for n in names]
+    ex = EvolutionExecutor(data_dir=str(ledger.parent))
+    picks = {
+        ex._improve_validate_target(
+            "", candidates, project_root=str(root), round_num=rnd,
+        )
+        for rnd in range(6)
+    }
+    assert "auto_evolve/engine/agent_dev.py" not in picks
+    assert "auto_evolve/engine/apex_layer.py" not in picks
+    assert len(picks) >= 2  # 按轮次轮换，不再恒取首个
+
+
+def test_phase1_select_file_small_budget_and_text_rescue():
+    """Phase1 选文件用小 token 预算；非 JSON 但提及候选路径也能救回。"""
+    from auto_evolve.engine.llm_rsi import EvolutionAction, EvolutionExecutor
+
+    seen = []
+
+    class _StubLlm:
+        def chat(self, messages, temperature=0.2, max_tokens=0):
+            seen.append(max_tokens)
+            return "我认为应该改进 auto_evolve/engine/json_parser.py 里的解析逻辑。"
+
+    ex = EvolutionExecutor(data_dir=".", llm=_StubLlm())
+    cands = [
+        "auto_evolve/engine/json_parser.py",
+        "auto_evolve/engine/anchor.py",
+    ]
+    rel = ex._improve_select_file(
+        cands, "修复 json_parser 异常",
+        EvolutionAction(action="improve_own_code", target="source", params={}, reason=""), ".",
+    )
+    assert rel == "auto_evolve/engine/json_parser.py"
+    assert seen and max(seen) <= 1200
+
+
+def test_surgical_empty_output_written_to_failure_ledger(tmp_path):
+    """外科编辑空产出必须写入 failure_ledger 并触发跨窗口冷却。"""
+    import json
+    from auto_evolve.engine import agent_dev
+    from auto_evolve.engine.llm_rsi import EvolutionAction, EvolutionExecutor
+
+    ex = EvolutionExecutor(data_dir=str(tmp_path))
+    orig = agent_dev.AgentSourceEvolutionExecutor._surgical_edit_file
+    try:
+        agent_dev.AgentSourceEvolutionExecutor._surgical_edit_file = lambda *a, **k: None
+        for _ in range(2):
+            res = ex._surgical_improve_file(
+                "auto_evolve/engine/anchor.py", "test",
+                EvolutionAction(action="improve_own_code", target="source", params={}, reason=""), ".",
+            )
+            assert "无有效产出" in res
+    finally:
+        agent_dev.AgentSourceEvolutionExecutor._surgical_edit_file = orig
+    rows = [json.loads(x) for x in (tmp_path / "evolution_failure_ledger.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert len(rows) == 2
+    assert all(r["category"] == "empty_output" and r["strategy"] == "surgical_code_edit" for r in rows)
+    assert "auto_evolve/engine/anchor.py" in tl.saturated_targets(tmp_path / "evolution_failure_ledger.jsonl")

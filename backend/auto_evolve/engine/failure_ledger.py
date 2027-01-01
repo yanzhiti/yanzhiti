@@ -49,6 +49,10 @@ LEDGER_FILENAME = "evolution_failure_ledger.jsonl"
 #: 直接用它做键会因为参数不同而产生上千个几乎相同的键，统计不出
 #: "这类失败发生过几次"。归类后才能回答"掏空类失败发生过 N 次"。
 REASON_CATEGORIES: tuple[tuple[str, str], ...] = (
+    # 外科编辑空产出（single_shot:empty;per_member:empty）—— 无有效 diff，
+    # 与门禁拒绝不同，必须单独归类才能做持久死路冷却。
+    ("无有效产出", "empty_output"),
+    ("empty_output", "empty_output"),
     # 门 3.13 —— 掏空 / 假删除。
     # ⚠️ 顺序要紧：门 3.13 的文案是"掏空/假删除检查失败: ..."，两种形态
     # 共用同一前缀。故先判**更具体的**信号（"仍存在"/"必须删除"→假删除），

@@ -3585,6 +3585,7 @@ class EvolutionExecutor:
         这样下一轮 RSI 观测时能看到已应用的进化。
         """
         results = []
+        self._last_applied_round = applied_round
         for a in actions:
             if not isinstance(a, dict):
                 logger.warning("跳过非 dict 格式的进化动作: %s", type(a).__name__)
@@ -4300,7 +4301,10 @@ class EvolutionExecutor:
             rel = self._improve_select_file(candidates, hint, action, project_root)
 
         # 安全复查 + 降级
-        rel = self._improve_validate_target(rel, candidates)
+        rel = self._improve_validate_target(
+            rel, candidates, project_root=project_root,
+            round_num=getattr(self, "_last_applied_round", 0),
+        )
         if not rel:
             return "自改进被拒绝: 目标文件不在可修改清单内且无可降级候选"
 
@@ -4381,7 +4385,7 @@ class EvolutionExecutor:
             blob = (item[0] + " " + item[1]).lower()
             return sum(1 for w in hint_words if w in blob)
 
-        pairs = sorted(pairs, key=lambda it: (-_relevance(it), it[0]))[:12]
+        pairs = sorted(pairs, key=lambda it: (-_relevance(it), it[0]))[:8]
         file_summaries = [f"- {cand} — {summary}" for cand, summary in pairs]
 
         select_prompt = f"""你要改进 YANZHITI 自进化系统自身的源代码。请从候选清单中选择最适合实施改进的【一个】文件。
@@ -4392,7 +4396,7 @@ class EvolutionExecutor:
 ## 候选文件（禁止选择含 rsi_loop/llm_rsi/source_evolution/safety_classifier 字样的进化核心）
 {chr(10).join(file_summaries)}
 
-## 输出格式（严格 JSON，不要任何其他文本）
+## 输出格式（只输出一行 JSON，不要 Markdown 代码块、不要解释、不要分析）
 {{"file_path": "<从上面清单中原样复制一个完整路径>", "why": "选择理由（20字内）"}}"""
 
         def _match_candidate(raw: str) -> str:
@@ -4410,13 +4414,20 @@ class EvolutionExecutor:
         ]
         raw_selection: Any = None
         rel = ""
-        for attempt in range(2):
-            selection = self._chat_json_executor(
-                select_messages, temperature=0.2, max_tokens=2500,
-            )
+        # 选文件只需 ~60 tokens，直接小预算调用避免 _chat_json_executor
+        # 强制 3600 token 下限诱发本地模型长篇自由文本（实测 raw=None）。
+        for attempt, max_tok in enumerate((400, 1200)):
+            reply = self.llm.chat(select_messages, temperature=0.2, max_tokens=max_tok)
+            selection = _extract_json(reply)
             raw_selection = selection
             if isinstance(selection, dict):
                 rel = _match_candidate(selection.get("file_path", ""))
+            if not rel and isinstance(reply, str):
+                # 文本兜底：非 JSON 但提到了清单里的真实路径 → 采纳该候选
+                for cand, _ in pairs:
+                    if cand in reply:
+                        rel = cand
+                        break
             if rel:
                 break
             # 无效路径 → 纠错后重试一次
@@ -4425,29 +4436,59 @@ class EvolutionExecutor:
                 selection if isinstance(selection, dict) else {"file_path": str(bad)},
                 ensure_ascii=False)})
             select_messages.append({"role": "user", "content": (
-                f"路径无效: {bad!r} 不在候选清单中。必须从清单里原样复制完整路径"
-                "（如 auto_evolve/engine/store.py）。重新输出严格 JSON。"
+                f"路径无效: {bad!r} 不在候选清单中。只输出一行 JSON，"
+                "从清单里原样复制完整路径（如 auto_evolve/engine/store.py）。"
             )})
         logger.info("Phase1 文件选择: raw=%r → %s", raw_selection, rel)
         return rel
 
-    def _improve_validate_target(self, rel: str, candidates: list[str]) -> str:
-        """安全复查：文件必须在可改清单内，否则降级到第一个候选。
+    def _improve_validate_target(
+        self, rel: str, candidates: list[str],
+        project_root: Optional[str] = None, round_num: int = 0,
+    ) -> str:
+        """安全复查：文件必须在可改清单内，否则轮换降级到健康候选。
 
-        停滞修复：当 LLM 选了红线文件或空路径时，自动降级到第一个候选
-        而非直接拒绝（直接拒绝导致 adopted=3 但实际无源码变更，触发停滞）。
+        停滞修复：当 LLM 选了红线文件或空路径时，自动降级而非直接拒绝
+        （直接拒绝导致 adopted=3 但实际无源码变更，触发停滞）。
+        2027-01-01 死路修复：旧实现恒取 ``candidates[0]``，排除 __init__.py
+        后变成恒取 92KB 的 agent_dev.py，配合空产出无冷却形成确定性死循环。
+        现在按「排除超大文件 → 排除冷却目标 → 按轮次确定性轮换」选取。
         返回空串表示无可降级候选。
         """
         if rel in candidates:
             return rel
-        if candidates:
-            fallback = candidates[0]
-            logger.warning(
-                "Phase1 文件选择降级: %r 不在可修改清单内，降级到 %s",
-                rel, fallback,
-            )
-            return fallback
-        return ""
+        if not candidates:
+            return ""
+        pool = list(candidates)
+        # 大文件（>30KB）不适合外科编辑/整文件重写，降级时优先跳过
+        if project_root:
+            import os as _os
+            small = [
+                c for c in pool
+                if _os.path.getsize(_os.path.join(project_root, c)) <= 30000
+            ]
+            if small:
+                pool = small
+        # 冷却目标（含跨窗口持久 empty_output 死路）排除
+        try:
+            from .target_localization import saturated_targets
+            _ledger = _os.path.join(
+                project_root or ".", "auto_evolve", "engine", "data",
+                "evolution_failure_ledger.jsonl",
+            ) if project_root else None
+            if _ledger:
+                _cooled = saturated_targets(_ledger)
+                _fresh = [c for c in pool if c not in _cooled]
+                if _fresh:
+                    pool = _fresh
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("降级目标冷却过滤跳过(%s)", exc)
+        fallback = pool[(abs(int(round_num)) * 37) % len(pool)]
+        logger.warning(
+            "Phase1 文件选择降级: %r 不在可修改清单内，轮换降级到 %s (pool=%d)",
+            rel, fallback, len(pool),
+        )
+        return fallback
 
     def _improve_regenerate_file(
         self,
@@ -4595,6 +4636,18 @@ class EvolutionExecutor:
             logger.warning("surgical improve 异常 %s: %s", rel, exc, exc_info=True)
             return f"自改进 外科式编辑异常: {rel} → {exc}"
         if not new_content:
+            # 空产出必须入失败账本：否则 saturated_targets / _improve_select_file
+            # 看不到该目标已死，下一轮继续钉死同一文件（实测 __init__.py 8/8、
+            # agent_dev.py 2/2 空产出，每次 14-21min 净烧算力）。
+            try:
+                from .failure_ledger import FailureLedger
+                FailureLedger(self.data_dir).record(
+                    target=rel, action="modify_source",
+                    reason="外科式编辑失败(无有效产出): empty_output",
+                    extra={"channel": "surgical_empty_output"},
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("空产出入账失败(%s)", exc)
             return f"自改进 外科式编辑失败(无有效产出): {rel} (target={action.target})"
         params = {
             "file_path": rel, "code": new_content,
