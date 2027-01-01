@@ -43,8 +43,12 @@ class ArchiveAnalyzer:
     async def score_entry(self, entry: ArchiveEntry) -> ArchiveEntry:
         """计算清晰度与相关性得分。"""
         # TODO: 根据观测/反思上下文细化评分
-        entry.clarity_score = self._compute_clarity(entry.source)
-        entry.relevance_score = self._compute_relevance(entry.source)
+        # 2027-01-01：两个算分函数是 async，旧代码没 await，把协程对象直接赋给了
+        # clarity_score / relevance_score（后续比较/算术全炸）；同时 __post_init__
+        # 算的 quality_weighted 也不会随重算得分更新，这里一并重算。
+        entry.clarity_score = await self._compute_clarity(entry.source)
+        entry.relevance_score = await self._compute_relevance(entry.source)
+        entry.quality_weighted = (entry.clarity_score + entry.relevance_score) / 2
         return entry
 
     async def _compute_clarity(self, source: str) -> float:
@@ -75,13 +79,17 @@ class ArchiveAnalyzer:
 
     async def update_entry_state(self, entry_id: str) -> ArchiveEntry:
         """更新条目状态——根据连续未用轮次决定是否降级。"""
-        self._pending_counter[entry_id] += 1
+        # 旧代码：`self._pending_counter[entry_id] += 1` 首次调用即 KeyError，
+        # 末尾 `return entry` 引用未定义变量（NameError）。两个都是必现吼。
+        self._pending_counter[entry_id] = self._pending_counter.get(entry_id, 0) + 1
         if self._pending_counter[entry_id] >= 2:
             state = ArchiveState.PENDING
         else:
             state = ArchiveState.ACTIVE
 
         await self.persist_trace_chain(entry_id, state)
+        entry = ArchiveEntry(id=entry_id, source=state.value)
+        entry.last_used_round = self._pending_counter[entry_id]
         return entry
 
 
