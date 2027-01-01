@@ -82,9 +82,11 @@ class TestOpenCodeProvider:
 
         provider = PROVIDER_OPENCODE.model_copy()
         info = asyncio.run(provider.get_info())
-        assert len(info.models) == len(OPENCODE_MODELS)
-        model_ids = {m.id for m in info.models}
-        assert model_ids == {m.id for m in OPENCODE_MODELS}
+        # 目录里还躺着 provider 已不再提供的死模型（_unavailable_model_ids），
+        # get_info() 会把它们滤掉，所以期望值是目录减去不可用集合。
+        dead = set(provider._unavailable_model_ids())
+        expected = {m.id for m in OPENCODE_MODELS if m.id not in dead}
+        assert {m.id for m in info.models} == expected
 
     # ------------------------------------------------------------------
     # Live free-model discovery: fetch_models / cache / fallback chain
@@ -111,29 +113,32 @@ class TestOpenCodeProvider:
 
         return _Client()
 
-    def test_fetch_models_marks_free_by_suffix(self):
+    def test_fetch_models_marks_free_by_suffix(self, monkeypatch):
         """Live /v1/models rows ending in '-free' are flagged is_free."""
         import asyncio
 
+        # 默认只返回免费模型；本用例要同时校验付费那条的 is_free=False。
+        monkeypatch.setenv("FREE_PROVIDER_KEEP_ALL", "1")
         provider = PROVIDER_OPENCODE.model_copy()
         provider._client = lambda *a, **k: self._fake_client(
             [
                 {"id": "mimo-v2.5-free"},
-                {"id": "deepseek-v4-flash-free"},
+                {"id": "qwen3-coder-free"},  # 不在 _unavailable_model_ids 里
                 {"id": "gpt-4o"},  # paid, not free
             ]
         )
         models = asyncio.run(provider.fetch_models())
         by_id = {m.id: m for m in models}
         assert by_id["mimo-v2.5-free"].is_free is True
-        assert by_id["deepseek-v4-flash-free"].is_free is True
+        assert by_id["qwen3-coder-free"].is_free is True
         assert by_id["gpt-4o"].is_free is False
 
-    def test_fetch_models_cost_zero_is_free(self):
+    def test_fetch_models_cost_zero_is_free(self, monkeypatch):
         """A model with cost input==output==0 is treated as free even
         without the '-free' suffix (defensive rule)."""
         import asyncio
 
+        monkeypatch.setenv("FREE_PROVIDER_KEEP_ALL", "1")
         provider = PROVIDER_OPENCODE.model_copy()
         provider._client = lambda *a, **k: self._fake_client(
             [
