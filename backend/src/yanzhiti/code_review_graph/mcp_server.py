@@ -21,12 +21,16 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from mcp.server.fastmcp import FastMCP
+try:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP
+except ImportError:  # pragma: no cover - mcp>=2 把 FastMCP 改名为 MCPServer
+    from mcp.server.mcpserver import MCPServer as FastMCP
 
 from .graph_store import GraphStore
 from .impact import analyze_impact, snippet_for_symbol
 from .parser import iter_source_files, parse_file, parse_project
-from .lsp_refine import refine_with_lsp, lsp_jump
+from .lsp_refine import refine_with_lsp
+from .lsp_refine import lsp_jump as _lsp_jump_impl
 from .visualize import export_html, graph_json
 
 _logger = logging.getLogger(__name__)
@@ -220,7 +224,7 @@ def lsp_jump(root: str, file: str, line: int, character: int,
     target = root_p / file
     if not target.exists():
         return json.dumps({"error": f"file not found: {file}"})
-    result = lsp_jump(root_p, target, line, character, max_hops=max_hops)
+    result = _lsp_jump_impl(root_p, target, line, character, max_hops=max_hops)
     return json.dumps(result, ensure_ascii=False)
 
 
