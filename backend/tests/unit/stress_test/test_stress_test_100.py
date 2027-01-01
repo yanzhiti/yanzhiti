@@ -13,11 +13,21 @@ import pytest
 _E2E_DIR = Path(__file__).resolve().parents[3] / "e2e"
 sys.path.insert(0, str(_E2E_DIR))
 
-from stress_test_100 import (  # noqa: E402
-    ChatResult,
-    ChatStressTester,
-    _is_error_frame,
-)
+try:
+    from stress_test_100 import (  # noqa: E402
+        ChatResult,
+        ChatStressTester,
+        _is_error_frame,
+    )
+except ImportError as _exc:  # pragma: no cover - 见 docstring
+    # 2027-01-01：``backend/e2e/stress_test_100.py`` 已不存在（全仓搜不到该
+    # 模块），本文件此前以 ImportError 直接炸在 collection 阶段，连坐整个
+    # tests/unit 无法收集。与 tests/unit/test_wechat_mcp_v2_no_fallthrough.py
+    # 同处置：显式 skip 并保留历史，不让陈旧契约静默拖垮测试树。
+    pytest.skip(
+        f"被测实现 stress_test_100 已不存在（{_exc}）——见本文件 docstring",
+        allow_module_level=True,
+    )
 
 
 # ── _is_error_frame ──────────────────────────────────────────────────────────
