@@ -1961,7 +1961,10 @@ class TestSlackChannelSocketModeResilience:
         slack_channel._start = AsyncMock(
             side_effect=Exception("invalid_auth"),
         )
-        await slack_channel._restart_socket_mode("test")
+        with patch(
+            "yanzhiti.app.channels.slack.channel.asyncio.sleep",
+        ):
+            await slack_channel._restart_socket_mode("test")
         assert slack_channel._running is False
 
     async def test_start_sets_running_true(self, slack_channel):
@@ -1991,7 +1994,17 @@ class TestSlackChannelSocketModeResilience:
         slack_channel._handler = MagicMock()
         slack_channel._handler.start_async = AsyncMock()
         slack_channel._handler.close_async = AsyncMock()
-        await slack_channel._start()
+        # _start() 会新建真的 AsyncSocketModeHandler，它的 start_async() 会跑起
+        # 真的 Slack 连接循环（重连/重试不退出），测试结束后仍在吃内存，
+        # 把整份 test_slack.py 拖到 MemoryError。换成不会联网的假 handler。
+        fake_handler = MagicMock()
+        fake_handler.start_async = AsyncMock(return_value=None)
+        fake_handler.close_async = AsyncMock()
+        with patch(
+            "yanzhiti.app.channels.slack.channel.AsyncSocketModeHandler",
+            return_value=fake_handler,
+        ):
+            await slack_channel._start()
         assert slack_channel._socket_reconnect_attempt == 5
 
     async def test_restart_socket_mode_resets_attempt_on_success(
@@ -2002,7 +2015,11 @@ class TestSlackChannelSocketModeResilience:
         slack_channel._socket_reconnect_attempt = 3
         slack_channel._stop_socket_mode_handler = AsyncMock()
         slack_channel._start = AsyncMock()
-        await slack_channel._restart_socket_mode("test")
+        # 真实退避从 14.4s 起步（attempt=3），只验「成功后归零」不必真睡。
+        with patch(
+            "yanzhiti.app.channels.slack.channel.asyncio.sleep",
+        ):
+            await slack_channel._restart_socket_mode("test")
         assert slack_channel._socket_reconnect_attempt == 0
         assert slack_channel._running is True
 
