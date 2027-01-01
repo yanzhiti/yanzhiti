@@ -17,8 +17,14 @@ class TestKiloFreeModelDetection:
     """Kilo Code free models carry the ``:free`` suffix."""
 
     def test_kilo_free_suffix_is_colon_free(self):
-        """Kilo must override the mixin default '-free' with ':free'."""
-        assert PROVIDER_KILO._free_suffix() == ":free"
+        """Kilo must override the mixin default '-free' with ':free'.
+
+        Kilo 同时接受逐模型 ``:free`` 和官方自动路由 ``/free`` 两种后缀，
+        所以返回的是二元组（包含 ``:free`` 即可）。
+        """
+        suffixes = PROVIDER_KILO._free_suffix()
+        assert ":free" in suffixes
+        assert "/free" in suffixes
 
     def test_kilo_inherits_free_mixin(self):
         """Kilo must expose the free-fallback chain / discovery methods."""
@@ -42,10 +48,12 @@ class TestKiloFreeModelDetection:
 
         return _Client()
 
-    def test_kilo_fetch_models_marks_colon_free(self):
+    def test_kilo_fetch_models_marks_colon_free(self, monkeypatch):
         """Live /v1/models rows ending in ':free' are flagged is_free."""
         import asyncio
 
+        # 默认只返回免费模型；本用例还要校验付费那条 is_free=False。
+        monkeypatch.setenv("FREE_PROVIDER_KEEP_ALL", "1")
         provider = PROVIDER_KILO.model_copy()
         provider._client = lambda *a, **k: self._fake_client(
             [
