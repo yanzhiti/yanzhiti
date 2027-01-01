@@ -34,9 +34,15 @@ class TestBackendWatchdog:
     """后端（8665）健康探测 + 自动回收判据（2026-12-20）。"""
 
     def test_health_ok_reads_version(self):
-        """生产路径：真实后端在跑时 /api/version 返回 200 + version。"""
+        """生产路径：真实后端在跑时 /api/version 返回 200 + version。
+
+        8665 上没有后端在听时直接 skip：本用例验的是「后端在跑时的探测/解析」，
+        不是「服务没起也必须绿」；其它失败（HTTP 非 200 / 缺 version）照旧报错。
+        """
         ww = _load_watchdog()
         ok, detail = ww.backend_health_ok()
+        if not ok and detail.startswith("ConnectionRefusedError"):
+            pytest.skip(f"真实后端未在运行（{detail}）")
         assert ok is True, detail
         assert "version=" in detail
 
