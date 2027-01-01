@@ -1497,9 +1497,12 @@ export function AgentCapsTab() {
             : t("settings.agentCaps.router.state.notSelected")
           : "…";
         // 只列 GGUF（路由走 llama.cpp 单实例），小体积排前面 —— 路由要的就是快。
-        const ggufModels = (routerModelsQuery.data?.models ?? [])
-          .filter((m) => m.kind === "gguf")
-          .sort((a, b) => (a.size ?? 0) - (b.size ?? 0));
+        // models 是数组字段：后端给错类型（字符串 / null）时 `?? []` 挡不住，
+        // 字符串的 .filter 不存在会整页崩，所以先用 Array.isArray 兜一层。
+        const rawRouterModels = routerModelsQuery.data?.models;
+        const ggufModels = (Array.isArray(rawRouterModels) ? rawRouterModels : [])
+          .filter((m) => m?.kind === "gguf")
+          .sort((a, b) => (a?.size ?? 0) - (b?.size ?? 0));
         const commitRouter = (values: Record<string, string>) => setRouterSettings.mutate(values);
         return (
           <SettingsSection
