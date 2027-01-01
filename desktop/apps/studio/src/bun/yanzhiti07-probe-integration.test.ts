@@ -57,6 +57,11 @@ function installElectrobunMock(): void {
   const tray = {};
   const menu = {};
   const application = {};
+  // menu.ts 从 electrobun/bun 拿的是 ApplicationMenu（新版 SDK）；mock 里缺它
+  // 会让 bun 在加载链上报 “Export named 'ApplicationMenu' not found” 而整个文件挂。
+  const applicationMenu = { setApplicationMenu: () => {}, on: () => {} };
+  const contextMenu = {};
+  const screen = {};
   mock.module("electrobun/bun", () => ({
     BrowserView: browserView,
     BrowserWindow: browserWindow,
@@ -66,6 +71,9 @@ function installElectrobunMock(): void {
     Tray: tray,
     Menu: menu,
     Application: application,
+    ApplicationMenu: applicationMenu,
+    ContextMenu: contextMenu,
+    Screen: screen,
     default: {},
   }));
 }
