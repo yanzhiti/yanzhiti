@@ -52,7 +52,7 @@ dependencies = [
     # (v4+ adds the streaming Markdown widget).
     "textual>=4.0",
     "psutil>=6.0.0",
-    "openai>=2.0.0,<=2.33.0",
+    "openai>=2.0.0,<=3.76.1",
     # anyio 4.13.0: _deliver_cancellation busy-loop / getpid storm (YanZhiTi#2632)
     "anyio>=4.0.0,<4.13.0",
     "watchfiles>=0.22",
