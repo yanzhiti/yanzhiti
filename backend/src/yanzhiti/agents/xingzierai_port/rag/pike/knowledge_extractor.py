@@ -87,14 +87,21 @@ class Relation:
     source: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
+        """转换为字典
+
+        注：旧实现写了两次 ``"source"`` 键（先主语、后来源元数据），
+        字典字面量里后者直接覆盖前者，主语实体在序列化时静默丢失。
+        这里保留既有的 ``source`` = 主语（与 ``_extract_relations_with_llm``
+        的 ``item["source"]`` 读回契约一致），来源元数据改名为
+        ``source_document``，两者都不丢。
+        """
         return {
             "source": self.source_entity,
             "target": self.target_entity,
             "type": self.relation_type.value,
             "evidence": self.evidence,
             "confidence": self.confidence,
-            "source": self.source,
+            "source_document": self.source,
         }
 
 
@@ -296,7 +303,7 @@ class KnowledgeExtractor:
 ]
 """
         try:
-            response = self.llm_client.chat(comessages=[{"role": "user", "content": prompt}])
+            response = self.llm_client.chat(messages=[{"role": "user", "content": prompt}])
             import json
             data = json.loads(response)
             entities = []
@@ -387,7 +394,7 @@ class KnowledgeExtractor:
 ]
 """
         try:
-            response = self.llm_client.chat(comessages=[{"role": "user", "content": prompt}])
+            response = self.llm_client.chat(messages=[{"role": "user", "content": prompt}])
             import json
             data = json.loads(response)
             relations = []
@@ -470,7 +477,7 @@ class KnowledgeExtractor:
 ]
 """
         try:
-            response = self.llm_client.chat(comessages=[{"role": "user", "content": prompt}])
+            response = self.llm_client.chat(messages=[{"role": "user", "content": prompt}])
             import json
             data = json.loads(response)
             knowledge_list = []

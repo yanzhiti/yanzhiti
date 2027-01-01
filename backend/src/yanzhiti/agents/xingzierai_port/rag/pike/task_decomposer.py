@@ -278,7 +278,7 @@ class TaskDecomposer:
 }}
 """
         try:
-            response = self.llm_client.chat(comessages=[{"role": "user", "content": prompt}])
+            response = self.llm_client.chat(messages=[{"role": "user", "content": prompt}])
             import json
             data = json.loads(response)
 

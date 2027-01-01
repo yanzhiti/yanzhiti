@@ -241,7 +241,7 @@ class QueryClassifier:
 }}
 """
         try:
-            response = self.llm_client.chat(comessages=[{"role": "user", "content": prompt}])
+            response = self.llm_client.chat(messages=[{"role": "user", "content": prompt}])
             import json
             result = json.loads(response)
             return ClassificationResult(

@@ -3,7 +3,10 @@
 from typing import Any, Literal
 
 from mcp.client.sse import sse_client
-from mcp.client.streamable_http import streamablehttp_client
+try:  # mcp>=2 把 streamablehttp_client 改名为 streamable_http_client
+    from mcp.client.streamable_http import streamablehttp_client
+except ImportError:  # pragma: no cover - 取决于安装的 mcp 版本
+    from mcp.client.streamable_http import streamable_http_client as streamablehttp_client
 
 from ._stateful_client_base import StatefulClientBase
 
