@@ -19,6 +19,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LEDGER = ROOT / "auto_evolve" / "engine" / "data" / "harness_evolution.jsonl"
 DEFAULT_VARIANTS_PATH = ROOT / "auto_evolve" / "engine" / "data" / "harness_variants.json"
 
+#: harness 级进化的四个可进化分面 H=(p, G, K, M)：提示词 / 子代理 / 技能 / 记忆。
+#: 冻结留出契约（tests/unit/frozen_holdout/test_frozen_contracts.py）把该元组当
+#: 结构性接口断言：分面集合变了就是契约破坏，不是普通重构。
+VALID_KINDS: tuple[str, ...] = ("prompt", "subagent", "skill", "memory")
+
+#: 未验证经验进入 active 前的最低置信度下限（0 < x <= 1）。
+#: 冻结契约断言其 > 0：否则「未验证也能上线」的门形同虚设。
+VERIFY_CONFIDENCE_FLOOR: float = 0.5
+
 Evaluator = Callable[[str, Dict[str, Any]], bool]
 
 
