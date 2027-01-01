@@ -554,9 +554,13 @@ class TestCacheHelpers:
         mtime = _get_dir_mtime(tmp_path)
         assert mtime > 0
 
-    def test_get_dir_mtime_nonexistent(self):
-        """Should return 0.0 for nonexistent directory."""
-        mtime = _get_dir_mtime(Path("/nonexistent"))
+    def test_get_dir_mtime_nonexistent(self, tmp_path):
+        """Should return 0.0 for nonexistent directory.
+
+        用 tmp_path 下的不存路径代替 ``Path("/nonexistent")``：Windows 上
+        后者是当前盘根下的 ``D:\\nonexistent``，磁盘上真存在时测试会假失败。
+        """
+        mtime = _get_dir_mtime(tmp_path / "definitely-not-here")
         assert mtime == 0.0
 
     def test_cache_store_and_retrieve(self, tmp_path):
