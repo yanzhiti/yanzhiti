@@ -492,7 +492,10 @@ function resolvePixelleLlm(): PixelleLlmConfig {
 // ---------------------------------------------------------------------------
 
 const PIXELLE_RATIO_MAP: Record<string, { template: string; videoTemplate?: string; width: number; height: number }> = {
-  "9:16": { template: "1080x1920/static_default.html", videoTemplate: "1080x1920/video_default.html", width: 1080, height: 1920 },
+  // width/height = 本地媒体生成尺寸，不是成片尺寸（成片尺寸由 frame_template 目录名决定，
+  // 9:16 固定 1080x1920）。Wan 14B fp8 在 16GB 显存上按 1080x1920 生成会反复换页，
+  // 单条 5s 片段要十几分钟；480x832 已是原生 9:16，拼接时按 contain 铺满即可。
+  "9:16": { template: "1080x1920/static_default.html", videoTemplate: "1080x1920/video_default.html", width: 480, height: 832 },
   "16:9": { template: "1920x1080/image_full.html", width: 1920, height: 1080 },
   "1:1": { template: "1080x1080/image_minimal_framed.html", width: 1080, height: 1080 },
 };
