@@ -85,6 +85,8 @@ include-package-data = true
     "agents/skills/**",
     "tokenizer/**",
     "docs/*.md",
+    # 种子模型目录（model_catalog.PACKAGED_CATALOG_PATH 的基线数据）。
+    "providers/data/*.json",
 ]
 
 [build-system]
