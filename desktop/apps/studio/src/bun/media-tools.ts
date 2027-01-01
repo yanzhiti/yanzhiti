@@ -49,6 +49,9 @@ const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 
 const MAX_VIDEO_TIMEOUT_MS = 30 * 60_000;
+/** 本地 Pixelle 出片是 stdio worker 跑「文案→TTS→逐帧 ComfyUI→ffmpeg 拼接」，
+ *  5 个分镜在 16GB 机器上要十几到几十分钟，云端那套 10/15 分钟上限不够用。 */
+const PIXELLE_VIDEO_TIMEOUT_MS = 40 * 60_000;
 const MAX_SPEECH_CHARS = 5_000;
 
 /** 常用比例 → 像素尺寸（都是 16 的倍数，兼容各家本地引擎）。 */
@@ -997,7 +1000,7 @@ function createGenerateVideo(ctx: ToolContext): BuiltTool {
       ),
       timeout_seconds: Type.Optional(
         Type.Number({
-          description: `How long to wait for the result (default 600, max ${MAX_VIDEO_TIMEOUT_MS / 1000}).`,
+          description: `How long to wait for the result in seconds. Default 600 (local Pixelle backend: 2400); max ${MAX_VIDEO_TIMEOUT_MS / 1000} (local Pixelle: ${PIXELLE_VIDEO_TIMEOUT_MS / 1000}).`,
         }),
       ),
     }),
@@ -1046,15 +1049,17 @@ function createGenerateVideo(ctx: ToolContext): BuiltTool {
           );
         }
 
+        // 本地 Pixelle 单次要跑完 5 个分镜，默认与上限都放宽到 40 分钟；
+        // 云端/ComfyUI 直连仍按提示词长度估算，上限 30 分钟。
+        const backendForTimeout = VideoGen.getVideoGenConfig().backend;
+        const pixelleTimeout = backendForTimeout === "pixelle";
+        const maxTimeoutMs = pixelleTimeout ? PIXELLE_VIDEO_TIMEOUT_MS : MAX_VIDEO_TIMEOUT_MS;
+        const defaultTimeoutMs = pixelleTimeout
+          ? PIXELLE_VIDEO_TIMEOUT_MS
+          : detectVideoTimeoutMs((params.prompt ?? "").length);
         const timeoutMs = Math.min(
-          Math.max(
-            Math.floor(
-              (params.timeout_seconds ??
-                detectVideoTimeoutMs((params.prompt ?? "").length) / 1000) * 1000,
-            ),
-            30_000,
-          ),
-          MAX_VIDEO_TIMEOUT_MS,
+          Math.max(Math.floor((params.timeout_seconds ?? defaultTimeoutMs / 1000) * 1000), 30_000),
+          maxTimeoutMs,
         );
         const deadline = Date.now() + timeoutMs;
         let record = submitted.record;
