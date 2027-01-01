@@ -113,6 +113,12 @@ export type VideoGenConfig = {
   pixelleTtsVoice: string;
   /** Pixelle：TTS 语速（默认 1.2）。 */
   pixelleTtsSpeed: string;
+  /** Pixelle：本地 ComfyUI 地址（默认 http://127.0.0.1:8188）。 */
+  pixelleComfyUrl: string;
+  /** Pixelle：本地 ComfyUI API Key（一般留空）。 */
+  pixelleComfyApiKey: string;
+  /** Pixelle：媒体生成工作流（如 selfhost/video_wan2.1_fusionx.json；空 = 静态模板）。 */
+  pixelleMediaWorkflow: string;
 };
 
 export type SubmitVideoParams = {
@@ -189,6 +195,9 @@ export function getVideoGenConfig(): VideoGenConfig {
     pixelleLlmModel: (getSetting("VIDEO_PIXELLE_LLM_MODEL") || "").trim(),
     pixelleTtsVoice: (getSetting("VIDEO_PIXELLE_TTS_VOICE") || "").trim(),
     pixelleTtsSpeed: (getSetting("VIDEO_PIXELLE_TTS_SPEED") || "").trim(),
+    pixelleComfyUrl: (getSetting("VIDEO_PIXELLE_COMFY_URL") || "").trim(),
+    pixelleComfyApiKey: (getSetting("VIDEO_PIXELLE_COMFY_API_KEY") || "").trim(),
+    pixelleMediaWorkflow: (getSetting("VIDEO_PIXELLE_MEDIA_WORKFLOW") || "").trim(),
   };
 }
 
@@ -210,6 +219,12 @@ export function saveVideoGenConfig(cfg: Partial<VideoGenConfig>): void {
     settings.VIDEO_PIXELLE_TTS_VOICE = cfg.pixelleTtsVoice.trim();
   if (cfg.pixelleTtsSpeed !== undefined)
     settings.VIDEO_PIXELLE_TTS_SPEED = cfg.pixelleTtsSpeed.trim();
+  if (cfg.pixelleComfyUrl !== undefined)
+    settings.VIDEO_PIXELLE_COMFY_URL = cfg.pixelleComfyUrl.trim();
+  if (cfg.pixelleComfyApiKey !== undefined)
+    settings.VIDEO_PIXELLE_COMFY_API_KEY = cfg.pixelleComfyApiKey.trim();
+  if (cfg.pixelleMediaWorkflow !== undefined)
+    settings.VIDEO_PIXELLE_MEDIA_WORKFLOW = cfg.pixelleMediaWorkflow.trim();
   updateSettings(settings);
   if (cfg.providerId && cfg.model) {
     CloudProviders.saveAppModelChoice({
@@ -778,6 +793,18 @@ export async function submitVideoGeneration(
     pixelleLlmModel: dbCfg.pixelleLlmModel,
     pixelleTtsVoice: dbCfg.pixelleTtsVoice,
     pixelleTtsSpeed: dbCfg.pixelleTtsSpeed,
+    pixelleComfyUrl:
+      params.config?.pixelleComfyUrl !== undefined
+        ? params.config.pixelleComfyUrl.trim()
+        : dbCfg.pixelleComfyUrl,
+    pixelleComfyApiKey:
+      params.config?.pixelleComfyApiKey !== undefined
+        ? params.config.pixelleComfyApiKey.trim()
+        : dbCfg.pixelleComfyApiKey,
+    pixelleMediaWorkflow:
+      params.config?.pixelleMediaWorkflow !== undefined
+        ? params.config.pixelleMediaWorkflow.trim()
+        : dbCfg.pixelleMediaWorkflow,
   };
   try {
     saveVideoGenConfig(cfg);

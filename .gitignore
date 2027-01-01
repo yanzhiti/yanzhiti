@@ -59,3 +59,7 @@ runtime/
 .mypy_cache/
 .bin/
 reports/verify-*.json
+
+# Pixelle local pipeline: assistant scratch + runtime outputs
+.dumate/
+desktop/apps/studio/src/bun/pixelle-lite/output/

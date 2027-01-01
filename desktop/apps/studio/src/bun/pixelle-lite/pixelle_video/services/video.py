@@ -174,6 +174,9 @@ class VideoService:
             ffmpeg -f concat -safe 0 -i filelist.txt -c copy output.mp4
         """
         # Create temporary file list
+        # ffmpeg's concat demuxer reads the list as UTF-8 and treats backslashes
+        # as escape sequences (verified against BtbN master build on Windows,
+        # CJK paths included) - so write UTF-8 with forward-slash paths.
         with tempfile.NamedTemporaryFile(
             mode='w',
             delete=False,
@@ -182,7 +185,8 @@ class VideoService:
         ) as f:
             for video in videos:
                 abs_path = Path(video).absolute()
-                escaped_path = str(abs_path).replace("'", "'\\''")
+                normalized_path = str(abs_path).replace("\\", "/")
+                escaped_path = normalized_path.replace("'", "'\\''")
                 f.write(f"file '{escaped_path}'\n")
             filelist = f.name
         
@@ -198,7 +202,7 @@ class VideoService:
             logger.success(f"Videos concatenated successfully: {output}")
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg concat error: {error_msg}")
             raise RuntimeError(f"Failed to concatenate videos: {error_msg}")
         finally:
@@ -355,6 +359,16 @@ class VideoService:
         self._ensure_ffmpeg()
 
         # Get durations of video and audio
+        # Temp file produced by duration adjustment (trim/pad); deleted after final mux to avoid disk growth
+        temp_adjusted: Optional[str] = None
+
+        def _cleanup_temp_adjusted():
+            if temp_adjusted and os.path.exists(temp_adjusted):
+                try:
+                    os.unlink(temp_adjusted)
+                except OSError as e:
+                    logger.warning(f"Failed to remove temp adjusted video {temp_adjusted}: {e}")
+
         video_duration = self._get_video_duration(video)
         audio_duration = self._get_audio_duration(audio)
         
@@ -368,6 +382,7 @@ class VideoService:
                 # Video shorter than audio → Must pad to avoid black screen
                 logger.warning(f"⚠️ Video shorter than audio by {abs(diff):.2f}s, padding required")
                 video = self._pad_video_to_duration(video, audio_duration, pad_strategy)
+                temp_adjusted = video
                 video_duration = audio_duration  # Update duration after padding
                 logger.info(f"📌 Padded video to {audio_duration:.2f}s")
             
@@ -375,6 +390,7 @@ class VideoService:
                 # Video significantly longer than audio → Trim
                 logger.info(f"⚠️ Video longer than audio by {diff:.2f}s (tolerance: {duration_tolerance}s)")
                 video = self._trim_video_to_duration(video, audio_duration)
+                temp_adjusted = video
                 video_duration = audio_duration  # Update duration after trimming
                 logger.info(f"✂️ Trimmed video to {audio_duration:.2f}s")
             
@@ -453,10 +469,12 @@ class VideoService:
                 )
                 
                 logger.success(f"Audio added to silent video: {output}")
+                _cleanup_temp_adjusted()
                 return output
             except ffmpeg.Error as e:
-                error_msg = e.stderr.decode() if e.stderr else str(e)
+                error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
                 logger.error(f"FFmpeg error adding audio to silent video: {error_msg}")
+                _cleanup_temp_adjusted()
                 raise RuntimeError(f"Failed to add audio to video: {error_msg}")
         
         # Video has audio, proceed with merging
@@ -505,10 +523,12 @@ class VideoService:
                 )
             
             logger.success(f"Audio merged successfully: {output}")
+            _cleanup_temp_adjusted()
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg merge error: {error_msg}")
+            _cleanup_temp_adjusted()
             raise RuntimeError(f"Failed to merge audio and video: {error_msg}")
     
     def overlay_image_on_video(
@@ -577,8 +597,10 @@ class VideoService:
                 # Stretch to exact dimensions
                 scaled_video = input_video.filter('scale', overlay_width, overlay_height)
             
-            # Overlay the transparent image on top of the scaled video
-            output_stream = ffmpeg.overlay(scaled_video, input_overlay)
+            # Overlay the transparent image on top of the scaled video.
+            # format='auto' keeps the alpha channel of the overlay; ffmpeg's default
+            # (yuv420) silently drops it and the transparent areas become opaque.
+            output_stream = ffmpeg.overlay(scaled_video, input_overlay, format='auto')
             
             (
                 ffmpeg
@@ -594,7 +616,7 @@ class VideoService:
             logger.success(f"Image overlaid on video: {output}")
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg overlay error: {error_msg}")
             raise RuntimeError(f"Failed to overlay image on video: {error_msg}")
     
@@ -670,7 +692,7 @@ class VideoService:
             logger.success(f"Video created from image: {output} (duration: {audio_duration:.3f}s)")
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg error creating video from image: {error_msg}")
             raise RuntimeError(f"Failed to create video from image: {error_msg}")
     
@@ -757,7 +779,7 @@ class VideoService:
             logger.success(f"BGM added successfully: {output}")
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg BGM error: {error_msg}")
             raise RuntimeError(f"Failed to add BGM: {error_msg}")
     
@@ -913,7 +935,7 @@ class VideoService:
             )
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg error trimming video: {error_msg}")
             raise RuntimeError(f"Failed to trim video: {error_msg}")
     
@@ -998,7 +1020,7 @@ class VideoService:
             
             return output
         except ffmpeg.Error as e:
-            error_msg = e.stderr.decode() if e.stderr else str(e)
+            error_msg = e.stderr.decode(errors="replace") if e.stderr else str(e)
             logger.error(f"FFmpeg error padding video: {error_msg}")
             raise RuntimeError(f"Failed to pad video: {error_msg}")
 

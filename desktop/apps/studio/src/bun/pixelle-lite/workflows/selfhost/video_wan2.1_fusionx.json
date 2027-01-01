@@ -68,7 +68,7 @@
   },
   "37": {
     "inputs": {
-      "unet_name": "wan-fusionx/WanT2V_MasterModel.safetensors",
+      "unet_name": "Wan2.1_T2V_14B_FusionX_fp8_e4m3fn.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -131,7 +131,7 @@
     "inputs": {
       "value": 512
     },
-    "class_type": "easy int",
+    "class_type": "PrimitiveInt",
     "_meta": {
       "title": "$width.value"
     }
@@ -140,7 +140,7 @@
     "inputs": {
       "value": 288
     },
-    "class_type": "easy int",
+    "class_type": "PrimitiveInt",
     "_meta": {
       "title": "$height.value"
     }

@@ -359,11 +359,17 @@ class FrameProcessor:
         width, height = parse_template_size(template_path)
         logger.debug(f"Composing frame {frame.index} at {width}x{height} (template: {template_path})")
 
-        # Build background: solid dark color by default
-        canvas = Image.new("RGB", (width, height), color=(24, 24, 32))
+        # Video frames: the generated clip is composited later by
+        # VideoService.overlay_image_on_video(), so this canvas must stay fully
+        # transparent and carry only the subtitle. Pillow cannot decode mp4, and an
+        # opaque canvas would cover the clip completely (the clip would never show
+        # up in the final video).
+        is_video_frame = frame.media_type == "video"
+        background = (0, 0, 0, 0) if is_video_frame else (24, 24, 32, 255)
+        canvas = Image.new("RGBA", (width, height), color=background)
 
-        # If an image is available, draw it (cover mode, centered)
-        media_path = frame.video_path if frame.media_type == "video" else frame.image_path
+        # If a still image is available, draw it (cover mode, centered)
+        media_path = None if is_video_frame else frame.image_path
         if media_path and os.path.exists(media_path):
             try:
                 img = Image.open(media_path).convert("RGB")
@@ -551,7 +557,11 @@ class FrameProcessor:
         output_path = get_task_frame_path(task_id, frame_index, media_type)
 
         if url.startswith("file://"):
-            local_path = url[7:]
+            from urllib.parse import urlparse, unquote
+            from urllib.request import url2pathname
+            # Windows-safe: urlparse("file:///D:/x/y.mp4").path == "/D:/x/y.mp4";
+            # url2pathname strips the leading slash and unquote handles %20 etc.
+            local_path = url2pathname(unquote(urlparse(url).path))
             if not os.path.exists(local_path):
                 raise FileNotFoundError(f"Generated media file not found: {local_path}")
             return local_path
