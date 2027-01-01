@@ -33,6 +33,21 @@ from yanzhiti.sandbox.smolvm_sandbox import (
 HAS_SMOLVM = shutil.which("smolvm") is not None
 
 
+def _make_sandbox(config: SandboxConfig) -> SmolVMSandbox:
+    """构造 SmolVMSandbox，但不要求本机真装了 smolvm。
+
+    ``SmolVMSandbox.__init__`` 找不到 CLI 会直接 RuntimeError，于是「只验
+    ``_build_command`` 拼参 / ``execute`` 的子进程行为」这些纯单测在没装 CLI 的
+    机器上全部变红（本机即如此）。这里只把 ``shutil.which`` 打桩，构造出来的
+    对象照常走全部真实逻辑。
+    """
+    with patch(
+        "yanzhiti.sandbox.smolvm_sandbox.shutil.which",
+        return_value="/usr/bin/smolvm",
+    ):
+        return SmolVMSandbox(config)
+
+
 # ============================================================================
 # _shell_quote()
 # ============================================================================
@@ -57,7 +72,7 @@ class TestBuildCommand:
             "platform_hints": {"image": "alpine:latest"},
         }
         defaults.update(kwargs)
-        return SmolVMSandbox(SandboxConfig(**defaults))
+        return _make_sandbox(SandboxConfig(**defaults))
 
     def test_defaults_no_net_and_image(self):
         sb = self._sb()
@@ -145,7 +160,7 @@ class TestProbe:
 
 class TestExecute:
     def _sb(self) -> SmolVMSandbox:
-        return SmolVMSandbox(
+        return _make_sandbox(
             SandboxConfig(
                 mode=SandboxMode.SMOLVM,
                 workspace_dir="/tmp/ws",
