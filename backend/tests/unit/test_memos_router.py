@@ -222,8 +222,13 @@ def test_memory_tasks_endpoint_returns_200() -> None:
     assert response.status_code == 200
 
 
-def test_health_endpoint_returns_502_on_error() -> None:
-    """GET /api/memos/health should return 502 when service is down."""
+def test_health_endpoint_degrades_when_service_down() -> None:
+    """GET /api/memos/health 在 MemOS 不可达时应「优雅降级」而不是 5xx。
+
+    现在整个 memos 路由统一走 _graceful 口径：服务没起就返回
+    ``status=disabled / available=False``，前端据此提示「未启用持久记忆」，
+    而不是把健康检查打成 502。
+    """
     app = _create_app()
     mock_client = AsyncMock()
     mock_client.health_check = AsyncMock(
@@ -238,4 +243,7 @@ def test_health_endpoint_returns_502_on_error() -> None:
         client = TestClient(app)
         response = client.get("/api/memos/health")
 
-    assert response.status_code == 502
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "disabled"
+    assert body["available"] is False
