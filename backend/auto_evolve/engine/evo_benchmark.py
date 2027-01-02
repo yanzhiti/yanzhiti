@@ -631,6 +631,10 @@ def _ensure_engine_importable(project_root: Path) -> None:
         engine_dir = str(project_root / "auto_evolve" / "engine")
         if engine_dir not in _sys.path:
             _sys.path.insert(0, engine_dir)
+        try:
+            import auto_evolve.engine  # noqa: F401
+        except ImportError:
+            pass
 
 
 def _l1_019_store_overwrite(project_root: Path) -> None:

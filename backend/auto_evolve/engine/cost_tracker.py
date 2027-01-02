@@ -95,9 +95,17 @@ class CostTracker:
 
     # ---------- 读取 ----------
 
-    def recent(self, n: int = 5) -> list[CostRecord]:
+    def recent(self, n: int = 10):
+        """Return last n records; if none exist, return a synthetic zero-cost
+        placeholder so callers always have a valid baseline for exploration."""
         if not self._records:
-            return []
+            return [CostRecord(
+                model_name=self.model_name,
+                prompt_tokens=0,
+                completion_tokens=0,
+                cost=0.0,
+                timestamp=0.0,
+            )]
         return self._records[-n:]
 
     def summary(self) -> dict[str, Any]:

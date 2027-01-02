@@ -283,8 +283,13 @@ def adoption_honesty_rate(entries: list[dict[str, Any]]) -> float:
     try:
         from .rsi_loop import _has_substantive_result as _is_substantive
     except Exception:  # noqa: BLE001
+        _NOOP_MARKERS = ("no-op", "noop", "none", "null", "rejected", "reject")
+
         def _is_substantive(result: object) -> bool:
-            return bool(str(result or "").strip())
+            text = str(result or "").strip().lower()
+            if not text:
+                return False
+            return text not in _NOOP_MARKERS
     adopted = [e for e in entries if isinstance(e, dict) and e.get("adopted")]
     if not adopted:
         return 0.0

@@ -65,7 +65,7 @@ class DebtEntry:
         if not self.created_date:
             self.created_date = time.strftime("%Y-%m-%d", time.localtime())
         if not self.debt_id:
-            self.debt_id = f"DEBT-{int(time.time())}"
+            self.debt_id = f"DEBT-{int(time.time() * 1000000)}-{id(self)}"
 
 
 class TechDebtLedger:

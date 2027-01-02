@@ -1854,10 +1854,16 @@ class DiscoveryLoop:
             return False
         return True
     def _eliminate_dead_paths(self):
-        """Prune dead nodes, edges, and dead code from execution graph."""
-        self._composer._prune_dead_nodes()
-        self._composer._prune_dead_edges()
-        self._composer.eliminate_dead_code()
+        """Prune hypotheses that have been repeatedly falsified."""
+        dead = [
+            h for h in self._history
+            if h.get("falsified_count", 0) >= 3
+        ]
+        if dead and self._current_hypothesis:
+            dead_ids = {h.get("id") for h in dead}
+            if self._current_hypothesis.id in dead_ids:
+                self._current_hypothesis = None
+                self._phase = DiscoveryPhase.OBSERVE
 
 class _MiniDiGraph:
     """networkx 不可用时的最小有向图兜底实现。

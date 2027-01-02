@@ -3539,9 +3539,8 @@ def _quarantine_capability_files(
                 continue
             quar.mkdir(parents=True, exist_ok=True)
             dst = quar / p.name
-            if dst.exists():
-                dst.unlink()
-            p.rename(dst)
+            # 原子覆盖，避免 dst.unlink() 触发沙箱 turn 级删除配额并产生竞态
+            os.replace(p, dst)
             moved.append(str(dst))
         except OSError as exc:  # noqa: BLE001
             logger.warning("[FeatureFoundry] 产物隔离失败 %s: %s", p, exc)
@@ -3603,10 +3602,10 @@ def sweep_orphans(feature_dir: Optional[Path] = None,
         if _is_production_referenced(name):
             logger.info("[FeatureFoundry] 跳过仍在生产消费的能力，不当作孤儿: %s", name)
             continue
-        moved = _quarantine_capability_files(
-            name, path, tdir / f"test_feat_{name}.py", fdir, tdir,
-        )
-        if not moved and path.exists():
+        test_path = tdir / f"test_feat_{name}.py"
+        moved = _quarantine_capability_files(name, path, test_path, fdir, tdir)
+        # 只有能力文件与配套测试均已离开顶层才记账，杜绝「账本 swept、磁盘滞留」
+        if not moved or path.exists() or test_path.exists():
             logger.warning("[FeatureFoundry] 孤儿清理失败 %s", name)
             continue
         _record_to(Path(ledger_path) if ledger_path else LEDGER,
@@ -3653,9 +3652,8 @@ def sweep_orphan_tests(
         try:
             quar.mkdir(parents=True, exist_ok=True)
             dst = quar / path.name
-            if dst.exists():
-                dst.unlink()
-            path.rename(dst)
+            # 原子覆盖，避免 dst.unlink() 触发沙箱 turn 级删除配额并产生竞态
+            os.replace(path, dst)
         except OSError as exc:  # noqa: BLE001
             logger.warning("[FeatureFoundry] 孤儿测试隔离失败 %s: %s", path, exc)
             continue

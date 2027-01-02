@@ -50,7 +50,10 @@ class VerifiableReward:
         self.enabled = set(enabled or ())
 
     def evaluate(self, candidate: dict[str, Any]) -> RewardSignal:
-        candidate = candidate or {}
+        if not isinstance(candidate, dict):
+            candidate = {}
+        if not self.enabled:
+            return RewardSignal(level=RewardLevel.FORMAL, verified=False, reason="no_enabled_levels")
         for level in _LEVEL_ORDER:
             if level not in self.enabled:
                 continue

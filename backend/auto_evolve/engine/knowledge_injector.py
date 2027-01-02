@@ -59,15 +59,13 @@ class KnowledgeContext:
     def to_prompt_section(self) -> str:
         """转换为 prompt 中的知识段落。"""
         parts: list[str] = []
-
-        if self.paper_summaries:
-            parts.append("## 参考论文知识\n" + self.paper_summaries)
-
-        if self.api_descriptions:
-            parts.append("## 可用 API 与工具\n" + self.api_descriptions)
-
-        if self.experience_patterns:
-            parts.append("## 经验模式\n" + self.experience_patterns)
+        for section, content in (
+            ("## 参考论文知识", self.paper_summaries),
+            ("## 可用 API 与工具", self.api_descriptions),
+            ("## 经验模式", self.experience_patterns),
+        ):
+            if content and content.strip():
+                parts.append(f"{section}\n{content.strip()}")
 
         if not parts:
             return ""

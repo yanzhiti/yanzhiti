@@ -106,7 +106,11 @@ class ProposalPruner:
         ineffective = ineffective_pairs or set()
 
         for p in proposals:
-            reason = self._evaluate(p, budget_remaining, ineffective)
+            try:
+                reason = self._evaluate(p, budget_remaining, ineffective)
+            except Exception:
+                reason = "evaluation_error"
+            
             if reason:
                 self._pruned_stats[reason] = self._pruned_stats.get(reason, 0) + 1
                 # 标记剪枝原因（不删除，供审计）
