@@ -1,0 +1,125 @@
+{
+  "generated_at": "2027-01-02T18:40:00+08:00",
+  "question": "为什么自进化效率这么低、为什么它自己发现不了这类缺口、如何让它自己学习并持续改进",
+  "baseline": {
+    "source": "backend/auto_evolve/engine/data/rsi_daemon_runtime.log (rounds 1-885)",
+    "rounds_logged": 887,
+    "phase_distribution": {
+      "skipped_no_proposals": 629,
+      "completed": 217,
+      "skipped_no_weaknesses": 38,
+      "skipped_no_observations": 3
+    },
+    "skipped_no_proposals_ratio": 0.709,
+    "adopted_rounds_in_main_loop": 0,
+    "llm_reflections": 890,
+    "llm_reflection_seconds_total": 33943.5,
+    "llm_reflection_seconds_wasted_by_posthoc_quickscreen": 27119.0,
+    "quickscreen_rounds": 574,
+    "quickscreen_proposals": 1716,
+    "median_round_seconds": 72,
+    "mean_round_seconds": 95.9,
+    "max_identical_observation_streak": 306,
+    "distinct_observation_signatures": 6,
+    "gate_threshold_changes": 85,
+    "gate_relaxations": 44,
+    "first_order_attempts": {
+      "total": 248,
+      "success": 15,
+      "success_rate": 0.060,
+      "posthoc_rejects": 184,
+      "posthoc_ratio": 0.742,
+      "distinct_reject_rules": 13
+    },
+    "synthetic_observation_source": {
+      "inject_flag": "--inject-simulated",
+      "ledger": "negatives.jsonl / feedback.jsonl (identical md5)",
+      "rows": 168,
+      "tools": ["search_documents", "fetch_webpage", "parse_json", "send_email"],
+      "mismatch": "观测源是 4 类外部工具故障，验收门却要求真实 .py diff"
+    }
+  },
+  "root_causes": [
+    {
+      "id": "RC-1",
+      "title": "输入侧不可执行：模拟外部工具故障与 .py 验收门结构性错配",
+      "evidence": "574/887 轮在 LLM 反思之后才被 0.0s 的 _fast_gate_proposals 短路；629 轮零候选"
+    },
+    {
+      "id": "RC-2",
+      "title": "观测源停滞：168 条固定负反馈被逐轮重放，连续 306 轮 Step1 观测数相同",
+      "evidence": "同一 observation/元发现/门禁指纹反复触发等价 45-80s LLM 反思"
+    },
+    {
+      "id": "RC-3",
+      "title": "二阶自审观测盲区：只解析 [yzt.engine.llm_rsi] 落地尝试，对 Phase 2/3 失明",
+      "evidence": "旧 self_audit 仅看到 190 条代码落地尝试，看不到 629 轮 skipped_no_proposals 与 27119s 反思浪费"
+    },
+    {
+      "id": "RC-4",
+      "title": "三阶学习断链：RESEARCH_PLAYBOOK 是人工硬编码，研究简报无消费者，元提案 auto_applicable=False 且 decide() 写死 applied=False",
+      "evidence": "系统能把停滞写成 4 条研究问题，但既不自主检索，也不把学到的机制验伪落地"
+    },
+    {
+      "id": "RC-5",
+      "title": "门禁自适应振荡：零采纳下 85 次门限变动（44 次放宽 / 41 次非放宽），瓶颈却在输入侧",
+      "evidence": "GateGovernor 在 fitness_reject 时收紧、zero_adopt_streak 时放宽，形成空转"
+    }
+  ],
+  "external_research_mapping": {
+    "verified_event": "openai/math 2026-12-31 family 389「The arithmetic tensor curve」39 篇合计 19,125 页；MIT Sutherland 88/88 Lean 检查通过但命题定义自定、未经同行评议；全库 821 篇约 42% 形式化，平均每项约 3h ChatGPT Pro 等效算力",
+    "corrections": "「两年半」无一手出处；六项技术各有独立谱系（RLVR=Tulu 3 2024-11 / 测试时计算=Snell et al. arXiv:2408.03314 / Lean 4=de Moura & Ullrich CADE 2021），并非官方归因清单",
+    "mechanisms": [
+      {
+        "name": "RLVR / cascade evaluation (OpenEvolve evaluate_stage1)",
+        "local_lesson": "确定性可行性预检必须前移到 LLM 反思之前，而非事后快筛",
+        "implemented_as": "RSILoopController._reflection_precheck + LESSON_CHECKERS.pre_reflection_gate"
+      },
+      {
+        "name": "Test-time compute adaptive allocation (arXiv:2408.03314)",
+        "local_lesson": "同一输入指纹不得重复消耗思考算力；停滞时切换策略而非放宽门禁",
+        "implemented_as": "observation/meta/gate 指纹缓存 + A-OBSERVATION-STALENESS + A-GATE-ADAPTATION-LOOP"
+      },
+      {
+        "name": "Persistent knowledge & provenance (AlphaEvolve Program DB / DGM archive / Evo-Memory)",
+        "local_lesson": "外部检索结果须落成带 URL、可证伪检查项的只增经验账本，再对照本地代码验收",
+        "implemented_as": "ExternalLessonStore + study_brief + audit_lessons -> A-LEARNED-GAP-*"
+      },
+      {
+        "name": "Lean 4 / 独立验证器保护",
+        "local_lesson": "经验只生成检查项，绝不自动改裁判/冻结集/宪法；auto_applicable=False 保持不变",
+        "implemented_as": "现有 MetaEvolutionGate.CONSTITUTION_FILES + meta_proposal 安全契约"
+      }
+    ]
+  },
+  "changes": [
+    "backend/auto_evolve/engine/self_audit.py: 新增 parse_loop_events 与 signals['loop']，补上 Phase 2/3 遥测",
+    "backend/auto_evolve/engine/meta_research.py: 新增 detect_loop_waste / ExternalLessonStore / extract_lessons_from_research / arxiv_research_fn / study_brief / audit_lessons / LESSON_CHECKERS",
+    "backend/auto_evolve/engine/rsi_loop.py: 新增 _reflection_precheck 前置短路，并把外部学习接入 _run_self_audit",
+    "backend/tests/unit/auto_evolve/test_self_learning_loop.py: 新增 8 条回归测试"
+  ],
+  "validation": {
+    "unit_tests": "65 passed (test_self_learning_loop + test_meta_research + test_self_audit* + test_meta_gate_precheck_and_protection)",
+    "gate_tests": "44 passed (gate_governor / p0_machine_gates / machine_gate_boundaries / p5b_harness_prompt_integration)",
+    "real_log_reaudit": {
+      "findings": 8,
+      "new_rules": ["A-REFLECTION-BLIND-WASTE", "A-OBSERVATION-STALENESS", "A-GATE-ADAPTATION-LOOP"],
+      "detector_errors": {}
+    },
+    "real_path_7min_probe": {
+      "window": "18:28:56-18:35:55",
+      "rounds": 5,
+      "precheck_skips": 4,
+      "skipped_ratio": 0.8,
+      "first_round_reflect_seconds": 73.4,
+      "saved_reflect_seconds_approx": 293.6,
+      "self_audit_round_890": "findings=9 new=3 high=6 proposals_new=3",
+      "external_study_demo": "arXiv 2604.21018/2602.01070/2506.15707 -> lesson-ab02b2b6f4c2 -> A-LEARNED-GAP-STALE-OBSERVATION-GUARD (随后本地验收通过)"
+    }
+  },
+  "residual_gaps": [
+    "前置短路只省算力，不新增真实代码采纳；下一阶段需把释放的 GPU 预算接入 DGM 式档案化多候选代码编辑",
+    "--inject-simulated 仍持续生成不可落地的模拟工具故障，建议把观测源切换到真实代码缺陷/元发现",
+    "外部检索目前走 arXiv Atom API，主题词命中是弱相关过滤，尚缺 LLM 级证据审阅"
+  ]
+}

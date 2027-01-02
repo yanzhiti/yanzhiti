@@ -1104,7 +1104,15 @@ class FitnessJudge:
         else:
             target = test_path or FULL_TEST_DIR
             default_timeout = 1800
-        timeout = timeout or default_timeout
+        # 运维可按机器性能调速（2027-01-02 round 897 实测：弱机负载下
+        # fast 档评测峰值 291s、默认 420s 偏紧的机器可放宽；探针窗口短
+        # 的环境可收紧）。仅覆盖未显式传 timeout 的调用，fail-closed 语义不变。
+        try:
+            env_timeout = int(os.environ.get(
+                f"YZT_FITNESS_{mode.upper()}_TIMEOUT", "0") or "0")
+        except ValueError:
+            env_timeout = 0
+        timeout = timeout or env_timeout or default_timeout
         # fast 档自动排除慢集成测试（与 baseline 保持一致——铁律二）
         ignore_paths = FAST_IGNORE_PATHS if target == FAST_TEST_DIR else None
 

@@ -215,7 +215,12 @@ class EvolutionArchive:
         （真实数据实测 3181/3181 条 parent_id 有效但 children_ids 全空）。
         lineages()/stats()/CMP 谱系聚合都依赖完整的树结构。
         """
-        for entry in self._store.load():
+        try:
+            entries = self._store.load()
+        except Exception as e:
+            logging.debug('archive: _load_index store.load failed: %s', e)
+            return
+        for entry in entries:
             entry_id = entry.get("entry_id", "")
             if entry_id:
                 self._index[entry_id] = entry
@@ -794,7 +799,11 @@ class EvolutionArchive:
         """
         if entry_id not in self._index:
             return
-        all_data = self._store.all()
+        try:
+            all_data = self._store.all()
+        except Exception as e:
+            logging.debug('archive: _persist_entry read failed: %s', e)
+            return
         target = self._index[entry_id]
         replaced = False
         for i, item in enumerate(all_data):
@@ -804,7 +813,10 @@ class EvolutionArchive:
                 break
         if not replaced:
             all_data.append(target)
-        self._store.overwrite(all_data)
+        try:
+            self._store.overwrite(all_data)
+        except Exception as e:
+            logging.debug('archive: _persist_entry write failed: %s', e)
 
     def get_entry_diff(self, entry_id: str) -> dict[str, Any]:
         """获取条目的 diff 补丁（B4 预览）。

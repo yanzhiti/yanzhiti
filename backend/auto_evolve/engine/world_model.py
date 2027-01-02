@@ -165,7 +165,11 @@ class WorldModel:
         evidence: List[Dict[str, Any]] = []
 
         for i in range(iterations):
-            result = self._rule_simulate(hypothesis, context, i)
+            try:
+                result = self._rule_simulate(hypothesis, context, i)
+            except Exception as e:
+                logger.debug('WorldModel: _rule_simulate failed at iteration %d: %s', i, e, exc_info=True)
+                result = {"passed": False, "prediction": "error"}
             evidence.append(result)
 
         passed_count = sum(1 for e in evidence if e.get("passed", False))
@@ -205,7 +209,7 @@ class WorldModel:
                     "iteration": iteration,
                 }
             except Exception as exc:
-                logger.warning("LLM模拟失败，降级为规则式: %s", exc)
+                logger.warning("WorldModel: LLM simulation failed, falling back to rule-based: %s", exc, exc_info=True)
 
         return self._rule_simulate(hypothesis, context, iteration)
 
@@ -287,7 +291,7 @@ class AdversarialGenerator:
                 question = parts[0].strip() if len(parts) >= 1 else resp[:200]
                 answer = parts[1].strip() if len(parts) >= 2 else "unknown"
             except Exception as exc:
-                logger.warning("LLM对抗生成失败: %s", exc)
+                logger.warning("LLM对抗生成失败: %s", exc, exc_info=True)
                 question, answer = self._rule_generate_challenge(domain, difficulty)
         else:
             question, answer = self._rule_generate_challenge(domain, difficulty)

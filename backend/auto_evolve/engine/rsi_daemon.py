@@ -540,10 +540,12 @@ async def run_rsi_daemon(args: argparse.Namespace) -> None:
     if memory_guard._snapshots:
         print(f"[INFO] 记忆护栏已启用，保护 {len(memory_guard._snapshots)} 个记忆文件")
 
-    # 模拟运行数据注入（如果没有真实运行时数据）
+    # 2027-01-02 起废弃模拟外部工具故障注入：
+    # 固定 6 条 send_email/parse_json/search_documents/fetch_webpage 假故障曾导致
+    # 连续 306 轮观测停滞、70.9% 轮次空烧反思后被目标快筛短路、0 采纳。
+    # 真实代码缺陷改由 RSILoopController._observe（code_defect_observer）每轮实时扫描。
     if args.inject_simulated:
-        _inject_simulated_data(engine)
-        print("[OK] 已注入模拟运行数据")
+        print("[WARN] --inject-simulated 已废弃（不再注入假故障）；改用真实代码缺陷观测源")
 
     # 修复 yanzhiti 包导入副作用：src/yanzhiti/__init__.py 的 setup_logger()
     # 会把 root 的 StreamHandler 级别强制改为 WARNING，吞掉 yzt.engine.* 的
@@ -1065,7 +1067,11 @@ def main():
     )
     parser.add_argument(
         "--inject-simulated", action="store_true",
-        help="注入模拟运行数据（用于测试）",
+        help="(已废弃，仅兼容旧命令) 模拟外部工具故障不再注入；真实缺陷由观测源扫描",
+    )
+    parser.add_argument(
+        "--real-defects", action="store_true", default=True,
+        help="(默认开启) 每轮从当前源码/元发现扫描真实可验证代码缺陷作为观测输入",
     )
     parser.add_argument(
         "--practice", action="store_true",

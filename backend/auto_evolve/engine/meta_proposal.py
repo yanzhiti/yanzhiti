@@ -319,6 +319,70 @@ def build_meta_proposal(
             "隔离区有审计清单与恢复路径，单次批量移动有上限",
         ]
         excerpt_keys = ["quarantine_files", "quarantine_tests", "features", "consumed_ratio"]
+    elif rule == "A-METHODOLOGY-STAGNATION":
+        kind = "methodology_research"
+        success_rate = ev.get("success_rate", 0)
+        summary = (
+            f"进化吞吐坍缩（成功率 {success_rate}），继续在旧策略上刷轮次无效；"
+            "按 research_questions 检索学习外部可验证方法论并形成新机制提案。"
+        )
+        questions = ev.get("research_questions") or []
+        actions = [
+            _action(
+                1, "research-and-compare",
+                "backend/auto_evolve/engine/meta_research.py",
+                "按 research_questions 的 search_terms 检索前沿开源实践与论文，"
+                "逐项对照 check 判定本地缺口，产出带 acceptance 的可验证改造方案。",
+            ),
+            _action(
+                2, "propose-verified-mechanism",
+                "backend/auto_evolve/engine/rsi_loop.py",
+                "将学到的机制写成前置约束或持久化知识复用，经确定性验证器验收后"
+                "再进入主循环；禁止仅放宽门禁阈值来掩盖零采纳。",
+            ),
+        ]
+        for idx, q in enumerate(questions[:4], start=3):
+            if isinstance(q, dict):
+                actions.append(_action(
+                    idx, "research-question", str(q.get("id", "")),
+                    f"{q.get('check', '')} | 验收: {q.get('acceptance', '')} | "
+                    f"检索词: {q.get('search_terms', '')}",
+                ))
+        acceptance = [
+            "研究简报写入 meta_research_brief.json 并注入反思上下文",
+            "至少 1 条研究问题转成带确定性验收判据的可验证提案",
+            "连续零采纳不再通过单调放宽门禁参数处理",
+        ]
+        excerpt_keys = [
+            "attempts_total", "success", "success_rate", "posthoc_ratio",
+            "distinct_reject_rules", "by_rule",
+        ]
+    elif rule == "A-VERIFIER-POSTHOC-DOMINANCE":
+        kind = "verifier_precheck"
+        ratio = ev.get("posthoc_ratio", 0)
+        summary = (
+            f"事后拒绝占比 {ratio}：验证器位于 LLM 生成之后，空烧整轮算力；"
+            "把确定性门禁前置到生成前（RLVR 验证器前置原则）。"
+        )
+        actions = [
+            _action(
+                1, "precheck-before-llm",
+                "backend/auto_evolve/engine/rsi_loop.py",
+                "在反思/提议 LLM 调用前完成目标过滤、限速预检与饱和目标短路；"
+                "瞬态拒绝不写失败账本、不消耗目标冷却配额。",
+            ),
+            _action(
+                2, "verify-precheck-invariants",
+                "backend/auto_evolve/engine/meta_research.py",
+                "用确定性验证器检查 precheck 与 filter_protected_targets 覆盖率，"
+                "输出 applied 证据，不修改裁判/冻结/宪法文件。",
+            ),
+        ]
+        acceptance = [
+            "受保护目标与瞬态门到达 LLM 的比例降为 0",
+            "事后拒绝占比下降，且宪法守卫拦截规则本身未改动",
+        ]
+        excerpt_keys = ["attempts_total", "posthoc_rejects", "posthoc_ratio", "by_rule"]
     else:
         kind = "generic"
         summary = finding.suggested_fix or finding.title

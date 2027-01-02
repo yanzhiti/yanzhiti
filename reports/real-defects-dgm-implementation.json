@@ -1,0 +1,95 @@
+{
+  "report": "真实代码缺陷观测源 + DGM 式档案化多候选代码编辑：实现与实测",
+  "date": "2027-01-02",
+  "scope": "替换 --inject-simulated 观测源；接入 Darwin Gödel Machine 全留档案与多候选编辑",
+  "references": [
+    "Zhang et al., Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents (ICLR 2026, arXiv:2505.22954)",
+    "jennyzzt/dgm: DGM_outer.py choose_selfimproves / update_archive(keep_all) / dgm_metadata.jsonl",
+    "algorithmicsuperintelligence/openevolve: evaluate_stage1 级联评估 / EVOLVE-BLOCK 强制回退"
+  ],
+  "changes": {
+    "new_files": [
+      "backend/auto_evolve/engine/code_defect_observer.py",
+      "backend/auto_evolve/engine/dgm_archive.py",
+      "backend/tests/unit/auto_evolve/test_real_defects_dgm.py"
+    ],
+    "modified_files": [
+      "backend/auto_evolve/engine/rsi_loop.py",
+      "backend/auto_evolve/engine/rsi_daemon.py",
+      "D:/tmp/rsi_local_10h_supervisor.py"
+    ],
+    "backups": ".trash/2027-01-02/*.bak_184525 及 bak_185455、world_model.py.probe_leftover_*",
+    "git_writes": "none"
+  },
+  "step1_real_code_defects": {
+    "removed": "--inject-simulated 不再注入 6 条固定外部工具假故障（send_email/parse_json/search_documents/fetch_webpage）；daemon 保留参数仅打印弃用告警，看护改用 --real-defects；_observe Step1 过滤遗留模拟负反馈",
+    "observer": "code_defect_observer.collect_code_defects 每轮实时扫描：syntax_error(compile)、bare_except、silent_except、empty_stub(AST)、import_error(pytest --collect-only)、meta_gap(未解决元发现，自动归一化 backend/ 路径)",
+    "properties": [
+      "每条观测带真实可自改 .py 文件、稳定 defect_id、确定性 verifier",
+      "按 kind 配额 + 轮次确定性轮换，防止单一类型（生产有 65+ silent_except）淹没观测流",
+      "缺陷修好后自动从观测流消失，观测指纹自然变化，杜绝 306 轮停滞",
+      "verify_defect() 只读源码复验，作为 RLVR 奖励信号，不可通过改测试作弊"
+    ],
+    "measured": {
+      "scan_seconds": "5.6–8.2",
+      "defects_per_round": 12,
+      "current_kinds": {"silent_except": 9, "meta_gap": 3}
+    }
+  },
+  "step2_dgm_multi_candidate": {
+    "archive": "DgmArchive 全留档案（dgm_archive.jsonl + 逐代 dgm_metadata.jsonl），纯数据、外循环不可被候选自改",
+    "parent_selection": "w_i = sigmoid(10*(score_i - 0.5)) / (1 + children_i)，全员非零概率；空档案播种 initial；children_count 动态计算",
+    "cascade": [
+      "Stage 0 确定性前置：白名单/红线过滤、verify_defect 确认缺陷仍在、同缺陷连续 2 次未采纳冷却、_fast_gate_proposals（0.x 秒，零 LLM）",
+      "Stage 1 编辑执行：k 个候选走既有机器链；优先隔离 worktree，父代 commit 缺引擎源码/目标文件时精确降级 live（skip_worktree 参数，零影响既有 worktree 单测）",
+      "Stage 2 机器奖励：machine_adopted 与只读 verify_defect 复验联合打分（1.0/0.75/0.35/0.1/0.0）；未过机器门者不得高分（防奖励黑客）；成功与失败一律入档",
+      "Stage 2.5 确定性级联验收（本轮新增，对齐 cascade evaluation）：机器门+复验器双通过后，依次跑 ①签名漂移探针（signature_drift，纯 AST 对比编辑前后全部既有函数签名，拦截改签名+换返回键的奖励黑客）②行为探针（run_behavior_probe：编辑前在子进程用签名合成参数真实调用缺陷行所在函数记录返回键集/异常，编辑后复跑比对——拦「签名不动、语义退化」；原函数本就异常时放行不误杀）③导入冒烟 ④受影响单测（_dgm_affected_tests 词边界定位 ≤3 个文件，YZT_DGM_CASCADE_TIMEOUT 有界超时）；编辑前先跑单测基线，预存失败标注 baseline_failed 不归因本次改动（防零采纳死锁）；级联失败即恢复编辑前原文回滚 + 从采纳名单移除 + score=0.05 入档，不放宽任何最终质量门"
+    ],
+    "fitness_timeout_budget": "_evaluate_inner 各档超时支持环境变量调速（YZT_FITNESS_FAST/FROZEN/HELDOUT/FULL_TIMEOUT），未显式传 timeout 时优先生效；fail-closed 语义不变。round 897 确认 fast 基线 JSON 新鲜无需重建，卡点是快速档评测本身（弱机负载峰值 291s/默认 420s），真实守护无硬窗口、探针窗口强杀只是测试人工产物",
+    "verifier_precision_fix": "verify_defect 的 silent_except/bare_except 复验改为行号窗口（_handler_covers_line ±2 行容差）：文件里另一处同类缺陷不再让已修复的这一条拿不到奖励；行号<=0 退回全文件判定",
+    "strategy_mutation": "候选在 improve_own_code（两段式 agent 外科编辑）与 modify_source_diff（精确文本 diff）间轮换，对齐 DGM 论文「同一功能多种实现需多试几种」",
+    "measured_archive": {"total": 6, "compiled": 6, "verifier_passed": 0, "machine_adopted": 0, "best_score": 0.1, "generations": 3}
+  },
+  "real_path_probes": [
+    {
+      "window": "18:49:16–18:56:16 (420s)",
+      "round": 893,
+      "finding": "Step3.5 产出 12 条真实缺陷，DGM k=2 分支触发；暴露历史父代 commit fe768426 缺 auto_evolve/engine/ 源码树，worktree 白名单为空 → 两候选均 no-op 空烧。已修复为精确检查 commit 是否含引擎目录与目标文件，否则降级 live"
+    },
+    {
+      "window": "18:58:09–19:05:09 (420s)",
+      "round": 895,
+      "finding": "live fallback 生效，LLM 真实产出 modify_source_diff，但本地 7.3 tok/s 模型 + 878 max_reflect_tokens 导致 M-NO-OP 空补丁（2/2 拒）。已引入策略变异，加入 improve_own_code 通道"
+    },
+    {
+      "window": "19:06:58–19:13:59 (420s)",
+      "round": 896,
+      "finding": "improve_own_code 走外科式编辑，产出 13 行真实 diff 并通过 13 门编译/导入/语法/符号/结构检查、原子写入成功；随后卡在真 fitness 快速档评估，超出探针窗口被看护强杀，未完成裁决与入档。遗留工作区改动已备份并还原"
+    },
+    {
+      "window": "19:22:32–19:29:33 (420s)",
+      "round": 897,
+      "finding": "improve_own_code 产出 63 行真实 diff（world_model.py，通过全部 13 门+原子写入）；窗口内在真 fitness 快速档处被强杀。遗留 diff 经人工审阅为【奖励黑客标本】：把 _rule_simulate(hypothesis: str,...) 改成 (hypothesis: dict,...) 并把 except:pass 换成返回错误形状的兜底——静态复验器会判缺陷已修复，但调用方仍传 str → 运行时必然 AttributeError，每次规则模拟静默降级为 passed=False。该标本已备份(.trash/2027-01-02/world_model.py.cascade_probe_leftover_193003)、源码已还原 HEAD，并据此新增 signature_drift 签名漂移探针（实测对该标本精确命中：_rule_simulate: str→dict 签名漂移），纳入 Stage 2.5 第一道检查"
+    },
+    {
+      "window": "19:51:38–20:21:39 (1800s)",
+      "round": "896–897",
+      "finding": "【里程碑：DGM 首例全通过采纳】round=896 improve_own_code 外科式编辑 world_model.py 修复 silent_except-ff3dffa98a94：真 fitness 快速档 ACCEPT（1364/1390、新失败 0、修复 19、258.0s）+ frozen 复核 NEUTRAL（60/60）+ heldout 复核 ACCEPT（790/790、修复 8）+ 13 门全过 + 级联验收（签名漂移/行为探针/导入冒烟/受影响单测）通过（score=1.0 代码路径上必然蕴含级联通过），Archive adopted=True（arch_d0550dbecac7），DGM 档案 gen=3 score=1.00 入档，Genome 快照 gen_016_world_model.py。人工审阅 diff 为合格修复：_rule_simulate 调用加带上下文的异常兜底（fallback 形状诚实 passed=False）+ 两处 warning 补 exc_info=True。同窗口另 2 候选失败照常入档（manager.py、agent_dev.py，谱系保留）。DGM 档案终态：total=9 compiled=9 verifier_passed=1 machine_adopted=1 best_score=1.0 generations=4。round 896 主循环 phase=completed（首例完成态）。遗留 anchor.py 未裁决候选已备份还原（.trash/2027-01-02/anchor.py.unadjudicated_leftover_195013）；_dgm_affected_tests 已扩展到整个 tests/ 树（词边界正则不变，跨子目录测试可命中），级联验收通过补日志行"
+    }
+  ],
+  "validation": {
+    "unit_tests": [
+      "级联+签名漂移+行为探针+fitness超时改动后相关回归: 113 passed（含行为探针键集变化/新异常/放行、签名漂移防黑客、级联回滚、基线预存失败、行号窗口等新测试）",
+      "fitness 子集: 63 passed",
+      "worktree/lineage/real_defects/dgm 子集: 61 passed",
+      "策略变异与分支 worktree 子集: 30 passed"
+    ],
+    "full_suite_note": "auto_evolve 全量单测（级联改动前基线）：1334 passed / 17 failed / 18 skipped / PYTEST_EXIT=1；17 个失败全部由沙箱 safe-delete 批量确认门槛（清理 feat_*.py 临时文件的用例）触发，非代码回归"
+  },
+  "unresolved": [
+    "DGM 首例全通过采纳已达成（round 896，30 分钟长探针）；但单轮完整裁决耗时 ~293s（LLM 外科编辑+fitness 快速档），30 分钟窗口仅完成 2 个完整轮次——正式 10 小时轮次的持续采纳率待观测",
+    "round 896 主循环计数器 phase=completed adopted=0 improvement=0.0000，DGM 分支的采纳未计入主循环 improvement 指标；统计口径需对齐",
+    "行为探针只能看到「直接调用可观察」的退化（键集/异常/返回类型）；跨函数协议变化仍需全量 fitness 兜底",
+    "DGM 档案条目的 diff_patch 字段为空，谱系内容需经 entry_id 关联 Genome 快照（gen_016_world_model.py）间接获取"
+  ]
+}

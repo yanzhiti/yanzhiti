@@ -635,6 +635,10 @@ def _ensure_engine_importable(project_root: Path) -> None:
             import auto_evolve.engine  # noqa: F401
         except ImportError:
             pass
+    # 确保 engine 目录本身也在 sys.path 中，使模块级导入可被解析
+    engine_dir = str(project_root / "auto_evolve" / "engine")
+    if engine_dir not in _sys.path:
+        _sys.path.insert(0, engine_dir)
 
 
 def _l1_019_store_overwrite(project_root: Path) -> None:

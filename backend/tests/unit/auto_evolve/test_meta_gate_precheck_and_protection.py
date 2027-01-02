@@ -174,3 +174,54 @@ def test_source_evolution_skips_transient_rate_limit_failure_record():
         "RSI modify_source_diff: agent_dev.py",
     )
     assert len(ex._failure_ledger.records) == 1
+
+
+def test_phase1_own_code_applies_filter_protected_targets(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from auto_evolve.engine import llm_rsi as lr
+
+    protected = sorted(MetaEvolutionGate.CONSTITUTION_FILES)
+    assert protected
+    client = lr.EvolutionExecutor.__new__(lr.EvolutionExecutor)
+    client.llm = object()
+    client._project_root = lambda: str(tmp_path)
+    client._self_modifiable_files = lambda: list(protected) + [
+        "auto_evolve/engine/agent_dev.py",
+    ]
+    seen = {}
+
+    def _capture(candidates, hint, action, project_root):
+        seen["candidates"] = list(candidates)
+        return candidates[0] if candidates else ""
+
+    monkeypatch.setattr(client, "_improve_select_file", _capture)
+    monkeypatch.setattr(client, "_improve_validate_target", lambda rel, candidates, **kw: rel)
+    monkeypatch.setattr(client, "_improve_regenerate_file", lambda rel, *a, **kw: "OK")
+    out = client._improve_own_code(
+        SimpleNamespace(params={}, target="rsi_self", reason="")
+    )
+    assert out == "OK"
+    assert seen["candidates"] == ["auto_evolve/engine/agent_dev.py"]
+
+
+def test_improve_validate_target_never_falls_back_to_protected(tmp_path):
+    from auto_evolve.engine import llm_rsi as lr
+
+    good = "auto_evolve/engine/agent_dev.py"
+    f = tmp_path / good
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("# stub\n", encoding="utf-8")
+    protected = sorted(MetaEvolutionGate.CONSTITUTION_FILES)
+    client = lr.EvolutionExecutor.__new__(lr.EvolutionExecutor)
+    assert client._improve_validate_target(
+        "auto_evolve/engine/patch_integrity_gate.py",
+        protected,
+        project_root=str(tmp_path),
+        round_num=1,
+    ) == ""
+    assert client._improve_validate_target(
+        "auto_evolve/engine/patch_integrity_gate.py",
+        protected + [good],
+        project_root=str(tmp_path),
+        round_num=1,
+    ) == good

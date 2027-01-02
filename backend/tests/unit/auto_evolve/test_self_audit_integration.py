@@ -375,7 +375,9 @@ class TestSelfAuditHook:
         monkeypatch.setattr(sa, "run_self_audit", fake_run)
         loop = self._loop()
         summary = loop._run_self_audit(77)
-        assert called["since_occurrence"] == "last"
+        # 修复：续跑标记重复出现，"last" 会把观测窗口截成几行导致二阶自审失明
+        assert called["since_occurrence"] == "first"
+        assert called["max_log_lines"] == 40000
         assert summary["finding_count"] == 1
         assert summary["rules"] == ["A-FROZEN-UNDERPOWERED"]
         assert summary["new_findings"] == 1

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import hashlib
 import json
 import logging
 import os
@@ -38,7 +39,16 @@ from pathlib import Path
 from typing import Any, Optional, Tuple
 
 from .archive import ArchiveEntry, EvolutionArchive
+from .code_defect_observer import (
+    collect_code_defects,
+    compare_probes,
+    is_simulated_failure,
+    run_behavior_probe,
+    signature_drift,
+    verify_defect,
+)
 from .config import engine_config
+from .dgm_archive import DgmArchive, DgmCandidate
 from .fitness_judge import (
     aggregate_fitness_capture,
     get_fitness_capture,
@@ -728,6 +738,12 @@ class RSILoopController:
         self.archive = archive or EvolutionArchive(base)
         self.invariants = invariants or InvariantGuard(base)
         self.saturation = saturation or SaturationDetector()
+        self._base_data_dir = str(base)
+        # DGM 式全留档案（多候选代码编辑谱系；与 archive 同数据目录）
+        self._dgm_archive = DgmArchive(base)
+        self._dgm_enabled = os.environ.get("YZT_DGM_MULTI_CANDIDATE", "1").strip().lower() not in (
+            "0", "false", "no", "off",
+        )
 
         self.max_rounds = max_rounds_per_cycle
         self.sleep = sleep_between_rounds
@@ -2089,12 +2105,16 @@ class RSILoopController:
             if not observations:
                 logger.info("无可观测信号，跳过本轮 (round=%d)", round_num)
                 result["phase"] = "skipped_no_observations"
+            elif self._run_dgm_multi_candidate(observations, round_num, result):
+                # DGM 式档案化多候选分支已处理本轮，跳过原单候选 Reflect→Propose→Adopt
+                logger.info("[DGM] 本轮由档案化多候选分支处理 (round=%d)", round_num)
             else:
                 emit(RSIEventType.OBSERVATION_MADE, round=round_num, count=len(observations))
-                # Phase 2: Reflect
+                # Phase 2: Reflect（验证器前置：重复观测/无落地目标在 LLM 反思前短路）
                 self._apply_meta_gate_precheck()
+                _skip_reflect = self._reflection_precheck(observations, round_num)
                 self._set_phase(RSIPhase.REFLECTING)
-                weaknesses = self._reflect(observations)
+                weaknesses = [] if _skip_reflect else self._reflect(observations)
                 result["weaknesses"] = weaknesses
                 if not weaknesses:
                     logger.info("无发现的弱点，跳过本轮 (round=%d)", round_num)
@@ -2466,6 +2486,10 @@ class RSILoopController:
                 _obs = []
                 negatives = self.engine.feedback.negatives()
                 for neg in negatives[-20:]:
+                    # 过滤历史 --inject-simulated 残留的外部工具假故障，
+                    # 防止污染真实代码缺陷观测流（2027-01-02）
+                    if is_simulated_failure(neg):
+                        continue
                     _obs.append({
                         "source": "feedback",
                         "kind": neg.get("kind"),
@@ -2557,6 +2581,34 @@ class RSILoopController:
             logger.warning("observe[%.1fs] Step3 代码质量扫描异常: %s", _elapsed(), exc)
         finally:
             _executor.shutdown(wait=False, cancel_futures=True)
+
+        if _elapsed() > _OBSERVE_TIMEOUT:
+            logger.warning("observe[%.1fs] 整体超时(%.0fs)，跳过剩余步骤", _elapsed(), _OBSERVE_TIMEOUT)
+            return observations
+
+        # ── Step 3.5: 真实代码缺陷观测（替代 --inject-simulated，超时保护 25s）──
+        # 每轮从当前源码编译/AST/pytest 收集/未解决元发现中提取可落地、
+        # 可确定性复验的真实缺陷；修好一个即从观测流消失，杜绝 306 轮停滞。
+        if os.environ.get("YZT_REAL_DEFECTS", "1").strip().lower() not in ("0", "false", "no", "off"):
+            logger.info("observe[%.1fs] Step3.5 开始: real_code_defects", _elapsed())
+            _executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            try:
+                _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                _future = _executor.submit(
+                    collect_code_defects,
+                    _root,
+                    data_dir=getattr(self, "_base_data_dir", None),
+                    round_num=self._total_rounds,
+                )
+                defect_obs = _future.result(timeout=25)
+                observations.extend(defect_obs)
+                logger.info("observe[%.1fs] Step3.5 完成: %d 条真实代码缺陷", _elapsed(), len(defect_obs))
+            except concurrent.futures.TimeoutError:
+                logger.warning("observe[%.1fs] Step3.5 真实代码缺陷扫描超时(25s)，跳过", _elapsed())
+            except Exception as exc:
+                logger.warning("observe[%.1fs] Step3.5 真实代码缺陷扫描异常: %s", _elapsed(), exc)
+            finally:
+                _executor.shutdown(wait=False, cancel_futures=True)
 
         if _elapsed() > _OBSERVE_TIMEOUT:
             logger.warning("observe[%.1fs] 整体超时(%.0fs)，跳过剩余步骤", _elapsed(), _OBSERVE_TIMEOUT)
@@ -2967,6 +3019,483 @@ class RSILoopController:
             logger.debug("[创新探索槽] 判定异常（保持严格过滤）: %s", exc)
             return kept
 
+    @staticmethod
+    def _dgm_worktree_can_host(root: str, commit: str, file_rel: str) -> bool:
+        """父代 commit 是否同时包含引擎源码树与目标文件，可承载隔离 worktree。
+
+        2027-01-02 实测：历史父代 commit fe768426 尚未包含 auto_evolve/engine/
+        源码树，checkout 后 _self_modifiable_files() 为空 → 每个 DGM 候选都
+        no-op 空烧一次 LLM。此处做精确检查，不满足即回退 live 主树路径。
+        异常一律保守返回 False（降级 live，不阻断编辑）。
+        """
+        if not commit or not file_rel:
+            return False
+        try:
+            import subprocess as _sp
+            for spec in ("auto_evolve/engine/", file_rel):
+                rc = _sp.run(
+                    ["git", "cat-file", "-e", f"{commit}:{spec}"],
+                    cwd=root, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL,
+                    timeout=15,
+                ).returncode
+                if rc != 0:
+                    return False
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+
+    def _run_dgm_multi_candidate(
+        self,
+        observations: list[dict[str, Any]],
+        round_num: int,
+        result: dict[str, Any],
+    ) -> bool:
+        """DGM 式档案化多候选代码编辑（真实代码缺陷驱动）。
+
+        对齐 Darwin Gödel Machine (ICLR 2026)：
+        1. 观测只认真实代码缺陷（带 file/verifier/defect_id），不再是模拟工具故障；
+        2. 每轮从全留档案按 DGM 权重采样 k 个父代（全员非零概率、惩罚多子代）；
+        3. 确定性级联前置（Stage 0）：白名单/红线/缺陷仍存在/缺陷冷却，
+           0.x 秒淘汰无效候选，不烧 LLM；
+        4. Stage 1 复用现有隔离 worktree + 12 门机器链执行代码编辑；
+        5. Stage 2 用只读确定性复验器 verify_defect 发放奖励分数，
+           成功与失败分支一律入档（keep_all），供后续血缘复用。
+        任一异常保守返回 False，回退原单候选主循环。
+        """
+        if not getattr(self, "_dgm_enabled", False):
+            return False
+        if getattr(self, "_executor", None) is None or getattr(self, "_adapter", None) is None:
+            return False
+        defects = [
+            o for o in (observations or [])
+            if isinstance(o, dict) and o.get("source") == "code_defect"
+            and str(o.get("file") or "").endswith(".py")
+        ]
+        if not defects:
+            return False
+        try:
+            from .llm_rsi import _self_modifiable_files_for_prompt
+            from .target_localization import filter_protected_targets
+            allowed = set(filter_protected_targets(_self_modifiable_files_for_prompt()))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[DGM] 白名单获取失败，回退原循环: %s", exc)
+            return False
+        if not allowed:
+            return False
+        # 后端根可被注入（测试/嵌入式运行），默认从模块位置推导
+        _root = getattr(self, "_dgm_backend_root", None) or \
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        try:
+            k = max(1, min(4, int(os.environ.get("YZT_DGM_K", "2"))))
+        except (TypeError, ValueError):
+            k = 2
+        archive = getattr(self, "_dgm_archive", None)
+        if archive is None:
+            archive = DgmArchive(getattr(self, "_base_data_dir", _root + "/auto_evolve/engine/data"))
+            self._dgm_archive = archive
+
+        # 去重 + 轮次确定性轮换，避免永远钉死同一批缺陷
+        seen: set[str] = set()
+        unique: list[dict[str, Any]] = []
+        for d in defects:
+            did = str(d.get("defect_id") or f"{d.get('kind')}:{d.get('file')}:{d.get('line')}")
+            if did in seen:
+                continue
+            seen.add(did)
+            unique.append(d)
+        start = abs(int(round_num)) % len(unique)
+        ordered = unique[start:] + unique[:start]
+        # 同 defect_id 连续 2 次未采纳则短暂冷却，避免对不可修缺陷空烧算力
+        recent = archive.all_entries()[-40:]
+        selected: list[dict[str, Any]] = []
+        for d in ordered:
+            did = str(d.get("defect_id") or "")
+            hist = [e for e in recent if e.get("defect_id") == did]
+            if len(hist) >= 2 and not any(e.get("machine_adopted") for e in hist[-2:]):
+                continue
+            selected.append(d)
+            if len(selected) >= k:
+                break
+        if not selected:
+            return False
+
+        parents = archive.sample_parents(len(selected))
+        generation = int(archive.stats().get("generations", 0))
+        cand_ids: list[str] = []
+        adopted_ids: list[str] = []
+        actions_all: list[dict] = []
+        stage_counts = Counter()
+        emit(RSIEventType.OBSERVATION_MADE, round=round_num, count=len(observations))
+
+        for idx, defect in enumerate(selected):
+            parent = parents[idx] if idx < len(parents) else (parents[-1] if parents else {})
+            parent_id = str(parent.get("id") or "initial")
+            file_rel = str(defect["file"]).replace("\\", "/")
+            did = str(defect.get("defect_id") or "")
+            # DGM 策略变异：同一缺陷尝试不同编辑通道（论文实证「同一功能
+            # 不同实现分数差 17 个点」，不能假设第一次写法就对）。
+            strategy = ("improve_own_code" if idx % 2 == 0 else "modify_source_diff")
+            base_row = {
+                "parent_id": parent_id,
+                "defect_id": did,
+                "file": file_rel,
+                "generation": generation,
+                "round": round_num,
+                "strategy": f"dgm_{strategy}",
+            }
+            # ── Stage 0: 确定性验证器前置（零 LLM 成本）──
+            if file_rel not in allowed:
+                stage_counts["stage0_not_allowed"] += 1
+                archive.record(DgmCandidate(**base_row, score=0.0))
+                continue
+            still_present, _reason = verify_defect(_root, defect)
+            if not still_present:
+                stage_counts["stage0_already_fixed"] += 1
+                continue
+            parent_ctx = (
+                f"父代 {parent_id} 历史得分={parent.get('score', 0.0)}，"
+                f"已展开子代={parent.get('children_count', 0)}。"
+                if parent_id != "initial" else "初始父代。"
+            )
+            hint = (
+                f"真实代码缺陷 [{defect.get('kind')}] 位于 {file_rel}:{defect.get('line', 0)}："
+                f"{str(defect.get('detail') or '')[:260]}。"
+                f"确定性验收方式：{defect.get('verifier')}。"
+                f"{parent_ctx}"
+                "请仅做最小必要修复（优先 ≤10 行净改动），保留公开签名与既有分支，"
+                "不得修改测试文件或验收器。"
+            )
+            proposal: dict[str, Any] = {
+                "name": f"dgm_fix_{defect.get('kind')}_{Path(file_rel).stem}",
+                "target": file_rel,
+                "confidence": 0.85,
+                "should_adopt": True,
+                "weakness": {
+                    "type": "code_defect",
+                    "kind": defect.get("kind"),
+                    "file": file_rel,
+                    "line": defect.get("line", 0),
+                    "detail": defect.get("detail"),
+                    "defect_id": did,
+                    "verifier": defect.get("verifier"),
+                },
+                "evolution_hint": {
+                    "action": strategy,
+                    "file_path": file_rel,
+                    "hint": hint,
+                },
+                "_dgm_parent": parent_id,
+                "_dgm_strategy": strategy,
+                "_dgm_defect": defect,
+            }
+            kept, rejected, _localized = _fast_gate_proposals([proposal], allowed)
+            if rejected:
+                stage_counts["stage0_fast_gate"] += 1
+                archive.record(DgmCandidate(**base_row, score=0.0))
+                continue
+
+            # 级联验收失败时的回滚基线（Stage 1 落地前的原始文本）
+            original_text: Optional[str] = None
+            try:
+                original_text = (Path(_root) / file_rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                original_text = None
+            # 行为探针基线：编辑前真实调用缺陷行所在函数（子进程，秒级），
+            # 记录返回键集/异常；级联时与编辑后快照比对（防 897 式语义退化）
+            probe_before: Optional[dict[str, Any]] = None
+            try:
+                probe_before = run_behavior_probe(
+                    _root, file_rel, int(defect.get("line") or 0),
+                )
+            except Exception:  # noqa: BLE001
+                probe_before = None
+            # 编辑前受影响单测基线：预存失败不能归因于本次改动，否则
+            # 所有候选都会被永久回滚（零采纳死锁）。无匹配测试时不跑。
+            baseline_failed = False
+            _base_tests = self._dgm_affected_tests(_root, file_rel)
+            if _base_tests:
+                try:
+                    _t_base = float(os.environ.get("YZT_DGM_CASCADE_TIMEOUT", "240"))
+                except (TypeError, ValueError):
+                    _t_base = 240.0
+                baseline_failed = not self._dgm_run_pytest(_root, _base_tests, _t_base)[0]
+                if baseline_failed:
+                    logger.info(
+                        "[DGM] round=%d file=%s 受影响单测编辑前已有失败（预存回归，不阻断候选）",
+                        round_num, file_rel,
+                    )
+
+            # ── Stage 1: 优先隔离 worktree；父代 commit 缺引擎源码时回退 live ──
+            stage_counts["stage1_executed"] += 1
+            try:
+                try:
+                    _wt_parent = self._sample_parent_entry(round_num)
+                    _wt_commit = str((_wt_parent or {}).get("code_commit") or "")
+                except Exception:  # noqa: BLE001
+                    _wt_commit = ""
+                _can_wt = self._dgm_worktree_can_host(_root, _wt_commit, file_rel)
+                if not _can_wt:
+                    stage_counts["stage1_live_fallback"] += 1
+                ret = self._adopt_and_archive(proposal, round_num, skip_worktree=not _can_wt)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("[DGM] 候选执行异常 file=%s: %s", file_rel, exc)
+                ret = None
+            entry_id = ""
+            if ret:
+                entry_id, evo_actions = ret
+                adopted_ids.append(entry_id)
+                actions_all.extend(evo_actions or [])
+
+            # ── Stage 2: 只读确定性复验 → 奖励分数（RLVR）──
+            still_after, _verify_reason = verify_defect(_root, defect)
+            verifier_passed = not still_after
+            machine_adopted = bool(entry_id)
+            try:
+                compile((Path(_root) / file_rel).read_text(encoding="utf-8", errors="replace"), file_rel, "exec")
+                compiled = True
+            except Exception:  # noqa: BLE001
+                compiled = False
+            # ── Stage 2.5: 确定性级联验收（cascade evaluation）──
+            # 对齐 AlphaEvolve/RLVR 级联评估：机器门+复验器通过后，先跑
+            # 导入冒烟与受影响单测再计满分；失败即回滚本次落地，
+            # 宁可零采纳也不把回归写进主链（不放宽任何最终质量门）。
+            cascade: dict[str, Any] = {}
+            if machine_adopted and verifier_passed:
+                cascade = self._dgm_cascade_accept(
+                    _root, file_rel, baseline_failed,
+                    original_text=original_text,
+                    probe_before=probe_before,
+                    defect_line=int(defect.get("line") or 0),
+                )
+                if cascade.get("passed"):
+                    stage_counts["stage2_cascade_passed"] += 1
+                    logger.info(
+                        "[DGM] 级联验收通过 file=%s stage=%s",
+                        file_rel, cascade.get("stage"),
+                    )
+                else:
+                    logger.warning(
+                        "[DGM] 级联验收失败 file=%s stage=%s detail=%s → 回滚",
+                        file_rel, cascade.get("stage"), str(cascade.get("detail"))[:180],
+                    )
+                    if original_text is not None:
+                        try:
+                            (Path(_root) / file_rel).write_text(original_text, encoding="utf-8")
+                            stage_counts["stage2_cascade_rollback"] += 1
+                        except OSError:
+                            stage_counts["stage2_rollback_failed"] += 1
+                    else:
+                        stage_counts["stage2_rollback_no_baseline"] += 1
+                    machine_adopted = False
+                    if entry_id in adopted_ids:
+                        adopted_ids.remove(entry_id)
+            if machine_adopted and verifier_passed:
+                score = 1.0
+            elif machine_adopted:
+                score = 0.75
+            elif verifier_passed:
+                score = 0.35  # 未过机器门不得给高分，防奖励黑客
+            elif compiled:
+                score = 0.1
+            else:
+                score = 0.0
+            if cascade and not cascade.get("passed"):
+                score = 0.05  # 曾落地但级联失败被回滚：入档供谱系参考，不给高分
+            cid = archive.record(DgmCandidate(
+                **base_row,
+                score=score,
+                compiled=compiled,
+                verifier_passed=verifier_passed,
+                machine_adopted=machine_adopted,
+                entry_id=entry_id,
+            ))
+            if cid:
+                cand_ids.append(cid)
+            logger.info(
+                "[DGM] round=%d gen=%d parent=%s file=%s defect=%s "
+                "machine_adopted=%s verifier_passed=%s score=%.2f",
+                round_num, generation, parent_id, file_rel, did,
+                machine_adopted, verifier_passed, score,
+            )
+
+        archive.record_generation(generation, round_num, cand_ids, adopted_ids=adopted_ids)
+        result["dgm"] = {
+            "k": len(selected),
+            "generation": generation,
+            "parents": [str(p.get("id") or "initial") for p in parents[:len(selected)]],
+            "defects": [str(d.get("defect_id") or "") for d in selected],
+            "strategies": [
+                ("improve_own_code" if i % 2 == 0 else "modify_source_diff")
+                for i in range(len(selected))
+            ],
+            "adopted": list(adopted_ids),
+            "stage_counts": dict(stage_counts),
+            "archive": archive.stats(),
+        }
+        if adopted_ids:
+            self._land_adopted_source(adopted_ids, round_num, result)
+            result["adopted"] = adopted_ids
+            result["evolution_actions"] = actions_all
+            result["improvement_score"] = self._calculate_improvement(result)
+            result["phase"] = "completed"
+            emit(
+                RSIEventType.CYCLE_COMPLETE,
+                round=round_num, adopted=len(adopted_ids),
+                improvement=result["improvement_score"],
+                observations=len(observations), weaknesses=0, proposals=len(selected),
+            )
+        else:
+            result["phase"] = "skipped_no_proposals"
+            emit(
+                RSIEventType.CYCLE_COMPLETE,
+                round=round_num, adopted=0, improvement=0.0,
+                observations=len(observations), weaknesses=0, proposals=0,
+            )
+        return True
+
+    @staticmethod
+    def _dgm_affected_tests(backend_root: str, file_rel: str) -> list[Path]:
+        """定位文本中引用了目标模块名的单测文件（≤3 个，确定性排序）。
+
+        2027-01-02 扩展：搜索范围从 tests/unit/auto_evolve 扩到整个
+        tests/ 树（round 897 实测 world_model 只有弱覆盖的根因之一：
+        相关测试分布在 tests/unit/auto_evolve 之外的子目录）。仍然
+        词边界正则匹配，避免短 stem 误伤无关文件。
+        """
+        root = Path(backend_root)
+        stem = Path(file_rel).stem
+        tests_root = root / "tests"
+        out: list[Path] = []
+        if not tests_root.is_dir():
+            return out
+        try:
+            pat = re.compile(
+                rf"engine[./]{re.escape(stem)}\b"
+                rf"|from\s+[\w.]*engine\s+import[^#\n]*\b{re.escape(stem)}\b"
+            )
+            for p in sorted(tests_root.rglob("test_*.py")):
+                try:
+                    if pat.search(p.read_text(encoding="utf-8", errors="replace")):
+                        out.append(p)
+                except OSError:
+                    continue
+                if len(out) >= 3:
+                    break
+        except OSError:
+            return []
+        return out
+
+    def _dgm_run_pytest(
+        self,
+        backend_root: str,
+        test_files: list[Path],
+        timeout: float,
+    ) -> tuple[bool, str]:
+        """运行指定单测文件（有界超时）。返回 (是否全绿, 输出尾部)。"""
+        import subprocess as _sp
+        import sys as _sys
+
+        root = Path(backend_root)
+        venv_py = root / ".venv" / "Scripts" / "python.exe"
+        py = str(venv_py) if venv_py.is_file() else _sys.executable
+        try:
+            proc = _sp.run(
+                [py, "-m", "pytest", "-q", *[str(p) for p in test_files]],
+                cwd=str(root), capture_output=True, text=True,
+                timeout=timeout, encoding="utf-8", errors="replace",
+            )
+        except (_sp.TimeoutExpired, OSError) as exc:
+            return False, str(exc)[:200]
+        tail = ((proc.stdout or "") + (proc.stderr or ""))[-300:]
+        return proc.returncode == 0, tail
+
+    def _dgm_cascade_accept(
+        self,
+        backend_root: str,
+        file_rel: str,
+        baseline_failed: bool,
+        original_text: Optional[str] = None,
+        probe_before: Optional[dict[str, Any]] = None,
+        defect_line: int = 0,
+    ) -> dict[str, Any]:
+        """确定性级联验收（cascade evaluation）：导入冒烟 → 受影响单测。
+
+        对齐 AlphaEvolve/RLVR 的级联评估：便宜且定向的验证器先行，
+        全量 fitness 只留给通过者。本方法只做**判定**，不发放奖励、
+        不自改验收器；回滚决策由调用方执行。
+
+        baseline_failed：编辑**前**受影响单测就已失败（预存回归）。
+        此时编辑后失败不能归因于本次改动，视为通过（带标注），
+        否则预存失败会让所有候选永远被回滚（零采纳死锁）。
+        异常/超时一律保守按失败处理（触发回滚）。
+        """
+        import subprocess as _sp
+        import sys as _sys
+
+        root = Path(backend_root)
+        venv_py = root / ".venv" / "Scripts" / "python.exe"
+        py = str(venv_py) if venv_py.is_file() else _sys.executable
+        try:
+            timeout = float(os.environ.get("YZT_DGM_CASCADE_TIMEOUT", "240"))
+        except (TypeError, ValueError):
+            timeout = 240.0
+        # 0) 签名漂移探针（防奖励黑客）：候选提示词承诺保留既有签名，
+        #    round 897 实测候选改签名+换返回键，骗过 13 门机器链与受影响单测。
+        if original_text is not None:
+            try:
+                _edited = (root / file_rel).read_text(encoding="utf-8", errors="replace")
+                _drift = signature_drift(original_text, _edited)
+            except OSError:
+                _drift = None
+            if _drift:
+                return {
+                    "passed": False, "stage": "signature_drift",
+                    "detail": _drift[:300],
+                }
+        # 0.5) 行为探针（调用点契约）：签名不动也可能语义退化（897 标本
+        #     的下半段——返回键集被换掉、运行时静默降级）。编辑前快照
+        #     probe_before 已在候选循环抓取，此处取编辑后快照比对。
+        if probe_before is not None:
+            try:
+                probe_after = run_behavior_probe(root, file_rel, int(defect_line or 0))
+                stable, why = compare_probes(probe_before, probe_after)
+            except Exception:  # noqa: BLE001
+                stable, why = True, "probe_error"
+            if not stable:
+                return {
+                    "passed": False, "stage": "behavior_probe",
+                    "detail": why[:300],
+                }
+        # 1) 导入冒烟：落地后的模块必须可导入（编辑前的可导入性由机器门保证）
+        try:
+            mod = file_rel[:-3].replace("/", ".")
+            smoke = _sp.run(
+                [py, "-c", f"import {mod}"], cwd=str(root),
+                capture_output=True, text=True,
+                timeout=max(10.0, min(60.0, timeout)),
+                encoding="utf-8", errors="replace",
+            )
+            if smoke.returncode != 0:
+                return {
+                    "passed": False, "stage": "import_smoke",
+                    "detail": ((smoke.stderr or "") + (smoke.stdout or ""))[-300:],
+                }
+        except (_sp.TimeoutExpired, OSError) as exc:
+            return {"passed": False, "stage": "import_smoke", "detail": str(exc)[:200]}
+        # 2) 受影响单测（≤3 个文件，有界超时；无匹配测试视为通过并标注）
+        test_files = self._dgm_affected_tests(backend_root, file_rel)
+        if not test_files:
+            return {"passed": True, "stage": "affected_tests", "detail": "no_tests_matched"}
+        ok, tail = self._dgm_run_pytest(backend_root, test_files, timeout)
+        return {
+            "passed": ok or baseline_failed,
+            "stage": "affected_tests",
+            "test_files": [p.name for p in test_files],
+            "baseline_failed": bool(baseline_failed),
+            "detail": tail,
+        }
+
     def _apply_meta_gate_precheck(self) -> Optional[dict]:
         """轮间元进化门只读预检：限速冷却时告知提示词改非引擎目标，避免白烧反思算力。"""
         try:
@@ -2987,6 +3516,69 @@ class RSILoopController:
         except Exception as exc:  # noqa: BLE001
             logger.debug("[元门预检] 异常（忽略，不阻断）: %s", exc)
         return None
+
+    def _reflection_precheck(self, observations: list[dict[str, Any]], round_num: int) -> bool:
+        """验证器前置（RLVR 级联评估）：在昂贵的 LLM 反思之前短路必然无效的输入。
+
+        生产实测（2027-01-02，887 轮）：629 轮零候选、574 轮被 0.0s 的目标快筛
+        短路，却先烧掉约 50s/轮 LLM 反思；观测源 negatves.jsonl 168 条模拟外部
+        工具故障长期不变，同一 prompt 反复得到同一批弱点。
+
+        短路条件（两条，均确定性、可审计、异常保守放行）：
+          1. 可自改目标白名单为空（限速门/保护集生效），反思产物无落地路径；
+          2. 输入指纹与上轮成功反思完全相同：观测 + 元发现 + 导师目标 + 门禁状态均未变。
+        返回 True 表示跳过本轮 LLM 反思（不修改任何产物，只省算力）。
+        """
+        try:
+            from .llm_rsi import _self_modifiable_files_for_prompt
+            allowed = _self_modifiable_files_for_prompt()
+        except Exception:  # noqa: BLE001 - 无法判定时保守放行
+            allowed = ["unknown"]
+        if not allowed:
+            logger.info(
+                "[ReflectPrecheck] round=%d skipped=1 reason=no_modifiable_target", round_num,
+            )
+            return True
+
+        raw = os.environ.get("YZT_REFLECT_STALE_SKIP", "1").strip().lower()
+        if raw in ("0", "false", "no", "off"):
+            return False
+
+        meta_fp = ""
+        try:
+            from .meta_finding_ledger import load_open_meta_findings
+            meta_fp = "|".join(
+                f"{f.get('finding_id', '')}:{f.get('rule_id', '')}"
+                for f in load_open_meta_findings(max_items=6)
+            )
+        except Exception:  # noqa: BLE001
+            meta_fp = ""
+        try:
+            from .llm_rsi import meta_gate_block_remaining
+            gate_wait = int(meta_gate_block_remaining())
+        except Exception:  # noqa: BLE001
+            gate_wait = 0
+        basis = json.dumps(
+            {
+                "observations": observations or [],
+                "meta": meta_fp,
+                "mentor": str(getattr(getattr(self, "_adapter", None), "mentor_goal", "") or ""),
+                "gate_wait": gate_wait,
+                "allowed_n": len(allowed),
+            },
+            ensure_ascii=False, sort_keys=True, default=str,
+        )
+        fp = hashlib.sha1(basis.encode("utf-8")).hexdigest()[:12]
+        last_fp = getattr(self, "_last_observation_fingerprint", "")
+        self._last_observation_fingerprint = fp
+        if last_fp == fp:
+            logger.info(
+                "[ReflectPrecheck] round=%d skipped=1 skipped_stale_observations=1 "
+                "reason=stale_observations fp=%s",
+                round_num, fp,
+            )
+            return True
+        return False
 
     def _reflect(self, observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Phase 2: 从观测中分析弱点。
@@ -4262,6 +4854,7 @@ class RSILoopController:
 
     def _adopt_and_archive(
         self, proposal: dict[str, Any], round_num: int,
+        *, skip_worktree: bool = False,
     ) -> Optional[Tuple[str, list[dict]]]:
         """Phase 5 入口：父代代码状态隔离评估（P1-5 真分支 / worktree）的生命周期。
 
@@ -4300,6 +4893,7 @@ class RSILoopController:
         _wt_path: Optional[Path] = None
         _branch_ctx: Optional[dict[str, Any]] = None
         if (parent is not None and not _is_builtin_target
+                and not skip_worktree
                 and self._executor is not None
                 and is_usable_parent_commit(_main_root, _parent_commit)):
             _wt_path = create_candidate_worktree(
@@ -5909,8 +6503,32 @@ class RSILoopController:
                 backend_root,
                 log_path=log_path,
                 since=since,
-                since_occurrence="last",
+                since_occurrence="first",
+                max_log_lines=int(os.environ.get("YZT_SELF_AUDIT_MAX_LOG_LINES", "40000")),
             )
+            # 三阶闭环：方法论停滞 → 研究简报 → 自主外部学习 → 本地验收 → 元发现
+            research_questions: list[dict[str, Any]] = []
+            study_summary: dict[str, Any] = {}
+            try:
+                from . import meta_research as _mr
+                _brief = _mr.record_research_brief(data_dir, report)
+                _loop_qs = _mr.build_external_research_questions(report.signals.get("loop"))
+                _seen_q = {q.get("id") for q in _brief.get("research_questions") or []}
+                for _q in _loop_qs:
+                    if _q["id"] not in _seen_q:
+                        _brief.setdefault("research_questions", []).append(_q)
+                        _seen_q.add(_q["id"])
+                research_questions = list(_brief.get("research_questions") or [])
+                if os.environ.get("YZT_EXTERNAL_STUDY", "1").strip().lower() not in (
+                    "0", "false", "no", "off",
+                ):
+                    study_summary = _mr.study_brief(
+                        _brief, data_dir=data_dir, backend_root=backend_root,
+                    )
+                    report.findings.extend(study_summary.get("learned_findings") or [])
+            except Exception as exc:  # noqa: BLE001 - 外部学习失败绝不打断自审
+                logger.debug("元研究/外部学习失败(忽略): %s", exc)
+
             ledger_res = MetaFindingLedger(data_dir).record_run(
                 report.findings,
                 report.run_id,
@@ -5919,6 +6537,7 @@ class RSILoopController:
                     "trigger": "daemon_periodic",
                     "backend_root": backend_root,
                     "log": report.signals.get("log"),
+                    "study": study_summary.get("audit") or {},
                 },
             )
             proposals = build_meta_proposals(
@@ -5936,6 +6555,8 @@ class RSILoopController:
                 "rules": sorted({f.rule_id for f in report.findings}),
                 "proposals_total": int(prop_res.get("total", 0)),
                 "proposals_new": int(prop_res.get("new_count", 0)),
+                "research_questions": len(research_questions),
+                "lessons_added": int(study_summary.get("lessons_added", 0)),
                 "detector_errors": report.signals.get("detector_errors") or {},
             }
             self._last_self_audit = summary

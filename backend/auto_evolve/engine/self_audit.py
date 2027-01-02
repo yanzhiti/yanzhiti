@@ -67,6 +67,11 @@ DEFAULT_THRESHOLDS: dict[str, Any] = {
     "unconsumed_min_features": 10,
     "unconsumed_max_ratio": 0.5,
     "quarantine_min_files": 100,
+    "methodology_min_attempts": 20,
+    "methodology_max_success_rate": 0.10,
+    "methodology_min_distinct_rejects": 2,
+    "posthoc_min_rejects": 10,
+    "posthoc_min_ratio": 0.60,
 }
 
 _ATTEMPT_RE = re.compile(r"落地: (\S+) → (.*)$")
@@ -176,6 +181,150 @@ def parse_frozen_verdicts(lines: Sequence[str]) -> dict[str, Any]:
         "neutral_ratio": round(counts["NEUTRAL"] / total, 3) if total else None,
         "coverage_min": min(coverages) if coverages else None,
         "coverage_max": max(coverages) if coverages else None,
+    }
+
+
+_LOOP_END_RE = re.compile(
+    r"RSI 循环第 (\d+) 轮结束: phase=(\S+) adopted=(\d+) improvement=([0-9.]+)"
+)
+_REFLECT_DONE_RE = re.compile(r"reflect\[([0-9.]+)s\] LLM反思完成")
+_QUICKSCREEN_RE = re.compile(r"\[目标快筛\] round=(\d+) 短路 (\d+) 条")
+_GATE_ADAPT_RE = re.compile(r"\[GateGovernor\] 自适应门限:")
+_OBS_STEP1_RE = re.compile(r"observe\[[0-9.]+s\] Step1 完成: (\d+) 条观测")
+_PRECHECK_SKIP_RE = re.compile(r"\[ReflectPrecheck\].*skipped=1")
+
+
+def parse_loop_events(lines: Sequence[str]) -> dict[str, Any]:
+    """解析主循环 Phase 1-5 遥测，补上 self_audit 对 `skipped_no_proposals` 的盲区。
+
+    旧版 ``parse_attempt_events`` 只解析 ``[yzt.engine.llm_rsi]`` 的落地尝试；
+    2027-01-02 生产 887 轮中 629 轮（71%）在 Phase 2/3 被短路、从未产生落地尝试，
+    导致二阶自审对最主要的算力浪费完全失明。本函数把 phase 分布、反思耗时、
+    快筛短路、观测停滞与门禁放宽全部纳入可审计信号（纯只读、确定性）。
+    """
+    phases: Counter[str] = Counter()
+    round_ends: list[tuple[int, str, int]] = []
+    reflect_by_round: dict[int, float] = {}
+    quickscreen_rounds = 0
+    quickscreen_proposals = 0
+    obs_counts: list[int] = []
+    gate_relaxations = 0
+    gate_threshold_changes = 0
+    prev_gate_params: dict[str, float] | None = None
+    precheck_skips = 0
+    cur_round: int | None = 1
+
+    for line in lines or []:
+        m = _LOOP_END_RE.search(line)
+        if m:
+            rnd, phase, adopted = int(m[1]), str(m[2]), int(m[3])
+            phases[phase] += 1
+            round_ends.append((rnd, phase, adopted))
+            # reflect[...] 日志不带轮号，轮结束后进入的是下一轮
+            cur_round = rnd + 1
+            continue
+        rm = _REFLECT_DONE_RE.search(line)
+        if rm:
+            try:
+                sec = float(rm[1])
+            except ValueError:
+                sec = 0.0
+            if cur_round is None:
+                # 反思日志先于轮结束；用最近一个轮次号或行内 round= 推断
+                rmd = re.search(r"round=(\d+)", line)
+                if rmd:
+                    cur_round = int(rmd[1])
+            if cur_round is not None:
+                reflect_by_round[cur_round] = reflect_by_round.get(cur_round, 0.0) + sec
+            continue
+        qm = _QUICKSCREEN_RE.search(line)
+        if qm:
+            quickscreen_rounds += 1
+            try:
+                quickscreen_proposals += int(qm[2])
+            except ValueError:
+                pass
+            continue
+        if "RSI 循环第" in line and "轮" in line:
+            rmd = re.search(r"RSI 循环第 (\d+) 轮", line)
+            if rmd:
+                cur_round = int(rmd[1])
+        if _GATE_ADAPT_RE.search(line):
+            params_m = re.search(r"\{([^{}]+)\}", line)
+            if params_m:
+                params: dict[str, float] = {}
+                for k, v in re.findall(r"'([a-z_]+)':\s*([0-9.]+)", params_m.group(1)):
+                    try:
+                        params[k] = float(v)
+                    except ValueError:
+                        pass
+                if params and prev_gate_params is not None and params != prev_gate_params:
+                    gate_threshold_changes += 1
+                    relaxed = any(
+                        params.get(k, prev_gate_params.get(k, 0.0)) > prev_gate_params.get(k, 0.0)
+                        for k in ("cc_tolerance", "cc_ratio", "arch_max_cc", "max_diff_lines")
+                    ) or any(
+                        params.get(k, prev_gate_params.get(k, 0.0)) < prev_gate_params.get(k, 0.0)
+                        for k in ("min_interval_sec", "max_per_day")
+                    )
+                    if relaxed:
+                        gate_relaxations += 1
+                if params:
+                    prev_gate_params = params
+        om = _OBS_STEP1_RE.search(line)
+        if om:
+            try:
+                obs_counts.append(int(om[1]))
+            except ValueError:
+                pass
+        if _PRECHECK_SKIP_RE.search(line):
+            precheck_skips += 1
+
+    # 统计连续相同的 Step1 观测条数（观测源停滞的代理指纹）
+    max_streak = 0
+    streak = 1
+    for i in range(1, len(obs_counts)):
+        if obs_counts[i] == obs_counts[i - 1]:
+            streak += 1
+        else:
+            streak = 1
+        if streak > max_streak:
+            max_streak = streak
+    if obs_counts:
+        max_streak = max(max_streak, 1)
+
+    # 日志截断时最后一轮的反思（映射为 last_rnd+1）尚无对应轮结束行，归入最后一轮
+    if round_ends and reflect_by_round:
+        last_rnd = round_ends[-1][0]
+        for key in [k for k in reflect_by_round if k > last_rnd]:
+            reflect_by_round[last_rnd] = reflect_by_round.get(last_rnd, 0.0) + reflect_by_round.pop(key)
+
+    # 被事后快筛作废的反思秒数：该轮 had quickscreen 且 phase=skipped_no_proposals
+    quickscreen_set = {int(m[1]) for m in _QUICKSCREEN_RE.finditer("\n".join(lines or []))}
+    wasted = 0.0
+    total_reflect = 0.0
+    for rnd, phase, _adopted in round_ends:
+        sec = float(reflect_by_round.get(rnd, 0.0))
+        total_reflect += sec
+        if rnd in quickscreen_set and phase == "skipped_no_proposals":
+            wasted += sec
+
+    rounds = len(round_ends)
+    return {
+        "rounds": rounds,
+        "phases": dict(phases),
+        "adopted_rounds": sum(1 for _r, _p, a in round_ends if a > 0),
+        "skipped_no_proposals": int(phases.get("skipped_no_proposals", 0)),
+        "skipped_no_weaknesses": int(phases.get("skipped_no_weaknesses", 0)),
+        "reflect_seconds_total": round(total_reflect, 1),
+        "wasted_reflect_seconds": round(wasted, 1),
+        "quickscreen_rounds": quickscreen_rounds,
+        "quickscreen_proposals": quickscreen_proposals,
+        "gate_relaxations": gate_relaxations,
+        "gate_threshold_changes": gate_threshold_changes,
+        "precheck_skips": precheck_skips,
+        "max_identical_observation_streak": max_streak,
+        "distinct_observation_signatures": len(set(obs_counts)),
     }
 
 
@@ -573,11 +722,14 @@ def run_self_audit(
     critical_modules: Sequence[str] | None = None,
     thresholds: dict[str, Any] | None = None,
     log_lines: Sequence[str] | None = None,
+    max_log_lines: int | None = None,
 ) -> AuditReport:
     """执行一次只读自审，返回发现与信号。任何检测器异常都不外抛。
 
-    ``since_occurrence="last"`` 时取日志中最后一次出现 ``since`` 的位置
-    （用于 daemon 续跑时以最近一次循环启动为窗口起点）。
+    ``since_occurrence="last"`` 时取日志中最后一次出现 ``since`` 的位置。
+    注意：daemon 续跑时该标记会重复出现，用 ``"last"`` 会把窗口反复截成
+    几行（实测只剩 4 条尝试），导致二阶自审对 865 轮吞吐坍缩失明；应优先
+    用 ``since_occurrence="first"`` 配合 ``max_log_lines`` 取有界尾部窗口。
     """
     th = dict(DEFAULT_THRESHOLDS)
     th.update(thresholds or {})
@@ -614,10 +766,14 @@ def run_self_audit(
             log_info["since_found"] = True
         else:
             log_info["since_found"] = False
+    if max_log_lines is not None and max_log_lines > 0 and len(lines) > max_log_lines:
+        lines = lines[-int(max_log_lines):]
+        log_info["truncated_tail"] = True
     log_info["lines_used"] = len(lines)
 
     events = parse_attempt_events(lines)
     frozen_verdicts = parse_frozen_verdicts(lines)
+    loop_events = parse_loop_events(lines)
 
     findings: list[MetaFinding] = []
     errors: dict[str, str] = {}
@@ -665,6 +821,35 @@ def run_self_audit(
             ),
         ),
     ]
+    # 三阶检测器：从吞吐率与拒绝结构发现「方法论代差 / 验证器错配」
+    by_outcome = dict(Counter(e.outcome for e in events))
+    by_rule = _counter_to_dict(Counter(e.rule for e in events if e.rule))
+    try:
+        from . import meta_research as _mr
+        detectors.append((
+            "methodology_gap",
+            lambda: _mr.detect_methodology_gap(
+                by_outcome, by_rule,
+                thresholds={
+                    "min_attempts": int(th["methodology_min_attempts"]),
+                    "max_success_rate": float(th["methodology_max_success_rate"]),
+                    "min_distinct_rejects": int(th["methodology_min_distinct_rejects"]),
+                    "posthoc_min_rejects": int(th["posthoc_min_rejects"]),
+                    "posthoc_min_ratio": float(th["posthoc_min_ratio"]),
+                },
+            ),
+        ))
+    except Exception as exc:  # noqa: BLE001
+        errors["methodology_gap_import"] = f"{type(exc).__name__}: {exc}"
+    # 三阶检测器（主循环盲区）：Phase 2/3 的反思空烧与观测停滞
+    try:
+        from . import meta_research as _mr2
+        detectors.append((
+            "loop_waste",
+            lambda: _mr2.detect_loop_waste(loop_events, thresholds=th),
+        ))
+    except Exception as exc:  # noqa: BLE001
+        errors["loop_waste_import"] = f"{type(exc).__name__}: {exc}"
     for name, fn in detectors:
         try:
             findings.extend(fn())
@@ -676,10 +861,15 @@ def run_self_audit(
         "log": log_info,
         "attempts": {
             "total": len(events),
-            "by_outcome": dict(Counter(e.outcome for e in events)),
-            "by_rule": _counter_to_dict(Counter(e.rule for e in events if e.rule)),
+            "by_outcome": by_outcome,
+            "by_rule": by_rule,
         },
+        "throughput": (
+            _mr.compute_throughput(by_outcome, by_rule)
+            if "methodology_gap_import" not in errors else {}
+        ),
         "frozen_verdicts": frozen_verdicts,
+        "loop": loop_events,
         "detector_errors": errors,
     }
     now = datetime.now(timezone.utc).astimezone()

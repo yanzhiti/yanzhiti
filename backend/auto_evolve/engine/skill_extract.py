@@ -207,7 +207,26 @@ class SkillFactory:
                 "name", "intent", "steps", "anti_patterns", "failure_examples",
                 "failure_count", "support", "confidence", "adopted", "ts",
             )})
-        return None
+        # 未命中已有 Skill 时，创建仅含反模式的占位 Skill，
+        # 使后续探索能感知该意图的失败历史，避免重复踩坑
+        placeholder = {
+            "name": name,
+            "intent": intent,
+            "steps": steps,
+            "anti_patterns": anti_patterns,
+            "failure_examples": [rec],
+            "failure_count": 1,
+            "support": 0,
+            "confidence": 0.0,
+            "adopted": False,
+            "ts": rec["ts"],
+        }
+        self._skill.append(placeholder)
+        logger.info("失败轨迹新建占位 Skill name=%s patterns=%s", name, anti_patterns)
+        return Skill(**{k: placeholder[k] for k in (
+            "name", "intent", "steps", "anti_patterns", "failure_examples",
+            "failure_count", "support", "confidence", "adopted", "ts",
+        )})
 
     def _distill(self, intent: str) -> Optional[Skill]:
         """对意图做聚类提炼，产出 Skill（若置信度达标）。"""

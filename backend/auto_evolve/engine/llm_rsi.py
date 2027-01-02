@@ -4403,7 +4403,14 @@ class EvolutionExecutor:
 
         import os
         project_root = self._project_root()
-        candidates = self._self_modifiable_files()
+        # 与 select_code_target 共用同一份宪法保护过滤，防止 Phase1 自选目标
+        # 绕过前置拦截、在 LLM 生成完整补丁后才被 M-CONSTITUTION 事后拒绝。
+        try:
+            from .target_localization import filter_protected_targets
+            candidates = filter_protected_targets(self._self_modifiable_files())
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("宪法目标前置过滤跳过(%s)", exc)
+            candidates = self._self_modifiable_files()
         if not candidates:
             return "无可修改的自身源文件"
 
@@ -4574,6 +4581,13 @@ class EvolutionExecutor:
         现在按「排除超大文件 → 排除冷却目标 → 按轮次确定性轮换」选取。
         返回空串表示无可降级候选。
         """
+        # 入口先过一遍宪法保护过滤（调用方可能传入未过滤清单），
+        # 避免下面的 `rel in candidates` 短路放行受保护目标。
+        try:
+            from .target_localization import filter_protected_targets
+            candidates = filter_protected_targets(candidates)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("降级目标宪法过滤跳过(%s)", exc)
         if rel in candidates:
             return rel
         if not candidates:

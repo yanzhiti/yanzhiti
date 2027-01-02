@@ -176,7 +176,7 @@ class MetaFindingLedger:
                 "run_id": run_id,
                 "new_ids": [e["finding_id"] for e in new_entries],
                 "new_count": len(new_entries),
-                "total": len(items),
+                "total": len(existing) + len(new_entries),
             }
 
     @staticmethod
