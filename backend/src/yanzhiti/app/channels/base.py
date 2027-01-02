@@ -555,6 +555,12 @@ class BaseChannel(ABC):
 
         # 入口治理：消息级 trace（复用 inbox_trace_store）+ 身份映射注记。
         # 错误隔离：治理设施自身失败绝不阻断消息主链路。
+        # chat_id 写到 request 上供深链使用（/chat/{chat_id} 直达）。
+        try:
+            setattr(request, "chat_id", chat.id)
+        except Exception:
+            pass
+        _ws_dir = getattr(self._workspace, "workspace_dir", None)
         trace_id: Optional[str] = None
         gov_status = "completed"
         try:
@@ -564,8 +570,15 @@ class BaseChannel(ABC):
                 session_id,
                 user_id,
                 preview=self._extract_query_from_payload(payload),
+                workspace_dir=_ws_dir,
             )
-            _gov.annotate_request(request, trace_id, channel_id, user_id)
+            _gov.annotate_request(
+                request,
+                trace_id,
+                channel_id,
+                user_id,
+                workspace_dir=_ws_dir,
+            )
         except Exception:
             logger.debug("entry governance begin failed", exc_info=True)
 

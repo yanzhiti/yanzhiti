@@ -121,18 +121,27 @@ class TestChannelGuard:
 class TestDeepLink:
     def test_no_base_url_returns_empty(self, monkeypatch: Any) -> None:
         monkeypatch.delenv("YANZHITI_WEB_BASE_URL", raising=False)
-        assert build_deep_link("wecom:u1") == ""
+        assert build_deep_link(chat_id="c-1") == ""
 
-    def test_link_escapes_session_id(self, monkeypatch: Any) -> None:
+    def test_no_chat_id_returns_empty(self, monkeypatch: Any) -> None:
+        monkeypatch.setenv("YANZHITI_WEB_BASE_URL", "http://127.0.0.1:8555")
+        assert build_deep_link(chat_id="") == ""
+        assert build_deep_link() == ""
+
+    def test_link_format_matches_frontend_route(
+        self,
+        monkeypatch: Any,
+    ) -> None:
+        # 前端路由为 /chat/{chat_id}，与侧边栏 navigate 一致
         monkeypatch.setenv("YANZHITI_WEB_BASE_URL", "http://127.0.0.1:8555/")
-        link = build_deep_link("wecom:group:123")
-        assert link == "http://127.0.0.1:8555/?session=wecom%3Agroup%3A123"
+        link = build_deep_link(chat_id="abc-123")
+        assert link == "http://127.0.0.1:8555/chat/abc-123"
         assert get_web_base_url() == "http://127.0.0.1:8555"
 
     def test_append_deep_link(self) -> None:
-        text = append_deep_link("答案正文", "http://x/?session=1")
+        text = append_deep_link("答案正文", "http://x/chat/1")
         assert text.startswith("答案正文")
-        assert "http://x/?session=1" in text
+        assert "http://x/chat/1" in text
 
     def test_append_without_link_noop(self) -> None:
         assert append_deep_link("正文", "") == "正文"
@@ -190,10 +199,13 @@ class TestEntryGovernance:
         await gov.finalize_message_trace(None)  # 不应抛出
 
     def test_annotate_request(self, tmp_path: Any) -> None:
+        from yanzhiti.app.channels.entry_governance import get_identity_mapper
+
         gov = self._gov(tmp_path)
-        gov.identity.map_user("wecom", "u1", "acct-a")
+        get_identity_mapper(tmp_path).map_user("wecom", "u1", "acct-a")
         req = SimpleNamespace(metadata={"existing": 1})
-        gov.annotate_request(req, "trace-1", "wecom", "u1")
+        gov.annotate_request(req, "trace-1", "wecom", "u1",
+                             workspace_dir=tmp_path)
         assert req.metadata["trace_id"] == "trace-1"
         assert req.metadata["web_account"] == "acct-a"
         assert req.metadata["existing"] == 1
@@ -201,17 +213,33 @@ class TestEntryGovernance:
     def test_annotate_request_no_metadata_attr(self, tmp_path: Any) -> None:
         gov = self._gov(tmp_path)
         req = SimpleNamespace()
-        gov.annotate_request(req, "trace-2", "wecom", "unknown-user")
+        gov.annotate_request(req, "trace-2", "wecom", "unknown-user",
+                             workspace_dir=tmp_path)
         assert req.metadata.get("trace_id") == "trace-2"
         assert "web_account" not in req.metadata
 
-    def test_augment_send_meta(self, tmp_path: Any, monkeypatch: Any) -> None:
+    def test_augment_send_meta_uses_chat_id(
+        self,
+        tmp_path: Any,
+        monkeypatch: Any,
+    ) -> None:
+        monkeypatch.setenv("YANZHITI_WEB_BASE_URL", "http://127.0.0.1:8555")
+        gov = self._gov(tmp_path)
+        req = SimpleNamespace(session_id="wecom:u1", chat_id="chat-uuid-9")
+        meta = gov.augment_send_meta(req, {"session_webhook": "http://wh"})
+        assert meta["deep_link"] == "http://127.0.0.1:8555/chat/chat-uuid-9"
+        assert meta["session_webhook"] == "http://wh"
+
+    def test_augment_send_meta_no_chat_id(
+        self,
+        tmp_path: Any,
+        monkeypatch: Any,
+    ) -> None:
         monkeypatch.setenv("YANZHITI_WEB_BASE_URL", "http://127.0.0.1:8555")
         gov = self._gov(tmp_path)
         req = SimpleNamespace(session_id="wecom:u1")
-        meta = gov.augment_send_meta(req, {"session_webhook": "http://wh"})
-        assert meta["deep_link"].startswith("http://127.0.0.1:8555/?session=")
-        assert meta["session_webhook"] == "http://wh"
+        meta = gov.augment_send_meta(req, {})
+        assert "deep_link" not in meta
 
     def test_augment_send_meta_without_env(
         self,
@@ -220,9 +248,58 @@ class TestEntryGovernance:
     ) -> None:
         monkeypatch.delenv("YANZHITI_WEB_BASE_URL", raising=False)
         gov = self._gov(tmp_path)
-        meta = gov.augment_send_meta(SimpleNamespace(session_id="s"), {})
+        meta = gov.augment_send_meta(
+            SimpleNamespace(session_id="s", chat_id="c"),
+            {},
+        )
         assert "deep_link" not in meta
 
     def test_augment_send_meta_none_meta(self, tmp_path: Any) -> None:
         gov = self._gov(tmp_path)
         assert gov.augment_send_meta(SimpleNamespace(session_id=""), None) == {}
+
+
+# =============================================================================
+# workspace 级 IdentityMapper 缓存
+# =============================================================================
+class TestIdentityMapperCache:
+    def test_same_dir_same_instance(self, tmp_path: Any) -> None:
+        from yanzhiti.app.channels.entry_governance import get_identity_mapper
+
+        a = get_identity_mapper(tmp_path)
+        b = get_identity_mapper(str(tmp_path))
+        assert a is b
+
+    def test_different_dir_different_instance(self, tmp_path: Any) -> None:
+        from yanzhiti.app.channels.entry_governance import get_identity_mapper
+
+        a = get_identity_mapper(tmp_path / "ws1")
+        b = get_identity_mapper(tmp_path / "ws2")
+        assert a is not b
+
+    def test_workspace_scoped_isolation(self, tmp_path: Any) -> None:
+        from yanzhiti.app.channels.entry_governance import get_identity_mapper
+
+        ws1 = get_identity_mapper(tmp_path / "ws1")
+        ws2 = get_identity_mapper(tmp_path / "ws2")
+        ws1.map_user("wecom", "u1", "acct-1")
+        assert ws1.resolve("wecom", "u1") == "acct-1"
+        assert ws2.resolve("wecom", "u1") is None
+
+    def test_governance_uses_workspace_mapper(self, tmp_path: Any) -> None:
+        from yanzhiti.app.channels.entry_governance import (
+            ChannelGuard,
+            EntryGovernance,
+            IdentityMapper,
+            get_identity_mapper,
+        )
+
+        gov = EntryGovernance(
+            identity=IdentityMapper(base_dir=tmp_path / "default"),
+            guard=ChannelGuard(enabled=True),
+        )
+        ws_dir = tmp_path / "ws-real"
+        get_identity_mapper(ws_dir).map_user("wecom", "u1", "acct-ws")
+        req = SimpleNamespace(metadata={})
+        gov.annotate_request(req, "t", "wecom", "u1", workspace_dir=ws_dir)
+        assert req.metadata["web_account"] == "acct-ws"

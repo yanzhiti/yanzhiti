@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Form } from "@/components/ui";
 import { Badge, Button, Space } from "@/components/ui";
-import { SafetyOutlined, AuditOutlined } from "@/components/ui/icons";
+import { SafetyOutlined, AuditOutlined, LinkOutlined } from "@/components/ui/icons";
 import { useTranslation } from "react-i18next";
 import api from "../../../api";
 import {
@@ -9,6 +9,7 @@ import {
   ChannelDrawer,
   AccessControlDrawer,
   PendingApprovalsDrawer,
+  IdentityMapDrawer,
   useChannels,
   getChannelLabel,
   type ChannelKey,
@@ -31,6 +32,7 @@ function ChannelsPage() {
   const [activeKey, setActiveKey] = useState<ChannelKey | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [aclDrawerOpen, setAclDrawerOpen] = useState(false);
+  const [idMapDrawerOpen, setIdMapDrawerOpen] = useState(false);
   const [pendingDrawerOpen, setPendingDrawerOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -177,6 +179,12 @@ function ChannelsPage() {
               >
                 {t("channels.manageAccessControl")}
               </Button>
+              <Button
+                icon={<LinkOutlined />}
+                onClick={() => setIdMapDrawerOpen(true)}
+              >
+                {t("channels.identityMapping")}
+              </Button>
             </Space>
           }
         />
@@ -212,6 +220,10 @@ function ChannelsPage() {
       <AccessControlDrawer
         open={aclDrawerOpen}
         onClose={() => setAclDrawerOpen(false)}
+      />
+      <IdentityMapDrawer
+        open={idMapDrawerOpen}
+        onClose={() => setIdMapDrawerOpen(false)}
       />
       <PendingApprovalsDrawer
         open={pendingDrawerOpen}

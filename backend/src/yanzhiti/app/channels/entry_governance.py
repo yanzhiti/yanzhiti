@@ -152,6 +152,65 @@ class IdentityMapper:
                 )
         return out
 
+    def remove_user(self, channel: str, im_user_id: str) -> Optional[str]:
+        """解除单条映射，返回解绑前的 web_account（未绑过返回 None）。
+
+        幂等：重复解绑同一身份，第二次起返回 None。
+        """
+        key = self._key(channel, im_user_id)
+        with self._lock:
+            mappings = dict(self._load())
+            entry = mappings.get(key)
+            if not entry:
+                return None
+            previous = entry.get("web_account")
+            del mappings[key]
+            self._save(mappings)
+        return previous
+
+    def remove_account(self, web_account_id: str) -> List[Dict[str, str]]:
+        """解除某 Web 账号名下的全部映射，返回被移除的身份列表。"""
+        with self._lock:
+            mappings = dict(self._load())
+            removed = [
+                {
+                    "channel": entry.get("channel", ""),
+                    "im_user_id": entry.get("im_user_id", ""),
+                }
+                for entry in mappings.values()
+                if entry.get("web_account") == web_account_id
+            ]
+            if not removed:
+                return []
+            keys = {
+                self._key(item["channel"], item["im_user_id"])
+                for item in removed
+            }
+            for key in keys:
+                del mappings[key]
+            self._save(mappings)
+        return removed
+
+
+# workspace 级 IdentityMapper 缓存（与 access_control 的 _stores 同款做法：
+# 映射数据按 agent workspace 隔离，避免多 agent 场景下 workspace 错配）
+_identity_mappers: Dict[str, IdentityMapper] = {}
+_identity_mappers_lock = threading.Lock()
+
+
+def get_identity_mapper(
+    workspace_dir: Optional[Path | str] = None,
+) -> IdentityMapper:
+    """取（或创建）某个 workspace 目录对应的 IdentityMapper。
+
+    ``workspace_dir`` 为空时回退到 WORKING_DIR（单 workspace 部署）。
+    """
+    key = str(Path(workspace_dir or WORKING_DIR).resolve())
+    with _identity_mappers_lock:
+        if key not in _identity_mappers:
+            _identity_mappers[key] = IdentityMapper(base_dir=Path(key))
+        return _identity_mappers[key]
+
 
 # ---------------------------------------------------------------------------
 # 2. 入口防护：幂等去重 + 滑动窗口限流
@@ -284,12 +343,17 @@ def get_web_base_url() -> str:
     return os.getenv("YANZHITI_WEB_BASE_URL", "").rstrip("/")
 
 
-def build_deep_link(session_id: str) -> str:
-    """构造网页端会话直达链接。session_id 含 ':' 等字符需转义。"""
+def build_deep_link(session_id: str = "", chat_id: str = "") -> str:
+    """构造网页端会话直达链接。
+
+    优先用 chat_id（前端路由为 ``/chat/{chat_id}``，与侧边栏跳转
+    navigate("/chat/{session.id}") 完全一致）；chat_id 为空时
+    返回空串（避免产出前端无法解析的链接）。
+    """
     base = get_web_base_url()
-    if not base or not session_id:
+    if not base or not chat_id:
         return ""
-    return f"{base}/?session={quote(session_id, safe='')}"
+    return f"{base}/chat/{quote(chat_id, safe='')}"
 
 
 def append_deep_link(text: str, deep_link: str) -> str:
@@ -349,6 +413,7 @@ class EntryGovernance:
         session_id: str,
         user_id: str,
         preview: str = "",
+        workspace_dir: Optional[Path | str] = None,
     ) -> Optional[str]:
         """创建 IM 消息 trace，返回 run_id（trace_id）。失败返回 None。"""
         try:
@@ -362,7 +427,11 @@ class EntryGovernance:
                     "channel": channel,
                     "session_id": session_id,
                     "user_id": user_id,
-                    "web_account": self.identity.resolve(channel, user_id),
+                    "web_account": self.resolve_identity(
+                        channel,
+                        user_id,
+                        workspace_dir,
+                    ),
                     "preview": _normalize_text(preview)[:120],
                 },
             )
@@ -387,8 +456,30 @@ class EntryGovernance:
             logger.debug("finalize_message_trace failed", exc_info=True)
 
     # -- 请求 / send_meta 注记（base 挂钩，同步） ---------------------------
-    def annotate_request(self, request: Any, trace_id: Optional[str],
-                         channel: str, user_id: str) -> None:
+    def resolve_identity(
+        self,
+        channel: str,
+        user_id: str,
+        workspace_dir: Optional[Path | str] = None,
+    ) -> Optional[str]:
+        """按 workspace 目录解析 IM 用户对应的 Web 账号。"""
+        try:
+            return get_identity_mapper(workspace_dir).resolve(
+                channel,
+                user_id,
+            )
+        except Exception:
+            logger.debug("resolve_identity failed", exc_info=True)
+            return None
+
+    def annotate_request(
+        self,
+        request: Any,
+        trace_id: Optional[str],
+        channel: str,
+        user_id: str,
+        workspace_dir: Optional[Path | str] = None,
+    ) -> None:
         """把 trace_id / web_account 写入 request.metadata。异常吞掉。"""
         try:
             meta = getattr(request, "metadata", None)
@@ -396,7 +487,11 @@ class EntryGovernance:
                 meta = {}
             if trace_id:
                 meta["trace_id"] = trace_id
-            web_account = self.identity.resolve(channel, user_id)
+            web_account = self.resolve_identity(
+                channel,
+                user_id,
+                workspace_dir,
+            )
             if web_account:
                 meta["web_account"] = web_account
             try:
@@ -411,11 +506,15 @@ class EntryGovernance:
         request: Any,
         send_meta: Optional[Dict[str, Any]],
     ) -> Dict[str, Any]:
-        """往 send_meta 注入 deep_link（网页直达链接）。"""
+        """往 send_meta 注入 deep_link（网页端 /chat/{chat_id} 直达链接）。
+
+        chat_id 由 ``_consume_with_tracker`` 在会话注册后写进
+        ``request.chat_id``；没有 chat_id 就不加链接。
+        """
         meta = dict(send_meta or {})
         try:
-            session_id = str(getattr(request, "session_id", "") or "")
-            link = build_deep_link(session_id)
+            chat_id = str(getattr(request, "chat_id", "") or "")
+            link = build_deep_link(chat_id=chat_id)
             if link:
                 meta["deep_link"] = link
         except Exception:

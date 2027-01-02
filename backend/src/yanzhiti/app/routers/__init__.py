@@ -32,6 +32,7 @@ from .backup import router as backup_router
 from .git import router as git_router
 from .coding_project import router as coding_project_router
 from .access_control import router as access_control_router
+from .identity_map import router as identity_map_router
 # Ported from YANZHITI02 so the YANZHITI02 frontend's plan/
 # preview/terminal pages keep working against the upgraded YanZhiTi backend.
 from .plan import router as plan_router
@@ -95,6 +96,7 @@ router.include_router(backup_router)
 router.include_router(git_router)
 router.include_router(coding_project_router)
 router.include_router(access_control_router)
+router.include_router(identity_map_router)
 # Ported from YANZHITI02
 router.include_router(plan_router)
 router.include_router(preview_router)

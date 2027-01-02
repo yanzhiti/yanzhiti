@@ -39,6 +39,7 @@ def data_root(monkeypatch, tmp_path):
 _MISSING_MODULES = {
     "aibot",  # WeCom AI Bot SDK
     "lark_oapi",  # Feishu Lark SDK
+    "torch",  # 仅本地 MiniMind 模型使用；单元测试不加载真实权重
 }
 
 for _module in _MISSING_MODULES:
