@@ -96,16 +96,14 @@ class CostTracker:
     # ---------- 读取 ----------
 
     def recent(self, n: int = 10):
-        """Return last n records; if none exist, return a synthetic zero-cost
-        placeholder so callers always have a valid baseline for exploration."""
+        """Return the last n records ([] when nothing has been recorded yet).
+
+        旧实现在空记录时想造一条「零成本占位」记录，但用的是不存在的字段名
+        （model_name / cost / timestamp=float）——CostRecord 没有这些 kwarg，
+        一调用就 TypeError。调用方（/rsi/costs）自己会处理空列表。
+        """
         if not self._records:
-            return [CostRecord(
-                model_name=self.model_name,
-                prompt_tokens=0,
-                completion_tokens=0,
-                cost=0.0,
-                timestamp=0.0,
-            )]
+            return []
         return self._records[-n:]
 
     def summary(self) -> dict[str, Any]:
