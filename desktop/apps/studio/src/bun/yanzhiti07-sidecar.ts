@@ -518,6 +518,13 @@ export class Yanzhiti07Sidecar {
     }
   }
 
+  /** 单次探测请求的超时：YANZHITI07_PROBE_REQUEST_TIMEOUT_MS 可覆盖（重负载下
+   *  冷启动后的首个 /api/rsi/status 可能 >15s，固定 15s 会把正常后端判成不可用）。 */
+  private probeRequestTimeout(): number {
+    const v = Number(this.deps.env.YANZHITI07_PROBE_REQUEST_TIMEOUT_MS);
+    return Number.isFinite(v) && v > 0 ? v : this.deps.probeRequestTimeoutMs;
+  }
+
   private async probeHealth(port: number): Promise<HttpProbeResult> {
     // 07 公开探活：/api/healthz 聚合端点，/api/health 为公开路径兼容（部分版本未注册）。
     let last: HttpProbeResult = { ok: false, status: null, body: null, error: "probe_failed" };
@@ -525,7 +532,7 @@ export class Yanzhiti07Sidecar {
       last = await this.httpJsonGet(
         `http://127.0.0.1:${port}${path}`,
         { Accept: "application/json" },
-        this.deps.probeRequestTimeoutMs,
+        this.probeRequestTimeout(),
       );
       this.lastProbeAtValue = this.deps.now();
       if (last.ok) return last;
@@ -797,7 +804,7 @@ export class Yanzhiti07Sidecar {
     const result = await this.httpJsonGet(
       `http://127.0.0.1:${this.portValue}/api/rsi/status`,
       headers,
-      this.deps.probeRequestTimeoutMs,
+      this.probeRequestTimeout(),
     );
     const data =
       result.body !== null && typeof result.body === "object" && !Array.isArray(result.body)

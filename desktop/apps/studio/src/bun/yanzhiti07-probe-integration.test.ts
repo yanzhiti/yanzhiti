@@ -104,6 +104,7 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     "YANZHITI07_PYTHON",
     "YANZHITI07_PORT",
     "YANZHITI07_PROBE_DEADLINE_MS",
+    "YANZHITI07_PROBE_REQUEST_TIMEOUT_MS",
   ];
 
   beforeAll(async () => {
@@ -152,6 +153,7 @@ describe("yanzhiti07Probe 跨栈集成（control-server + RPC helper + 真实 ME
     process.env.YANZHITI07_PORT = String(await findFreePort());
     // 并行跑其他测试/重负载时，合并后端冷启动可能超过默认 45s；测试内放宽到 120s。
     process.env.YANZHITI07_PROBE_DEADLINE_MS = "120000";
+    process.env.YANZHITI07_PROBE_REQUEST_TIMEOUT_MS = "60000";
 
     const started = await setYanzhiti07SidecarEnabled(true);
     expect(started.ok).toBe(true);
