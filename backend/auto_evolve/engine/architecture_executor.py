@@ -102,34 +102,55 @@ class ImportGraph:
         """返回 file_path 中 import 的模块列表。"""
         return list(self._imports.get(file_path, []))
 
-    def remove_import_line(self, file_path: str, module_name: str) -> bool:
-        """Remove an import of module_name from file_path."""
+    def remove_import_line(self, file_path: str, module_name: str) -> Optional[Dict[str, str]]:
+        """Build a full-text edit that drops the import of module_name.
+
+        返回 ``{"file_path", "old_text", "new_text"}``（整文件文本，diff 模式），
+        找不到该 import 返回 None。**不落盘** —— 调用方（BlueprintTranslator）
+        要用 ``edit["old_text"]`` 组 FileEdit；早前改成「就地写盘 + 返回 bool」
+        后所有调用点都会 TypeError: 'bool' object is not subscriptable。
+        """
         path = Path(file_path)
+        if not path.is_absolute():
+            # 调用方传的是 dependents_of() 给的相对路径（相对项目根）。
+            path = self.root / path
         if not path.exists():
-            return False
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            return None
+        old_text = path.read_text(encoding="utf-8")
         new_lines = []
         removed = False
-        for line in lines:
+        for line in old_text.splitlines(keepends=True):
             stripped = line.strip()
             if stripped.startswith("import ") or stripped.startswith("from "):
                 if module_name in stripped:
                     removed = True
                     continue
             new_lines.append(line)
-        if removed:
-            path.write_text("".join(new_lines), encoding="utf-8")
-        return removed
+        if not removed:
+            return None
+        return {
+            "file_path": file_path,
+            "old_text": old_text,
+            "new_text": "".join(new_lines),
+        }
 
-    def replace_import_line(self, file_path: str, old_module: str, new_module: str) -> bool:
-        """Replace an import of old_module with new_module in file_path."""
+    def replace_import_line(self, file_path: str, old_module: str,
+                            new_module: str) -> Optional[Dict[str, str]]:
+        """Build a full-text edit that retargets an import of old_module → new_module.
+
+        返回 ``{"file_path", "old_text", "new_text"}``；找不到该 import 返回 None。
+        不落盘（与 remove_import_line 同一契约，调用方按 dict 取 old_text/new_text）。
+        """
         path = Path(file_path)
+        if not path.is_absolute():
+            # 调用方传的是 dependents_of() 给的相对路径（相对项目根）。
+            path = self.root / path
         if not path.exists():
-            return False
-        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            return None
+        old_text = path.read_text(encoding="utf-8")
         new_lines = []
         replaced = False
-        for line in lines:
+        for line in old_text.splitlines(keepends=True):
             stripped = line.strip()
             if stripped.startswith("import ") or stripped.startswith("from "):
                 if old_module in stripped:
@@ -146,9 +167,13 @@ class ImportGraph:
                     replaced = True
                     continue
             new_lines.append(line)
-        if replaced:
-            path.write_text("".join(new_lines), encoding="utf-8")
-        return replaced
+        if not replaced:
+            return None
+        return {
+            "file_path": file_path,
+            "old_text": old_text,
+            "new_text": "".join(new_lines),
+        }
 
 
 # ─── 编辑操作数据结构 ─────────────────────────────────────────
