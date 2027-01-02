@@ -182,26 +182,37 @@ def test_semantic_injection_failure_after_write_rolls_back(tmp_path, monkeypatch
                 if r.get("status") == "wiring_task_completed" and r.get("wired")]
 
 
-def test_ambiguous_entry_falls_back_to_helper_with_reason(tmp_path, monkeypatch):
+def test_ambiguous_entry_is_not_faked_as_wired(tmp_path, monkeypatch):
+    """入口不唯一（alpha/beta 两个公开函数）时不许瞎猜入口。
+
+    P5-C 当年期望「helper_append 之后直接判 wired」；但 P6-BT 之后
+    ``_is_production_referenced`` 会把 ``_call_evolved_<name>`` 包装体整段剥掉
+    （没人调用的死包装不得冒充生产接线），所以只追加包装这条路径**不可能**
+    变成 wired。现在的契约是：回滚、留 pending、把尝试次数记一笔，等人工接线。
+    """
     name = "p5c_ambig"
     root, queue, ledger, target, task_id = _setup_live(tmp_path, monkeypatch, name)
 
-    def make_ambiguous():
-        src = (
-            "# -*- coding: utf-8 -*-\n"
-            "def alpha():\n    return 1\n\n"
-            "def beta():\n    return 2\n"
-        )
-        return src
-
-    target.write_text(make_ambiguous(), encoding="utf-8")
+    ambiguous_src = (
+        "# -*- coding: utf-8 -*-\n"
+        "def alpha():\n    return 1\n\n"
+        "def beta():\n    return 2\n"
+    )
+    target.write_text(ambiguous_src, encoding="utf-8")
     monkeypatch.setattr(we, "_run_pytest", lambda *a, **k: (True, "ok"))
-    # mark_resolved requires real wired grep; point observed files at temp tree
-    # (already monkeypatched ff reference). Run executor.
+
     res = we.run_pending(max_tasks=1, root=root)
     item = res["processed"][0]
-    assert item["outcome"] == "wired", item
-    assert item["injection_mode"] == "helper_append", item
-    assert item["fallback_reason"] == "ambiguous_entry", item
-    assert f"def _call_evolved_{name}(" in target.read_text(encoding="utf-8")
-    assert "P5C-SEMANTIC-WIRING" not in target.read_text(encoding="utf-8")
+    assert item["outcome"] == "failed", item
+    assert "mark_resolved_not_wired" in item["reason"], item
+    assert item["wired"] is False
+
+    # 回滚：没留下没人调用的 _call_evolved_* 包装，也没动别的代码。
+    assert target.read_text(encoding="utf-8") == ambiguous_src
+    assert f"_call_evolved_{name}" not in target.read_text(encoding="utf-8")
+
+    qrow = {r["task_id"]: r for r in _read_rows(queue)}[task_id]
+    assert qrow["status"] == "pending"
+    assert qrow["wiring_attempts"] == 1
+    assert not [r for r in _read_rows(ledger)
+                if r.get("status") == "wiring_task_completed" and r.get("wired")]
