@@ -41,9 +41,11 @@ def port_open(port: int) -> bool:
 
 def snapshot(root: Path) -> dict[str, str]:
     out: dict[str, str] = {}
+    # 注意：不扫 auto_evolve/engine/data —— 那是 RSI daemon 持续写入的运行时
+    # 数据（心跳/账本/日志），守护在跑时前后快照必然不同，会把「探针自己不写
+    # 业务数据」的判据恒判 False。探针要守的是源码/网关代码不被改。
     targets = [
         root / "src",
-        root / "auto_evolve" / "engine" / "data",
         root / "dual_model_gateway",
     ]
     for base in targets:
@@ -165,10 +167,13 @@ def main(report_override: str | None = None) -> int:
             steps["health_legacy"] = {"status": None, "ok": False, "error": str(exc)}
 
         t_rsi = time.time()
+        # 首次 /api/rsi/status 会同步做一次 RSI LLM 端点探活（不可达时最长 3×10s），
+        # 所以默认给 60s；可用 YZT_PROBE_RSI_TIMEOUT 覆盖。
+        _rsi_timeout = float(os.environ.get("YZT_PROBE_RSI_TIMEOUT", "60") or 60)
         st, body = get_json(
             f"http://127.0.0.1:{port}/api/rsi/status",
             headers={"Accept": "application/json", "X-Yanzhiti07-Bridge": "m1-probe"},
-            timeout=15,
+            timeout=_rsi_timeout,
         )
         rsi_elapsed_ms = round((time.time() - t_rsi) * 1000, 1)
         steps["rsi_status"] = {
