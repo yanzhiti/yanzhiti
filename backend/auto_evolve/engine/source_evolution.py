@@ -1328,6 +1328,13 @@ class SourceCodeEvolutionExecutor:
         """
         if self._failure_ledger is None:
             return
+        # 瞬态门（速率限制）与目标缺陷无关，不写失败账本，避免污染目标冷却与失败统计。
+        if "元进化门[M-RATE-LIMIT]" in (error_detail or ""):
+            logger.info(
+                "[SourceEvolution] 跳过瞬态门失败记账: %s",
+                (error_detail or "")[:120],
+            )
+            return
         try:
             action = "code_edit"
             if description:

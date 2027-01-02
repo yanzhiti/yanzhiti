@@ -3575,12 +3575,29 @@ def _discard_rejected_artifacts(
     sys.modules.pop(f"auto_evolve.engine.features.feat_{name}", None)
 
 
+def _write_sweep_dryrun_report(pending: List[dict]) -> None:
+    """把 dry-run 的待隔离清单写入 data 目录（失败静默，不影响主流程）。"""
+    try:
+        out = Path(LEDGER).parent / "orphan_sweep_dryrun.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({
+            "ts": time.time(),
+            "count": len(pending),
+            "would_quarantine": pending,
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("[FeatureFoundry] dry-run 报告写入失败: %s", exc)
+
+
 def sweep_orphans(feature_dir: Optional[Path] = None,
                   test_dir: Optional[Path] = None,
                   ledger_path: Optional[Path] = None,
-                  names: Optional[List[str]] = None) -> List[str]:
+                  names: Optional[List[str]] = None,
+                  apply: bool = False) -> List[str]:
     """把账本外/仅 rejected 登记的能力文件移到 `_quarantine/`，写 status=swept。
 
+    元提案 mp-f575755e42a6：**默认 dry-run（apply=False）**，只返回待隔离清单并写
+    ``orphan_sweep_dryrun.json``；显式 ``apply=True`` 才真正移动文件与记账。
     ``names`` 可限定只清理某些能力（便于测试/手动演示）。成对的测试文件一并移走。
     绝不直接删除；放行依据**账本记录**：有 ``adopted`` / ``seeded`` / 任何 ``wiring*``
     记录的能力一律不清扫；账本仅 rejected 或根本没有登记行的遗留文件会被隔离。
@@ -3591,6 +3608,7 @@ def sweep_orphans(feature_dir: Optional[Path] = None,
     keep = _keep_capability_names(rows)
     quar = fdir / "_quarantine"
     swept: List[str] = []
+    pending: List[dict] = []
     if not fdir.is_dir():
         return swept
     for path in sorted(fdir.glob("feat_*.py")):
@@ -3603,6 +3621,12 @@ def sweep_orphans(feature_dir: Optional[Path] = None,
             logger.info("[FeatureFoundry] 跳过仍在生产消费的能力，不当作孤儿: %s", name)
             continue
         test_path = tdir / f"test_feat_{name}.py"
+        if not apply:
+            swept.append(name)
+            pending.append({"name": name, "kind": "capability",
+                            "reason": "unadopted_or_unregistered"})
+            logger.info("[FeatureFoundry] [dry-run] 待隔离孤儿: %s（未移动）", name)
+            continue
         moved = _quarantine_capability_files(name, path, test_path, fdir, tdir)
         # 只有能力文件与配套测试均已离开顶层才记账，杜绝「账本 swept、磁盘滞留」
         if not moved or path.exists() or test_path.exists():
@@ -3617,7 +3641,12 @@ def sweep_orphans(feature_dir: Optional[Path] = None,
     # feat_<name>.py，sweep_orphans 按 features/ 遍历会漏掉它们，导致
     # feature_registry.call(name) 永久 KeyError，污染真 fitness 基线。
     if names is None:
-        sweep_orphan_tests(fdir, tdir, ledger_path)
+        for nm in sweep_orphan_tests(fdir, tdir, ledger_path, apply=apply):
+            if not apply:
+                pending.append({"name": nm, "kind": "test",
+                                "reason": "orphan_test_without_capability"})
+    if not apply:
+        _write_sweep_dryrun_report(pending)
     return swept
 
 
@@ -3625,12 +3654,15 @@ def sweep_orphan_tests(
     feature_dir: Optional[Path] = None,
     test_dir: Optional[Path] = None,
     ledger_path: Optional[Path] = None,
+    apply: bool = False,
 ) -> List[str]:
     """把无对应能力模块、且无账本保留证据的 `test_feat_*.py` 移入 `_quarantine_tests/`。
 
-    绝不直接删除；目标目录已有 `conftest.py` 设 `collect_ignore_glob = ["test_*.py"]`，
-    隔离后 pytest 不再收集，但文件仍可回溯。与 `sweep_orphans` 同一放行判据：
-    已注册能力 / 账本 adopted·seeded·wiring / 生产代码真实消费的测试一律保留。
+    ``apply=False``（默认）只返回待隔离清单，不移动任何文件（dry-run，元提案
+    mp-f575755e42a6）；``apply=True`` 才实际移动。绝不直接删除；目标目录已有
+    `conftest.py` 设 `collect_ignore_glob = ["test_*.py"]`，隔离后 pytest 不再收集，
+    但文件仍可回溯。与 `sweep_orphans` 同一放行判据：已注册能力 / 账本
+    adopted·seeded·wiring / 生产代码真实消费的测试一律保留。
     """
     fdir = Path(feature_dir) if feature_dir else FEATURE_DIR
     tdir = Path(test_dir) if test_dir else TEST_DIR
@@ -3648,6 +3680,10 @@ def sweep_orphan_tests(
         if not name or name in registered or name in keep:
             continue
         if _is_production_referenced(name):
+            continue
+        if not apply:
+            swept.append(name)
+            logger.info("[FeatureFoundry] [dry-run] 待隔离孤儿测试: %s（未移动）", path.name)
             continue
         try:
             quar.mkdir(parents=True, exist_ok=True)
@@ -5585,10 +5621,19 @@ def _run_once_impl(llm, round_num: int = 0) -> Optional[Dict[str, Any]]:
             raise RuntimeError(
                 "adopted_requires_self_test: 缺少 %s"
                 % _rel_to_root(test_path))
-        consumer = spec.get("consumer", "")
+        consumer = str(spec.get("consumer", "") or "").strip()
+        consumer_referenced = bool(_is_production_referenced(name))
+        if not consumer and not consumer_referenced:
+            raise RuntimeError(
+                "consumer_required: 能力既无 consumer 声明，生产代码也无调用点"
+            )
         entry["status"] = "adopted"
         entry["wired"] = False
         entry["consumer"] = consumer
+        entry["consumer_evidence"] = {
+            "declared": bool(consumer),
+            "production_referenced": consumer_referenced,
+        }
         try:
             from . import skill_memory as _skill_memory
             entry.update(_skill_memory.initial_adoption_fields(

@@ -304,6 +304,27 @@ def extract_py_targets_from_logs(
     return {f: ev for f, (_, ev) in sorted(hits.items(), key=lambda kv: -kv[1][0])}
 
 
+def filter_protected_targets(files: Iterable[str]) -> list[str]:
+    """排除宪法/红线保护文件（MetaEvolutionGate.CONSTITUTION_FILES）。
+
+    这些文件被元进化门硬拒（M-CONSTITUTION），选为目标只会白烧整轮算力与配额。
+    导入失败时 fail-open（不过滤），不阻断正常目标选择。
+    """
+    items = [str(f) for f in (files or [])]
+    try:
+        from .meta_evolution_gate import MetaEvolutionGate
+        protected = MetaEvolutionGate.CONSTITUTION_FILES
+    except Exception:  # noqa: BLE001
+        return items
+    out: list[str] = []
+    for f in items:
+        rel = f.replace("\\", "/").lstrip("./")
+        if rel in protected:
+            continue
+        out.append(f)
+    return out
+
+
 def select_code_target(
     allowed_files: Iterable[str],
     *,
@@ -319,9 +340,12 @@ def select_code_target(
     返回 (目标 .py 相对路径或 None, 证据说明)。所有候选饱和时返回
     (None, reason)，让调用方跳过本轮编辑而不是硬塞已饱和文件空转。
     """
-    allowed = sorted({str(f).replace("\\", "/") for f in (allowed_files or [])})
-    if not allowed:
+    raw_allowed = sorted({str(f).replace("\\", "/") for f in (allowed_files or [])})
+    if not raw_allowed:
         return None, "no_allowed_files"
+    allowed = filter_protected_targets(raw_allowed)
+    if not allowed:
+        return None, f"all_candidates_protected({len(raw_allowed)})"
     if ledger_path is None and data_dir is not None:
         ledger_path = Path(data_dir) / "evolution_failure_ledger.jsonl"
     sat = saturated_targets(

@@ -1,0 +1,12 @@
+# -*- coding: utf-8 -*-
+import json
+from auto_evolve.engine import feature_registry
+
+CASES = json.loads('[{"args": [3], "expect": 6}]')
+
+def test_contract_cases():
+    for c in CASES:
+        got = feature_registry.call('p1w_ledger', *c['args'])
+        assert got == c['expect'], (
+            'args=%r expect=%r got=%r' % (c['args'], c['expect'], got))
+

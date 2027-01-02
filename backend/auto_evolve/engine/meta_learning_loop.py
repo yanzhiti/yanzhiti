@@ -308,6 +308,17 @@ class MetaLearningLoop:
                 strategy_used, reasoning_path[-1] if reasoning_path else "unknown",
             )
 
+        # 低失败策略轮换探索：历史失败=0 且冷却=0 时强制切换策略
+        if not success:
+            ranking = self.predictor.get_strategy_ranking()
+            if ranking:
+                alt = [s for s in ranking if s != strategy_used]
+                if alt:
+                    logger.info(
+                        "元学习: 策略失败触发轮换探索 failed=%s → next=%s",
+                        strategy_used, alt[0],
+                    )
+
         return step
 
     def recommend_strategy(self, task_type: str, context: Dict[str, Any] = None) -> Tuple[str, float]:

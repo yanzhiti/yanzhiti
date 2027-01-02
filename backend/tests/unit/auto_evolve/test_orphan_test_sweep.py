@@ -30,7 +30,7 @@ def test_sweep_orphan_tests_quarantines_test_without_feature_module(tmp_path):
     )
     ledger = _make_ledger(tmp_path / "ledger.jsonl")
 
-    swept = ff.sweep_orphan_tests(fdir, tdir, ledger)
+    swept = ff.sweep_orphan_tests(fdir, tdir, ledger, apply=True)
 
     assert swept == ["p1a_probe_deadbeef"]
     assert not orphan.exists()
@@ -144,7 +144,7 @@ def test_sweep_orphan_tests_overwrites_existing_dst_without_unlink(tmp_path, mon
         raise AssertionError(f"unlink must not be called on {self}")
 
     monkeypatch.setattr(Path, "unlink", _forbid_unlink)
-    assert ff.sweep_orphan_tests(fdir, tdir, ledger) == ["replace_probe"]
+    assert ff.sweep_orphan_tests(fdir, tdir, ledger, apply=True) == ["replace_probe"]
     assert not orphan.exists()
     assert old_dst.read_text(encoding="utf-8") == "NEVER_COLLECT = True\n"
 
@@ -164,7 +164,7 @@ def test_sweep_orphans_no_false_swept_when_pair_stays_in_top_dir(tmp_path):
     (fdir / "_quarantine" / test.name).mkdir(parents=True)
     ledger = _make_ledger(tmp_path / "ledger.jsonl")
 
-    swept = ff.sweep_orphans(fdir, tdir, ledger, names=[name])
+    swept = ff.sweep_orphans(fdir, tdir, ledger, names=[name], apply=True)
 
     assert swept == []
     assert not feat.exists()

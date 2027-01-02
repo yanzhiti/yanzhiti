@@ -593,13 +593,17 @@ class ClaimDriftDetector:
             support_map[claim] = supported
 
         drift_claims = [c for c, s in support_map.items() if not s]
+        failure_count = len(drift_claims)
+        cooldown = 1 if failure_count > 0 else 0
 
         result = {
-            "drift_detected": len(drift_claims) > 0,
+            "drift_detected": failure_count > 0,
             "total_claims": len(claims),
-            "supported_claims": len(claims) - len(drift_claims),
+            "supported_claims": len(claims) - failure_count,
             "drift_claims": drift_claims,
             "support_map": support_map,
+            "failure_count": failure_count,
+            "cooldown": cooldown,
             "ts": utc_now_iso(),
         }
         self._drift_reports.append(result)

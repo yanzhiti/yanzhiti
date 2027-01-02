@@ -1741,20 +1741,49 @@ def _compress_observations(observations: list[dict], max_chars: int = 8000) -> s
     return text
 
 
-def _build_reflect_prompt(observations: list[dict], mentor_goal: str = "", max_chars: int = 8000) -> str:
-    """构建反思阶段的 prompt。"""
+def _build_reflect_prompt(
+    observations: list[dict],
+    mentor_goal: str = "",
+    max_chars: int = 8000,
+    meta_findings: list[dict] | None = None,
+) -> str:
+    """构建反思阶段的 prompt。
+
+    ``meta_findings`` 为二阶自审产出的系统级元发现（验证/门禁/知识闭环缺口），
+    非空时注入提示词，引导反思优先处理不触碰裁判红线的元缺口。
+    """
     obs_text = _compress_observations(observations, max_chars=max_chars)
+    meta_text = ""
+    if meta_findings:
+        try:
+            from .meta_finding_ledger import format_meta_findings_for_prompt
+            meta_text = format_meta_findings_for_prompt(meta_findings)
+        except Exception:  # noqa: BLE001
+            meta_text = ""
+    meta_section = f"""
+## 系统级元发现（二阶自审：验证/进化机制自身的缺口）
+以下不是某次业务失败，而是进化系统自身的检测/门禁/知识闭环缺口：
+{meta_text}
+
+**边界（必须遵守）**：
+- 禁止针对受保护文件（裁决器 fitness_judge、宪法门 meta_evolution_gate、冻结测试 tests/unit/frozen_holdout、patch_integrity_gate 等）生成修改建议；
+- 可以针对**安全可改的消费者**提弱点：补行为测试、在非保护模块加诊断/记录/预检查询封装、目标过滤、能力消费接线；
+- 若某条元发现只能通过修改受保护对象解决，只做根因分析，不生成改码建议（交由人工审批的元提案通道处理）。
+""" if meta_text else ""
+    _gate_notice = meta_gate_block_notice()
+    gate_section = f"\n## 门禁状态\n{_gate_notice}\n" if _gate_notice else ""
     mentor_section = f"\n## 导师指引\n{mentor_goal}\n\n请优先关注与导师目标相关的弱点，并提出能推动系统朝导师目标进化的修复建议。\n" if mentor_goal else ""
     return f"""请分析以下 YANZHITI 系统运行观测数据，找出核心弱点。
 
 ## 观测数据
 {obs_text}
-{mentor_section}
+{meta_section}{gate_section}{mentor_section}
 ## 任务
 1. 从观测数据中识别 1-3 个最重要的弱点
 2. 对每个弱点，给出根因分析
 3. 对每个弱点，提出具体的修复建议
 4. 如果有导师指引，优先提出能推动导师目标的改进
+5. 如果有系统级元发现，把其中可安全落地的部分（补测试/消费接线/目标过滤）转化为弱点，并在 remedy 中写明
 
 ## 输出格式（严格 JSON）
 ```json
@@ -1773,7 +1802,11 @@ def _build_reflect_prompt(observations: list[dict], mentor_goal: str = "", max_c
 只输出 JSON 数组，不要有任何其他文本。"""
 
 
-def _build_reflect_prompt_compact(observations: list[dict], max_chars: int = 3000) -> str:
+def _build_reflect_prompt_compact(
+    observations: list[dict],
+    max_chars: int = 3000,
+    meta_findings: list[dict] | None = None,
+) -> str:
     """极简反思 prompt：用于小模型降级重试。
 
     当标准 prompt 解析失败时，用更短的 prompt 和更简单的指令给小模型
@@ -1787,11 +1820,24 @@ def _build_reflect_prompt_compact(observations: list[dict], max_chars: int = 300
     obs_lines = obs_text.split("\n")
     if len(obs_lines) > 5:
         obs_text = "\n".join(obs_lines[:5]) + "\n...[省略]"
+    meta_text = ""
+    if meta_findings:
+        try:
+            from .meta_finding_ledger import format_meta_findings_for_prompt
+            meta_text = format_meta_findings_for_prompt(
+                meta_findings, max_items=3, max_fix_chars=80,
+            )
+        except Exception:  # noqa: BLE001
+            meta_text = ""
+    meta_section = f"\n元发现(系统缺口，禁改保护文件):\n{meta_text}\n" if meta_text else ""
+    _gate_notice = meta_gate_block_notice()
+    if _gate_notice:
+        meta_section += f"\n{_gate_notice}\n"
 
     return f"""分析以下系统问题，找出1-2个最关键的弱点。
 
 {obs_text}
-
+{meta_section}
 输出JSON数组:
 [{{"type":"类型","description":"描述","root_cause":"根因","severity":0.8,"remedy":"修复","target":"模块"}}]"""
 
@@ -1905,6 +1951,45 @@ _SELF_MODIFY_BLOCKLIST = (
 )
 
 
+# ── 元进化门瞬态限速状态（供反思/提议前告知与白名单过滤）──
+_META_GATE_BLOCK_UNTIL: float = 0.0
+
+
+def set_meta_gate_block(wait_sec: float) -> None:
+    """记录元进化门限速剩余秒数（0 表示放行）。进程内守护串行使用。"""
+    global _META_GATE_BLOCK_UNTIL
+    try:
+        w = float(wait_sec or 0)
+    except (TypeError, ValueError):
+        w = 0.0
+    _META_GATE_BLOCK_UNTIL = (time.time() + w) if w > 0 else 0.0
+
+
+def meta_gate_block_remaining() -> int:
+    """当前元进化限速剩余秒数（未限速返回 0）。"""
+    return max(0, int(_META_GATE_BLOCK_UNTIL - time.time()))
+
+
+def meta_gate_block_notice() -> str:
+    """限速冷却提示文本；未限速返回空串。"""
+    rem = meta_gate_block_remaining()
+    if rem <= 0:
+        return ""
+    return (
+        f"元进化限速冷却中（约剩 {rem}s）：本轮禁止修改 auto_evolve/engine/ 下的引擎文件"
+        "（M-RATE-LIMIT 会被拒），请改非引擎文件或本轮跳过引擎修改。"
+    )
+
+
+def _is_constitution_rel(rel: str) -> bool:
+    """是否为宪法/红线保护文件（防 wireheading 单一事实源）。"""
+    try:
+        from .meta_evolution_gate import MetaEvolutionGate
+        return MetaEvolutionGate.is_constitution_file(rel)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _self_modifiable_files_for_prompt() -> list[str]:
     """列出允许 RSI 自身修改的真实引擎文件（供 prompt 注入）。
 
@@ -1917,9 +2002,14 @@ def _self_modifiable_files_for_prompt() -> list[str]:
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine"
     )
     files = []
+    _engine_blocked = meta_gate_block_remaining() > 0
     for path in sorted(glob.glob(os.path.join(engine_dir, "*.py"))):
         name = os.path.basename(path)
         if name in _SELF_MODIFY_BLOCKLIST or name.startswith("test_"):
+            continue
+        if _engine_blocked:
+            continue
+        if _is_constitution_rel(f"auto_evolve/engine/{name}"):
             continue
         files.append(f"auto_evolve/engine/{name}")
     # 2026-12-23 P0-2 收紧（取代 2026-12-18 开放 tests/ 的做法）：
@@ -2194,6 +2284,10 @@ def _build_evolve_prompt(
   target **必须**取自上面清单里的某个路径字符串，一字不差。
 - 改配置/技能/提示词/重试规则时，target 用功能名（如 config / prompt / retry）即可。
 """
+
+    _gate_notice = meta_gate_block_notice()
+    if _gate_notice:
+        files_section = (files_section or "") + f"\n## 门禁状态\n{_gate_notice}\n"
 
     # ── 红线禁止清单显式注入（2026-11-18）──
     # 实测：提示词只给了「允许清单」，KILO 模型仍连续 4+ 轮为 llm_rsi.py 生成
@@ -2991,11 +3085,28 @@ class LlmRsiAdapter:
         # ── 确保模型画像已初始化 ──
         profile = self._ensure_profile()
 
+        # ── 二阶自审元发现注入（只读，失败不注入）──
+        meta_findings: list[dict] = []
+        try:
+            from .meta_finding_ledger import load_open_meta_findings
+            meta_findings = load_open_meta_findings(max_items=6)
+            if meta_findings:
+                logger.info(
+                    "[元发现] 注入 %d 条: %s",
+                    len(meta_findings),
+                    " | ".join(
+                        f"{f.get('rule_id')}:{f.get('severity')}" for f in meta_findings[:4]
+                    ),
+                )
+        except Exception:  # noqa: BLE001
+            meta_findings = []
+
         # ── 根据画像选择 prompt 模板和参数 ──
         if profile.prompt_style == "full":
             prompt = _build_reflect_prompt(
                 observations, mentor_goal=self.mentor_goal,
                 max_chars=profile.max_observation_chars,
+                meta_findings=meta_findings,
             )
             system_content = SYSTEM_PROMPT
             temperature = 0.3
@@ -3003,12 +3114,14 @@ class LlmRsiAdapter:
             prompt = _build_reflect_prompt(
                 observations, mentor_goal=self.mentor_goal,
                 max_chars=profile.max_observation_chars,
+                meta_findings=meta_findings,
             )
             system_content = SYSTEM_PROMPT
             temperature = 0.2
         else:  # minimal
             prompt = _build_reflect_prompt_compact(
                 observations, max_chars=profile.max_observation_chars,
+                meta_findings=meta_findings,
             )
             system_content = "你是一个 JSON 输出机器。只输出 JSON，不输出其他文本。"
             temperature = 0.1
@@ -3055,6 +3168,7 @@ class LlmRsiAdapter:
             logger.info("LLM 反思首次解析失败，尝试极简 prompt 重试")
             compact_prompt = _build_reflect_prompt_compact(
                 observations, max_chars=min(profile.max_observation_chars, 2000),
+                meta_findings=meta_findings,
             )
             compact_messages = [
                 {"role": "system", "content": "你是一个 JSON 输出机器。只输出 JSON，不输出其他文本。"},
@@ -4232,9 +4346,14 @@ class EvolutionExecutor:
         _repo_root = self._project_root()
         engine_dir = os.path.join(_repo_root, "auto_evolve", "engine")
         files = []
+        _engine_blocked = meta_gate_block_remaining() > 0
         for path in sorted(glob.glob(os.path.join(engine_dir, "*.py"))):
             name = os.path.basename(path)
             if name in self._SELF_MODIFY_BLOCKLIST or name.startswith("test_"):
+                continue
+            if _engine_blocked:
+                continue
+            if _is_constitution_rel(f"auto_evolve/engine/{name}"):
                 continue
             files.append(f"auto_evolve/engine/{name}")
         # 2026-12-23 P0-2：与模块级 _self_modifiable_files_for_prompt 同源同规则，

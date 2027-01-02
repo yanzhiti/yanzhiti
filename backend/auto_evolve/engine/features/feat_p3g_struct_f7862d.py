@@ -1,4 +1,4 @@
-NAME = 'p3g_struct_82ea9a'
+NAME = 'p3g_struct_f7862d'
 CAPABILITY = '演示结构一致能力'
 CONSUMER = 'unit test'
 def run(xs):

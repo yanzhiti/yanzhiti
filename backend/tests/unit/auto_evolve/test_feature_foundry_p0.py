@@ -160,7 +160,7 @@ def test_sweep_orphans_quarantines_unadopted_pair_and_keeps_seed(tmp_path):
     test.write_text("def test_orphan():\n    assert True\n", encoding="utf-8")
     ledger = tmp_path / "ledger.jsonl"
     try:
-        swept = ff.sweep_orphans(names=[name], ledger_path=ledger)
+        swept = ff.sweep_orphans(names=[name], ledger_path=ledger, apply=True)
         assert name in swept
         assert not feat.exists()
         assert (ff.FEATURE_DIR / "_quarantine" / feat.name).exists()
@@ -223,7 +223,7 @@ def test_sweep_honors_seeded_pinned_ledger_row(tmp_path):
         "files": [str(feat), str(test)], "reason": "demo seed",
     }, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
-        swept = ff.sweep_orphans(names=[name], ledger_path=ledger)
+        swept = ff.sweep_orphans(names=[name], ledger_path=ledger, apply=True)
         assert name not in swept
         assert feat.exists() and test.exists()
     finally:

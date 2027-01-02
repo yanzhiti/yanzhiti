@@ -116,6 +116,8 @@ check("--lang en 输出英文标题", cliDocMarkdown("en").includes(CLI_SECTIONS
 console.log("\ndocs/yanzhiti-cli.md 同步");
 const generated = cliDocMarkdown("zh");
 if (process.argv.includes("--write")) {
+  // desktop/docs 在仓库整理时被删过目录：不先建目录，writeFileSync 会 ENOENT。
+  mkdirSync(path.dirname(docPath), { recursive: true });
   writeFileSync(docPath, generated);
   check(`已写入 ${path.relative(repoRoot, docPath)}`, true);
 } else {

@@ -1730,6 +1730,15 @@ class RSILoopController:
         except Exception as exc:  # noqa: BLE001
             logger.warning("Drift Revalidation 触发异常 (round=%d): %s", round_num, exc)
 
+        # P0.5：每 N 轮（默认 10，YZT_SELF_AUDIT_EVERY 覆盖）跑二阶自审：
+        # 只读扫描 + 写元发现账本 + 生成待人工审批的元提案；下一轮反思自动注入元发现。
+        try:
+            sa_result = self._maybe_trigger_self_audit(round_num)
+            if sa_result:
+                result["self_audit"] = sa_result
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("SelfAudit 触发异常 (round=%d): %s", round_num, exc)
+
         try:
             # ── 最小真实闭环：真实任务特权分支（阶段 1）──
             # 真实任务必须绕过 _reflect/_compress_observations：后者的字段白名单
@@ -2083,6 +2092,7 @@ class RSILoopController:
             else:
                 emit(RSIEventType.OBSERVATION_MADE, round=round_num, count=len(observations))
                 # Phase 2: Reflect
+                self._apply_meta_gate_precheck()
                 self._set_phase(RSIPhase.REFLECTING)
                 weaknesses = self._reflect(observations)
                 result["weaknesses"] = weaknesses
@@ -2956,6 +2966,27 @@ class RSILoopController:
         except Exception as exc:  # noqa: BLE001
             logger.debug("[创新探索槽] 判定异常（保持严格过滤）: %s", exc)
             return kept
+
+    def _apply_meta_gate_precheck(self) -> Optional[dict]:
+        """轮间元进化门只读预检：限速冷却时告知提示词改非引擎目标，避免白烧反思算力。"""
+        try:
+            from .meta_evolution_gate import MetaEvolutionGate
+            from .llm_rsi import set_meta_gate_block
+            _root = Path(__file__).resolve().parents[2]
+            res = MetaEvolutionGate(str(_root)).precheck()
+            wait = 0
+            if not res.passed:
+                wait = int((res.details or {}).get("wait_sec", 0) or 0)
+            set_meta_gate_block(wait)
+            if not res.passed:
+                logger.info(
+                    "[元门预检] 瞬态门 %s: %s（剩余 %ds）→ 提示词降级为非引擎目标",
+                    res.rule_id, res.reason, wait,
+                )
+                return {"rule_id": res.rule_id, "wait_sec": wait, "reason": res.reason}
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[元门预检] 异常（忽略，不阻断）: %s", exc)
+        return None
 
     def _reflect(self, observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Phase 2: 从观测中分析弱点。
@@ -5848,6 +5879,107 @@ class RSILoopController:
         logger.info("[DriftRevalidation] 触发环境指纹漂移重验证 (round=%d)", round_num)
         return {"triggered": True, "round": round_num, "sync": False}
 
+    @staticmethod
+    def _self_audit_every() -> int:
+        raw = os.environ.get("YZT_SELF_AUDIT_EVERY", "10").strip()
+        try:
+            return int(raw)
+        except ValueError:
+            return 10
+
+    def _run_self_audit(self, round_num: int) -> Optional[dict]:
+        """执行一次二阶自审：只读出报告、写元发现账本并生成待审批元提案。
+
+        异常隔离，不向主循环抛出；元提案只落盘待人工审批，绝不自动改代码。
+        """
+        try:
+            from . import self_audit as _sa
+            from .meta_finding_ledger import MetaFindingLedger
+            from .meta_proposal import MetaProposalStore, build_meta_proposals
+
+            backend_root = os.environ.get("YZT_SELF_AUDIT_BACKEND_ROOT") or str(
+                Path(__file__).resolve().parents[2]
+            )
+            data_dir = os.environ.get("YZT_SELF_AUDIT_DATA_DIR") or engine_config().data_dir
+            log_path = os.environ.get("YZT_SELF_AUDIT_LOG") or str(
+                Path(__file__).resolve().parent / "data" / "rsi_daemon_runtime.log"
+            )
+            since = os.environ.get("YZT_SELF_AUDIT_SINCE", "AgentSourceEvolutionExecutor + EvolutionStateStore injected")
+            report = _sa.run_self_audit(
+                backend_root,
+                log_path=log_path,
+                since=since,
+                since_occurrence="last",
+            )
+            ledger_res = MetaFindingLedger(data_dir).record_run(
+                report.findings,
+                report.run_id,
+                meta={
+                    "round": round_num,
+                    "trigger": "daemon_periodic",
+                    "backend_root": backend_root,
+                    "log": report.signals.get("log"),
+                },
+            )
+            proposals = build_meta_proposals(
+                report.findings, round_num=round_num, run_id=report.run_id,
+            )
+            prop_res = MetaProposalStore(data_dir).record(
+                proposals, run_id=report.run_id, round_num=round_num,
+            )
+            summary = {
+                "round": round_num,
+                "run_id": report.run_id,
+                "finding_count": len(report.findings),
+                "new_findings": int(ledger_res.get("new_count", 0)),
+                "high": sum(1 for f in report.findings if f.severity == "high"),
+                "rules": sorted({f.rule_id for f in report.findings}),
+                "proposals_total": int(prop_res.get("total", 0)),
+                "proposals_new": int(prop_res.get("new_count", 0)),
+                "detector_errors": report.signals.get("detector_errors") or {},
+            }
+            self._last_self_audit = summary
+            logger.info(
+                "[SelfAudit] round=%d findings=%d new=%d high=%d proposals_new=%d rules=%s",
+                round_num, summary["finding_count"], summary["new_findings"],
+                summary["high"], summary["proposals_new"],
+                ",".join(summary["rules"]) or "-",
+            )
+            return summary
+        except Exception as exc:  # noqa: BLE001 - 自审异常绝不打断主循环
+            logger.warning("[SelfAudit] 执行异常 (round=%d): %s", round_num, exc)
+            self._last_self_audit = {"round": round_num, "error": str(exc)[:200]}
+            return None
+
+    def _maybe_trigger_self_audit(self, round_num: int) -> Optional[dict]:
+        """每 N 轮触发一次二阶自审；默认后台线程非阻塞，可用 env 强制同步。"""
+        every = self._self_audit_every()
+        if every <= 0 or round_num % every != 0:
+            return None
+        if getattr(self, "_self_audit_busy", False):
+            return {"triggered": False, "reason": "already_running", "round": round_num}
+        sync = os.environ.get("YZT_SELF_AUDIT_SYNC", "0").strip().lower() in (
+            "1", "true", "yes", "on")
+        if sync:
+            res = self._run_self_audit(round_num)
+            return {
+                "triggered": True, "round": round_num, "sync": True,
+                "finding_count": int((res or {}).get("finding_count", 0)),
+                "proposals_new": int((res or {}).get("proposals_new", 0)),
+            }
+        self._self_audit_busy = True
+
+        def _work():
+            try:
+                self._run_self_audit(round_num)
+            finally:
+                self._self_audit_busy = False
+
+        import threading
+        threading.Thread(target=_work, name="self-audit", daemon=True).start()
+        logger.info("[SelfAudit] 触发二阶自审 (round=%d, every=%d)", round_num, every)
+        return {"triggered": True, "round": round_num, "sync": False}
+
     def _maybe_trigger_feature_foundry(self, round_num: int) -> Optional[dict]:
         """自主造功能通道：DGM 式日志诊断 → 新模块 + 隔离测试 → 真 fitness 验收。
 
@@ -5881,7 +6013,8 @@ class RSILoopController:
         def _work():
             try:
                 _ff.ensure_seed_records()
-                _ff.sweep_orphans()
+                # 元提案 mp-f575755e42a6：清扫默认 dry-run，由守护显式开启 apply
+                _ff.sweep_orphans(apply=True)
                 _ff.run_once(llm, round_num=round_num)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("[FeatureFoundry] 后台执行异常: %s", exc)

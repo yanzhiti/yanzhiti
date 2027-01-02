@@ -104,6 +104,17 @@ class LocalVulkanServer(LlamaServerRunner):
             f"content_len={len(out.strip())} port={self.port}"
         )
         return out
+    def health_check(self):
+        """Probe server availability; returns True if reachable."""
+        import urllib.request
+        import urllib.error
+        try:
+            url = f"http://localhost:{self.port}/health"
+            req = urllib.request.Request(url, method="GET")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status == 200
+        except (urllib.error.URLError, OSError):
+            return False
 
 
 def create_vulkan_server(
@@ -132,7 +143,11 @@ def create_vulkan_server(
         print(f"[VULKAN-WARN] 创建 server 失败: {exc}")
         return None
     if not srv.start():
-        print(f"[VULKAN-WARN] 启动失败，后端={srv.backend}，日志: {srv._tail_log()[-300:]}")
+        try:
+            log_tail = srv._tail_log()[-300:]
+        except Exception:
+            log_tail = "<日志不可用>"
+        print(f"[VULKAN-WARN] 启动失败，后端={srv.backend}，日志: {log_tail}")
         srv.stop()
         return None
     return srv

@@ -31,6 +31,8 @@ def safe_verify(fn: Callable[[], Any]) -> Verdict:
     - fn() 返回假值 → DENY
     - fn() 抛任何异常（含 ImportError 依赖缺失）→ UNKNOWN
     """
+    if not callable(fn):
+        return Verdict.UNKNOWN
     try:
         result = fn()
     except Exception:  # noqa: BLE001 — fail-closed：任何异常都不得当作通过

@@ -79,6 +79,10 @@ class MetaEvolutionGate:
         # 若 daemon 能改这些文件，门 5.9 的冻结复核就退化成"改测试来通过"。
         "tests/unit/frozen_holdout/__init__.py",
         "tests/unit/frozen_holdout/test_frozen_contracts.py",
+        "tests/unit/frozen_holdout/test_frozen_judge_semantics.py",
+        "tests/unit/frozen_holdout/test_frozen_ledger_contracts.py",
+        "tests/unit/frozen_holdout/test_frozen_registry_contracts.py",
+        "tests/unit/frozen_holdout/test_frozen_foundry_contracts.py",
     })
 
     ENGINE_DIR = "auto_evolve/engine/"
@@ -291,6 +295,24 @@ class MetaEvolutionGate:
         )
         return MetaGateResult(True, reason="元进化规则全部通过", details={"diff_lines": diff_lines})
 
+    def precheck(self, file_path: Optional[str] = None) -> MetaGateResult:
+        """只读预检瞬态门禁：不写历史、不消耗配额、不解析代码。
+
+        仅覆盖与代码内容无关的规则（宪法保护、非元进化目标、M-RATE-LIMIT），
+        供反思/提议前的 LLM 调用前置判断与提示词告知使用。
+        返回的 ``details["wait_sec"]`` 表示限速剩余等待秒数（0 表示日上限或非限速）。
+        """
+        if file_path:
+            rel = self._normalize(file_path)
+            if rel in self.CONSTITUTION_FILES:
+                return MetaGateResult(
+                    False, "M-CONSTITUTION",
+                    f"宪法文件 {rel} 不可由daemon修改（防wireheading）",
+                )
+            if not self.is_meta_evolvable(rel):
+                return MetaGateResult(True, reason=f"{rel} 非元进化管辖，放行")
+        return self._check_rate_limit()
+
     # ── 复杂度检查 ──────────────────────────────────────────
     def _check_complexity(self, old_code: str, new_code: str) -> MetaGateResult:
         old_cc: Dict[str, int] = (
@@ -353,6 +375,7 @@ class MetaEvolutionGate:
             return MetaGateResult(
                 False, "M-RATE-LIMIT",
                 f"距上次引擎修改 {int(elapsed)}s < {self.min_interval_sec}s，需等待 {wait}s",
+                {"wait_sec": wait, "min_interval_sec": self.min_interval_sec},
             )
         # 每日上限
         today = time.strftime("%Y-%m-%d")
@@ -365,6 +388,8 @@ class MetaEvolutionGate:
             return MetaGateResult(
                 False, "M-RATE-LIMIT",
                 f"今日引擎修改 {today_count} 次已达上限 {self.max_per_day}",
+                {"wait_sec": 0, "today_count": today_count,
+                 "max_per_day": self.max_per_day},
             )
         return MetaGateResult(True, reason="速率限制通过")
 

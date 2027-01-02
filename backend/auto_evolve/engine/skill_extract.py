@@ -194,6 +194,7 @@ class SkillFactory:
                 fails = it.get("failure_examples") or []
                 fails.append(rec)
                 it["failure_examples"] = fails
+                it["failure_count"] = it.get("failure_count", 0) + 1
                 updated = True
         if updated:
             # 重写 skills.jsonl
@@ -201,9 +202,10 @@ class SkillFactory:
             for it in items:
                 self._skill.append(it)
             logger.info("失败轨迹反模式回填 name=%s patterns=%s", name, anti_patterns)
-            return Skill(**{k: it.get(k) for k in (
+            matched = next(it for it in items if it.get("name") == name)
+            return Skill(**{k: matched.get(k) for k in (
                 "name", "intent", "steps", "anti_patterns", "failure_examples",
-                "support", "confidence", "adopted", "ts",
+                "failure_count", "support", "confidence", "adopted", "ts",
             )})
         return None
 

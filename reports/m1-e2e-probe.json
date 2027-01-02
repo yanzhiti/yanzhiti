@@ -1,0 +1,55 @@
+{
+  "python": "C:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "backend": "D:\\GIT\\YANZHITI\\YANZHITI\\backend",
+  "steps": {
+    "healthz": {
+      "status": 200,
+      "body_keys": [
+        "components",
+        "platform",
+        "python",
+        "service",
+        "status",
+        "uptime_seconds",
+        "version"
+      ]
+    },
+    "health_ok": true,
+    "health_legacy": {
+      "status": 200,
+      "ok": true
+    },
+    "rsi_status": {
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "active_chat_sessions",
+        "adoption_honesty",
+        "agent_refactor_every",
+        "architecture_search",
+        "archive",
+        "budget",
+        "cognitive_upgrade",
+        "current_round",
+        "edit_contract",
+        "effective_streak",
+        "evolution_budget",
+        "evolve_direction"
+      ],
+      "elapsed_ms": 18924.8
+    }
+  },
+  "ok": true,
+  "port": 58621,
+  "isolated_data_dir": "C:\\Users\\LML\\AppData\\Local\\Temp\\m1-07-probe-m9dd71sl",
+  "pid": 4256,
+  "startup_seconds": 17.38,
+  "exit_code": 1,
+  "child_pid": 4256,
+  "child_reaped": true,
+  "port_released": true,
+  "backend_files_snapshot_count": 2934,
+  "backend_changed_files": [],
+  "no_business_writes": true,
+  "log_tail": "ckages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages\n  declare_namespace(parent)\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\pkg_resources\\__init__.py:2560: DeprecationWarning: Deprecated call to `pkg_resources.declare_namespace('lark_oapi.ws')`.\nImplementing implicit namespace packages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages\n  declare_namespace(parent)\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\pkg_resources\\__init__.py:2560: DeprecationWarning: Deprecated call to `pkg_resources.declare_namespace('lark_oapi')`.\nImplementing implicit namespace packages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages\n  declare_namespace(parent)\nC:\\Users\\LML\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\lark_oapi\\ws\\pb\\google\\protobuf\\internal\\well_known_types.py:91: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).\n  _EPOCH_DATETIME_NAIVE = datetime.datetime.utcfromtimestamp(0)\n"
+}
