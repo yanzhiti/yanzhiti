@@ -51,8 +51,11 @@ def test_r7908_sample_ambiguity_notes_flag_risky_fields():
     assert "demoted" in joined
     assert "retry_limit" in joined
     assert "selected" in joined
-    # 非阻断：仍通过既有契约校验（无自由文本/阈值表达式）
-    assert ff._validate_contract_cases(cases) == ""
+    # P6-AW 起口径收紧：多元素有序列表没在 spec/rubric 里声明排序口径，
+    # 已从「只提示」升级为阻断（contract_invalid），不再直接放行。
+    verdict = ff._validate_contract_cases(cases)
+    assert verdict.startswith("contract_invalid:"), verdict
+    assert "selected" in verdict
 
 
 def test_unambiguous_contract_has_no_ambiguity_notes():
