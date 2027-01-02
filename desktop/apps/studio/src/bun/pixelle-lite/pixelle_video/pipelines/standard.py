@@ -178,8 +178,10 @@ class StandardPipeline(LinearVideoPipeline):
             
             # Override prompt_prefix if provided
             original_prefix = None
+            had_prefix_key = False
             if prompt_prefix is not None:
                 image_config = self.core.config.get("comfyui", {}).get("image", {})
+                had_prefix_key = "prompt_prefix" in image_config
                 original_prefix = image_config.get("prompt_prefix")
                 image_config["prompt_prefix"] = prompt_prefix
                 logger.info(f"Using custom prompt_prefix: '{prompt_prefix}'")
@@ -215,9 +217,12 @@ class StandardPipeline(LinearVideoPipeline):
                     ctx.image_prompts.append(final_prompt)
                 
             finally:
-                # Restore original prompt_prefix
-                if original_prefix is not None:
-                    image_config["prompt_prefix"] = original_prefix
+                # Restore original prompt_prefix (remove the key if it did not exist before)
+                if prompt_prefix is not None:
+                    if had_prefix_key:
+                        image_config["prompt_prefix"] = original_prefix
+                    else:
+                        image_config.pop("prompt_prefix", None)
             
             logger.info(f"✅ Generated {len(ctx.image_prompts)} image prompts")
         else:
@@ -354,9 +359,16 @@ class StandardPipeline(LinearVideoPipeline):
                     logger.info(f"✅ Frame {i+1} completed ({processed_frame.duration:.2f}s) [{completed_count}/{len(storyboard.frames)}]")
                     return i, processed_frame
             
-            # Create all tasks and execute in parallel
-            tasks = [process_frame_with_semaphore(i, frame) for i, frame in enumerate(storyboard.frames)]
-            results = await asyncio.gather(*tasks)
+            # Create all tasks and execute in parallel; on first failure, cancel the
+            # remaining branches so they stop burning TTS/media API quota.
+            tasks = [asyncio.create_task(process_frame_with_semaphore(i, frame)) for i, frame in enumerate(storyboard.frames)]
+            try:
+                results = await asyncio.gather(*tasks)
+            except BaseException:
+                for t in tasks:
+                    t.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                raise
             
             # Update frames in order and calculate total duration
             for idx, processed_frame in sorted(results, key=lambda x: x[0]):

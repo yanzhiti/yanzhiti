@@ -13,12 +13,16 @@
 """
 Pixelle-Video Lite - Service Layer (trimmed)
 
-Removed vs upstream: ComfyKit, image/video analysis services, api_asset_analysis,
+Removed vs upstream: image/video analysis services, api_asset_analysis,
 persistence, history manager, custom/asset_based pipelines.
+ComfyKit lazy initialization restored (selfhost ComfyUI workflows).
 """
 
+import hashlib
+import json
 from typing import Optional
 
+from comfykit import ComfyKit
 from loguru import logger
 
 from pixelle_video.config import config_manager
@@ -49,6 +53,10 @@ class PixelleVideoCore:
     def __init__(self, config_path: str = "config.yaml"):
         self.config = config_manager.config.to_dict()
         self._initialized = False
+
+        # ComfyKit lazy initialization (created on first use, recreated on config change)
+        self._comfykit: Optional[ComfyKit] = None
+        self._comfykit_config_hash: Optional[str] = None
 
         # Core services (initialized in initialize())
         self.llm: Optional[LLMService] = None
@@ -93,9 +101,53 @@ class PixelleVideoCore:
         self._initialized = True
         logger.info("✅ Pixelle-Video Lite initialized successfully\n")
 
+    def _get_comfykit_config(self) -> dict:
+        """Get current ComfyKit configuration from config_manager."""
+        self.config = config_manager.config.to_dict()
+        comfyui_config = self.config.get("comfyui", {})
+        kit_config = {}
+        if comfyui_config.get("comfyui_url"):
+            kit_config["comfyui_url"] = comfyui_config["comfyui_url"]
+        if comfyui_config.get("comfyui_api_key"):
+            kit_config["api_key"] = comfyui_config["comfyui_api_key"]
+        if comfyui_config.get("runninghub_api_key"):
+            kit_config["runninghub_api_key"] = comfyui_config["runninghub_api_key"]
+        instance_type = comfyui_config.get("runninghub_instance_type")
+        if instance_type and instance_type.strip():
+            kit_config["runninghub_instance_type"] = instance_type
+        return kit_config
+
+    def _compute_comfykit_config_hash(self, config: dict) -> str:
+        """Compute hash of ComfyKit configuration for change detection."""
+        config_str = json.dumps(config, sort_keys=True)
+        return hashlib.md5(config_str.encode()).hexdigest()
+
+    async def _get_or_create_comfykit(self) -> ComfyKit:
+        """Get or create ComfyKit instance (lazy init + config change detection)."""
+        current_config = self._get_comfykit_config()
+        current_hash = self._compute_comfykit_config_hash(current_config)
+        if self._comfykit is None or self._comfykit_config_hash != current_hash:
+            if self._comfykit is not None:
+                logger.info("🔄 ComfyUI configuration changed, recreating ComfyKit instance...")
+                try:
+                    await self._comfykit.close()
+                except Exception as e:
+                    logger.warning(f"Failed to close old ComfyKit instance: {e}")
+                self._comfykit = None
+            logger.info("✨ Creating ComfyKit instance...")
+            self._comfykit = ComfyKit(**current_config)
+            self._comfykit_config_hash = current_hash
+            logger.info("✅ ComfyKit instance created")
+        return self._comfykit
+
     async def cleanup(self):
-        """Cleanup resources (no-op in lite version)."""
-        pass
+        """Cleanup resources (close ComfyKit session if any)."""
+        if self._comfykit is not None:
+            try:
+                await self._comfykit.close()
+            except Exception as e:
+                logger.warning(f"Failed to close ComfyKit: {e}")
+            self._comfykit = None
 
     async def __aenter__(self):
         """Async context manager entry"""

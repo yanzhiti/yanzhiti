@@ -204,6 +204,7 @@ const PIXELLE_DEPS = [
   "openai",
   "pillow",
   "ffmpeg-python",
+  "comfykit>=0.1.12",
 ];
 
 let engineInstallInFlight: Promise<{ ok: boolean; error?: string }> | null = null;
@@ -426,7 +427,6 @@ const PROTOCOL_VERSION = 1;
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** 单任务超时上限（方案 §4 Phase 2：30 min）。 */
-const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** worker 启动（boot→ready）超时。 */
 const WORKER_START_TIMEOUT_MS = 60_000;
@@ -491,11 +491,24 @@ function resolvePixelleLlm(): PixelleLlmConfig {
 // 比例 → 模板 / 尺寸映射
 // ---------------------------------------------------------------------------
 
-const PIXELLE_RATIO_MAP: Record<string, { template: string; width: number; height: number }> = {
-  "9:16": { template: "1080x1920/static_default.html", width: 1080, height: 1920 },
+const PIXELLE_RATIO_MAP: Record<string, { template: string; videoTemplate?: string; width: number; height: number }> = {
+  // width/height = 本地媒体生成尺寸，不是成片尺寸（成片尺寸由 frame_template 目录名决定，
+  // 9:16 固定 1080x1920）。Wan 14B fp8 在 16GB 显存上按 1080x1920 生成会反复换页，
+  // 单条 5s 片段要十几分钟；480x832 已是原生 9:16，拼接时按 contain 铺满即可。
+  "9:16": { template: "1080x1920/static_default.html", videoTemplate: "1080x1920/video_default.html", width: 480, height: 832 },
   "16:9": { template: "1920x1080/image_full.html", width: 1920, height: 1080 },
   "1:1": { template: "1080x1080/image_minimal_framed.html", width: 1080, height: 1080 },
 };
+
+/** Pixelle 本地 ComfyUI 工作流（空 = 静态模板，不生成媒体）。 */
+function pixelleMediaWorkflow(): string {
+  return (getSetting("VIDEO_PIXELLE_MEDIA_WORKFLOW") || "").trim();
+}
+
+/** 配置了本地媒体工作流时，本地生成慢，放宽单任务超时。 */
+function pixelleTaskTimeoutMs(): number {
+  return pixelleMediaWorkflow() ? 120 * 60 * 1000 : 30 * 60 * 1000;
+}
 
 // ---------------------------------------------------------------------------
 // stdio 协议封装
@@ -818,6 +831,8 @@ async function ensureWorker(): Promise<void> {
       config: {
         llm: { api_key: llm.api_key, base_url: llm.base_url, model: llm.model },
         comfyui: {
+          comfyui_url: (getSetting("VIDEO_PIXELLE_COMFY_URL") || "http://127.0.0.1:8188").trim(),
+          comfyui_api_key: (getSetting("VIDEO_PIXELLE_COMFY_API_KEY") || "").trim(),
           tts: {
             inference_mode: "local",
             local: {
@@ -825,6 +840,7 @@ async function ensureWorker(): Promise<void> {
               speed: Number(getSetting("VIDEO_PIXELLE_TTS_SPEED") || "1.2"),
             },
           },
+          video: { default_workflow: pixelleMediaWorkflow() },
         },
       },
     });
@@ -920,7 +936,10 @@ export async function drivePixelleTask(
   // 构造 submit 参数
   const ratio = params.ratio ?? "9:16";
   const sizeMap = PIXELLE_RATIO_MAP[ratio] ?? PIXELLE_RATIO_MAP["9:16"]!;
-  const frameTemplate = params.frameTemplate ?? sizeMap.template;
+  const frameTemplate =
+    params.frameTemplate ??
+    ((pixelleMediaWorkflow() && sizeMap.videoTemplate) ? sizeMap.videoTemplate! : sizeMap.template);
+  const mediaWorkflow = pixelleMediaWorkflow();
   const videosDir = path.join(getImagesBaseDir(), "videos");
   if (!existsSync(videosDir)) mkdirSync(videosDir, { recursive: true });
   const outputPath = path.join(videosDir, `${taskId}.mp4`);
@@ -946,7 +965,7 @@ export async function drivePixelleTask(
     });
     // 超时杀掉整个 worker（可能卡在 ffmpeg / 网络调用）
     void stopPixelleWorker();
-  }, TASK_TIMEOUT_MS);
+  }, pixelleTaskTimeoutMs());
 
   w.tasks.set(taskId, { recordId, startedAt: Date.now(), timer });
   w.lastActivity = Date.now();
@@ -960,6 +979,7 @@ export async function drivePixelleTask(
         mode: params.mode ?? "generate",
         n_scenes: params.nScenes ?? 5,
         frame_template: frameTemplate,
+        media_workflow: mediaWorkflow || undefined,
         media_width: sizeMap.width,
         media_height: sizeMap.height,
         tts_inference_mode: "local",
