@@ -102,6 +102,8 @@ yanzhiti = "yanzhiti.cli.main:cli"
 # Legacy group "yanzhiti.doctor" is still loaded when present.
 
 [project.optional-dependencies]
+# Vidu Live 服务端 WebSocket 控制通道（不安装时仍可使用协议层与 HTTP 会话接口）
+vidu-live = ["websockets>=12.0"]
 test = [
     "pytest>=8.3.5",
     "pytest-asyncio>=0.23.0",

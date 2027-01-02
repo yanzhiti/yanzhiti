@@ -49,6 +49,8 @@ from .workspace_checkpoint import router as workspace_checkpoint_router
 from .healthz import router as healthz_router, health_alias_router
 from .vision import router as vision_router
 from .tts import router as tts_router
+from .vidu_avatar import router as vidu_avatar_router
+from .vidu_live import router as vidu_live_router
 from .embodiment import router as embodiment_router
 from .sustainability import router as sustainability_router
 from .rsi import router as rsi_router
@@ -110,6 +112,8 @@ router.include_router(healthz_router)
 router.include_router(health_alias_router)
 router.include_router(vision_router)
 router.include_router(tts_router)
+router.include_router(vidu_avatar_router)
+router.include_router(vidu_live_router)
 router.include_router(embodiment_router)
 router.include_router(sustainability_router)
 router.include_router(rsi_router)
