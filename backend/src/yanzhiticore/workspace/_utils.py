@@ -107,17 +107,20 @@ def _agentscope_version() -> str:
     Falls back to :func:`importlib.metadata.version` when the package
     has no ``__version__`` attribute.
     """
-    import yanzhiticore 
+    import yanzhiticore  # local import — keeps module import cheap
 
-    version = getattr(agentscope, "__version__", None)
+    # 2027-01-02：这里曾经写的是 getattr(agentscope, ...) / _v("agentscope")，
+    # 但该包已改名为 yanzhiticore（函数里也只 import 了 yanzhiticore），
+    # 一调用就是 NameError。按实际模块名取版本。
+    version = getattr(yanzhiticore, "__version__", None)
     if not version:
         try:
             from importlib.metadata import version as _v
 
-            version = _v("agentscope")
+            version = _v("yanzhiticore")
         except Exception as e:  # noqa: BLE001
             raise RuntimeError(
-                "cannot determine agentscope version",
+                "cannot determine yanzhiticore version",
             ) from e
     return version
 

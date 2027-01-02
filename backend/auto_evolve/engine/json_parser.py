@@ -335,12 +335,12 @@ class JsonParserPipeline:
                 data = None
         if data is None:
             try:
-                data, _fixed = _try_common_fix_and_parse(cleaned, expected_type)
+                data, _fixed = _try_common_fix_and_parse(cleaned, dict)
             except Exception as exc:
                 attempts.append(str(exc))
         if data is None:
             try:
-                data, _rtext = _try_repair_truncated(cleaned, expected_type)
+                data, _rtext = _try_repair_truncated(cleaned, dict)
             except Exception as exc:
                 attempts.append(str(exc))
         if not isinstance(data, dict):
