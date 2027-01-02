@@ -285,6 +285,27 @@ class ChannelManager:
         # Extract query text for priority classification
         query = ch._extract_query_from_payload(payload)
 
+        # 入口治理：幂等去重 + 限流（错误隔离：治理异常不阻断消息）
+        from .entry_governance import get_entry_governance
+
+        try:
+            verdict = get_entry_governance().guard_channel_message(
+                channel_id,
+                payload,
+                query,
+            )
+            if not verdict.allowed:
+                logger.warning(
+                    "entry_guard drop: channel=%s reason=%s query=%s",
+                    channel_id,
+                    verdict.reason,
+                    (query or "")[:50],
+                )
+                return
+        except Exception:
+            logger.warning("entry_guard hook error; allowing message",
+                           exc_info=True)
+
         # Get priority level
         priority_level = self._command_registry.get_priority_level(query)
 

@@ -63,3 +63,7 @@ reports/verify-*.json
 # Pixelle local pipeline: assistant scratch + runtime outputs
 .dumate/
 desktop/apps/studio/src/bun/pixelle-lite/output/
+
+# Local workbuddy memory & scraped runtime data
+.workbuddy/
+weibo_video/

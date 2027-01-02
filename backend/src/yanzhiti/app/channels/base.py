@@ -38,6 +38,7 @@ from yanzhiti.schemas import (
 from .renderer import MessageRenderer, RenderStyle
 from .schema import ChannelType
 from .access_control import get_access_control_store
+from .entry_governance import get_entry_governance
 from ...config.utils import load_config
 
 # Optional callback to enqueue payload (set by manager)
@@ -552,31 +553,65 @@ class BaseChannel(ABC):
             f"session={session_id[:30]}",
         )
 
-        queue, is_new = await self._workspace.task_tracker.attach_or_start(
-            chat.id,
-            payload,
-            self._stream_with_tracker,
-        )
-
-        if is_new:
-            try:
-                async for _ in self._workspace.task_tracker.stream_from_queue(
-                    queue,
-                    chat.id,
-                ):
-                    pass
-            except asyncio.CancelledError:
-                logger.info(
-                    f"Task cancelled: chat_id={chat.id} "
-                    f"session={session_id[:30]}",
-                )
-                raise
-        else:
-            logger.warning(
-                f"Message ignored (task already running): "
-                f"chat_id={chat.id} session={session_id[:30]}. "
-                f"This should not happen with UnifiedQueueManager.",
+        # 入口治理：消息级 trace（复用 inbox_trace_store）+ 身份映射注记。
+        # 错误隔离：治理设施自身失败绝不阻断消息主链路。
+        trace_id: Optional[str] = None
+        gov_status = "completed"
+        try:
+            _gov = get_entry_governance()
+            trace_id = await _gov.begin_message_trace(
+                channel_id,
+                session_id,
+                user_id,
+                preview=self._extract_query_from_payload(payload),
             )
+            _gov.annotate_request(request, trace_id, channel_id, user_id)
+        except Exception:
+            logger.debug("entry governance begin failed", exc_info=True)
+
+        try:
+            queue, is_new = (
+                await self._workspace.task_tracker.attach_or_start(
+                    chat.id,
+                    payload,
+                    self._stream_with_tracker,
+                )
+            )
+
+            if is_new:
+                try:
+                    async for _ in (
+                        self._workspace.task_tracker.stream_from_queue(
+                            queue,
+                            chat.id,
+                        )
+                    ):
+                        pass
+                except asyncio.CancelledError:
+                    logger.info(
+                        f"Task cancelled: chat_id={chat.id} "
+                        f"session={session_id[:30]}",
+                    )
+                    gov_status = "cancelled"
+                    raise
+            else:
+                logger.warning(
+                    f"Message ignored (task already running): "
+                    f"chat_id={chat.id} session={session_id[:30]}. "
+                    f"This should not happen with UnifiedQueueManager.",
+                )
+        finally:
+            if trace_id:
+                try:
+                    await get_entry_governance().finalize_message_trace(
+                        trace_id,
+                        status=gov_status,
+                    )
+                except Exception:
+                    logger.debug(
+                        "entry governance finalize failed",
+                        exc_info=True,
+                    )
 
     _STREAMABLE_TYPES = {"reasoning", "message"}
     _STREAM_DELTA_MIN_INTERVAL_S: float = 0.0
@@ -881,6 +916,16 @@ class BaseChannel(ABC):
         )
         if bot_prefix and "bot_prefix" not in send_meta:
             send_meta = {**send_meta, "bot_prefix": bot_prefix}
+
+        # 入口治理：注入网页端直达链接（YANZHITI_WEB_BASE_URL 开启）。
+        # 错误隔离：失败时 send_meta 保持原样。
+        try:
+            send_meta = get_entry_governance().augment_send_meta(
+                request,
+                send_meta,
+            )
+        except Exception:
+            logger.debug("augment_send_meta failed", exc_info=True)
 
         to_handle = self.get_to_handle_from_request(request)
 
@@ -1365,6 +1410,16 @@ class BaseChannel(ABC):
         )
         if bot_prefix and "bot_prefix" not in send_meta:
             send_meta = {**send_meta, "bot_prefix": bot_prefix}
+
+        # 入口治理：注入网页端直达链接（YANZHITI_WEB_BASE_URL 开启）。
+        # 错误隔离：失败时 send_meta 保持原样。
+        try:
+            send_meta = get_entry_governance().augment_send_meta(
+                request,
+                send_meta,
+            )
+        except Exception:
+            logger.debug("augment_send_meta failed", exc_info=True)
         logger.info(
             "base _consume_one_request: send_meta has_session_webhook=%s",
             bool((send_meta or {}).get("session_webhook")),
@@ -1704,6 +1759,24 @@ class BaseChannel(ABC):
                 f"{to_handle}, skip send",
             )
             return
+        # 入口治理：回复末尾附带网页端直达链接（meta.deep_link，
+        # 由 augment_send_meta 注入；未配置 YANZHITI_WEB_BASE_URL 时为空）。
+        deep_link = ""
+        try:
+            if self.channel != "console":
+                deep_link = str((meta or {}).get("deep_link") or "")
+        except Exception:
+            deep_link = ""
+        if deep_link:
+            from .entry_governance import append_deep_link
+
+            parts = [
+                *parts,
+                TextContent(
+                    type=ContentType.TEXT,
+                    text=append_deep_link("", deep_link).lstrip(),
+                ),
+            ]
         logger.debug(
             f"channel send_message_content: to_handle={to_handle} "
             f"parts_count={len(parts)} "
