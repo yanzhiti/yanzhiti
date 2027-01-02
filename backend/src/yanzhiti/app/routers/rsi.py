@@ -249,6 +249,22 @@ def _resolve_rsi_llm_client():
     return LlmClient(base_url=base_url, model=model, api_key=api_key)
 
 
+#: 探活失败后的冷却（秒）：_ensure_engine() 每次被调用都会跑 _inject_rsi_llm()，
+#: 而 /api/rsi/status 之类接口是被前端高频轮询的。端点不可达时 is_available()
+#: 会做 3 次 10s 超时的探测（实测一次请求 8~30s，还会同步阻塞事件循环）。
+#: 同一个配置在冷却期内不再重复探活，失败结果复用。
+_LLM_PROBE_FAILED_TTL_S = 120.0
+_llm_probe_failed: dict[str, float] = {}
+
+
+def _llm_probe_key(client: Any) -> str:
+    return "|".join((
+        str(getattr(client, "base_url", "") or ""),
+        str(getattr(client, "model", "") or ""),
+        str(getattr(client, "api_key", "") or ""),
+    ))
+
+
 def _llm_matches(cur: Any, client: Any) -> bool:
     """判断现有 LLM 客户端与最新解析结果是否一致（base_url/model/api_key）。"""
     if cur is None or client is None:
@@ -328,12 +344,18 @@ def _inject_rsi_llm(engine) -> None:
         adapter = getattr(loop, "_adapter", None)
         if adapter is not None and _llm_matches(getattr(adapter, "llm", None), client):
             return  # 与当前一致，无需重建
+        _probe_key = _llm_probe_key(client)
+        _failed_at = _llm_probe_failed.get(_probe_key)
+        if _failed_at is not None and (_time.time() - _failed_at) < _LLM_PROBE_FAILED_TTL_S:
+            return  # 冷却期内：上次探活已失败，别每次请求都再探 30s
         if not client.is_available():
+            _llm_probe_failed[_probe_key] = _time.time()
             logger.info(
                 "RSI LLM endpoint unavailable (%s / %s), keep current",
                 client.base_url, client.model,
             )
             return
+        _llm_probe_failed.pop(_probe_key, None)
         from engine.llm_rsi import LlmRsiAdapter  # type: ignore[import-not-found]
 
         loop.set_adapter(LlmRsiAdapter(client))
