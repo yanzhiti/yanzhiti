@@ -762,16 +762,18 @@ class EvolutionDashboard:
             "critical_alerts": sum(1 for a in self._alerts if a.level == AlertLevel.CRITICAL),
             "check_count": self._check_count,
         }
-    def _get_rate_limiter(self, service_name: str) -> TokenBucket:
-        if service_name not in self._rate_limiters:
-            configs = {
-                "fetch_webpage": TokenBucket(capacity=10, refill_rate=2),
-                "search_documents": TokenBucket(capacity=20, refill_rate=5),
-            }
-            self._rate_limiters[service_name] = configs.get(
-                service_name, TokenBucket(capacity=5, refill_rate=1)
-            )
-        return self._rate_limiters[service_name]
+    def _get_rate_limiter(self, name, **kwargs):
+        """Get or create a rate limiter for the given name."""
+        if name not in self._rate_limiters:
+            try:
+                self._rate_limiters[name] = TokenBucket(
+                    capacity=kwargs.get('capacity', 10),
+                    refill_rate=kwargs.get('refill_rate', 1.0),
+                )
+            except Exception as e:
+                self.logger.warning('EvolutionDashboard: _get_rate_limiter failed: %s', e)
+                self._rate_limiters[name] = TokenBucket(capacity=10, refill_rate=1.0)
+        return self._rate_limiters[name]
 
     def _throttle_request(self, service_name: str, timeout: float = 30.0) -> bool:
         limiter = self._get_rate_limiter(service_name)
@@ -1335,59 +1337,44 @@ class EvolutionDashboard:
             "check_count": self._check_count,
             "circuit_state": self.circuit_breaker.state(),
         }
-    def _execute_with_resilience(self, tool_name, func, *args, **kwargs):
-        """Unified resilience wrapper: health check, circuit breaker,
-        exponential backoff retry, adaptive timeout - all at scheduling layer."""
-        max_retries = 3
-        base_delay = 1.0
-        multiplier = 2.0
-        max_delay = 30.0
-
-        cb = self._get_circuit_breaker(tool_name)
+    def _execute_with_resilience(self, func, *args, **kwargs):
+        """Execute with circuit breaker and fallback."""
+        cb = self._get_circuit_breaker(func.__name__ if hasattr(func, '__name__') else str(func))
         if cb.is_open():
-            self.logger.warning(f'Circuit open for {tool_name}, using fallback')
-            return self._fallback_execute(tool_name, *args, **kwargs)
-
-        timeout = self._adaptive_timeout(tool_name)
-        last_error = None
-
-        for attempt in range(max_retries + 1):
-            if attempt > 0:
-                delay = min(base_delay * (multiplier ** (attempt - 1)), max_delay)
-                self.logger.info(f'Retry {attempt}/{max_retries} after {delay}s')
-                time.sleep(delay)
+            return self._fallback_execute(func, *args, **kwargs)
+        try:
+            result = func(*args, **kwargs)
+            cb.consecutive_successes += 1
+            cb.consecutive_failures = 0
+            return result
+        except Exception as e:
+            cb.consecutive_failures += 1
+            cb.consecutive_successes = 0
+            self.logger.warning('EvolutionDashboard: _execute_with_resilience failed: %s', e)
+            cb.check_and_trip()
+            return self._fallback_execute(func, *args, **kwargs)
+    def _get_circuit_breaker(self, name, **kwargs):
+        """Get or create a circuit breaker for the given name."""
+        if name not in self._circuit_breakers:
             try:
-                result = func(*args, timeout=timeout, **kwargs)
-                cb.record_failure(False)
-                return result
+                self._circuit_breakers[name] = DashboardCircuitBreaker(
+                    failure_threshold=kwargs.get('failure_threshold', 5),
+                    recovery_timeout=kwargs.get('recovery_timeout', 60),
+                    error_threshold=kwargs.get('error_threshold', 0.5),
+                    severity_threshold=kwargs.get('severity_threshold', 0.7),
+                    decline_steps=kwargs.get('decline_steps', 3),
+                )
             except Exception as e:
-                last_error = e
-                cb.record_failure(True)
-                if cb.is_open():
-                    self.logger.error(f'Circuit tripped for {tool_name}')
-                    return self._fallback_execute(tool_name, *args, **kwargs)
-        raise last_error
-    def _get_circuit_breaker(self, tool_name):
-        """Get or create circuit breaker for a specific external tool."""
-        if not hasattr(self, '_circuit_breakers'):
-            self._circuit_breakers = {}
-        if tool_name not in self._circuit_breakers:
-            self._circuit_breakers[tool_name] = DashboardCircuitBreaker(
-                failure_threshold=5,
-                recovery_timeout=60,
-                expected_exception=Exception
-            )
-        return self._circuit_breakers[tool_name]
-    def _fallback_execute(self, tool_name, *args, **kwargs):
-        """Degradation fallback when circuit breaker is open for a tool."""
-        fallbacks = {
-            'search_documents': lambda: self._fallback_search(*args, **kwargs),
-            'fetch_webpage': lambda: self._fallback_fetch(*args, **kwargs),
-        }
-        fallback = fallbacks.get(tool_name)
-        if fallback:
-            return fallback()
-        raise RuntimeError(f'Circuit open for {tool_name}, no fallback available')
+                self.logger.warning('EvolutionDashboard: _get_circuit_breaker failed: %s', e)
+                self._circuit_breakers[name] = DashboardCircuitBreaker()
+        return self._circuit_breakers[name]
+    def _fallback_execute(self, func, *args, **kwargs):
+        """Fallback execution when circuit breaker is open."""
+        try:
+            return func(*args, **kwargs)
+        except Exception as e:
+            self.logger.warning('EvolutionDashboard: _fallback_execute failed: %s', e)
+            return None
     def _get_tool_history(self, tool_name):
         """Retrieve historical execution metrics for a tool."""
         if not hasattr(self, '_tool_execution_history'):
