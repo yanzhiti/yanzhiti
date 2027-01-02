@@ -1,0 +1,90 @@
+{
+  "probe": "m3_fake_llm_rsi_loop",
+  "ok": true,
+  "problems": [],
+  "elapsed_seconds": 36.7,
+  "tmp_dir": "C:\\Users\\LML\\AppData\\Local\\Temp\\m3-fake-llm-rsi-oryaphcb",
+  "steps": {
+    "target_selection": {
+      "allowed_count": 117,
+      "chosen": "auto_evolve/engine/self_knowledge.py"
+    },
+    "fake_llm": {
+      "prompt_style": "full",
+      "parser_strategy": "lenient"
+    },
+    "engine_wiring": {
+      "adapter": "LlmRsiAdapter",
+      "executor": "EvolutionExecutor(sandbox)",
+      "data_dir": "C:\\Users\\LML\\AppData\\Local\\Temp\\m3-fake-llm-rsi-oryaphcb\\data"
+    },
+    "cycle": {
+      "phase": "completed",
+      "observations": 2,
+      "weaknesses": 1,
+      "proposals": 1,
+      "validated": 1,
+      "adopted": 0,
+      "improvement_score": 0.0,
+      "elapsed_seconds": 35.61
+    },
+    "llm_calls": {
+      "total": 4,
+      "kinds": [
+        "reflect",
+        "validate",
+        "review",
+        "actions"
+      ],
+      "unmatched": []
+    },
+    "validation_method": [
+      "llm_assessment"
+    ],
+    "isolated_artifacts": {
+      "data_dir_files": 11,
+      "has_checkpoint": true,
+      "has_action_log": true,
+      "sample": [
+        "edit_contracts.jsonl",
+        "evolution_actions.jsonl",
+        "evolution_archive.jsonl",
+        "feedback.jsonl",
+        "meta_learning_trajectories.jsonl",
+        "negatives.jsonl",
+        "rsi_checkpoints.jsonl",
+        "self_knowledge.json",
+        "strategy_bandit.json",
+        "veto_decisions.jsonl",
+        "weakness_cooldown.jsonl"
+      ]
+    },
+    "sandbox_files": [],
+    "no_source_writes": {
+      "changed": [],
+      "new": []
+    },
+    "git_state": {
+      "before": {
+        "head": "7d209b460f9dd1edfaf6f1de62182c4c05177949",
+        "dirty_count": 4
+      },
+      "after": {
+        "head": "7d209b460f9dd1edfaf6f1de62182c4c05177949",
+        "dirty_count": 4
+      },
+      "head_moved": false
+    },
+    "archive_ledgers": [
+      "edit_contracts.jsonl",
+      "evolution_actions.jsonl",
+      "evolution_archive.jsonl",
+      "feedback.jsonl",
+      "meta_learning_trajectories.jsonl",
+      "negatives.jsonl",
+      "rsi_checkpoints.jsonl",
+      "veto_decisions.jsonl",
+      "weakness_cooldown.jsonl"
+    ]
+  }
+}

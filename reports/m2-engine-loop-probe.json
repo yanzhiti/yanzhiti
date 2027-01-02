@@ -1,0 +1,76 @@
+{
+  "probe": "m2_engine_loop",
+  "ok": true,
+  "problems": [],
+  "elapsed_seconds": 6.33,
+  "steps": {
+    "self_audit": {
+      "run_id": "20270102T150739-6e160c",
+      "findings": 3,
+      "rules": [
+        "A-QUARANTINE-PILEUP",
+        "A-UNCONSUMED-CAPABILITIES",
+        "A-UNTESTED-CRITICAL-PATH"
+      ],
+      "signals_keys": [
+        "attempts",
+        "detector_errors",
+        "frozen_verdicts",
+        "log"
+      ]
+    },
+    "meta_finding_ledger": {
+      "recorded": 3,
+      "snapshot_findings": 3,
+      "open_findings": 3
+    },
+    "meta_prompt_format": {
+      "chars": 559,
+      "has_rule": true,
+      "rule": "A-UNCONSUMED-CAPABILITIES"
+    },
+    "meta_proposals": {
+      "built": 3,
+      "record_new": 3,
+      "rebuild_dedupe": 0,
+      "total": 3,
+      "pending_before": 3,
+      "approved_id": "mp-f9ca5920e114",
+      "decision": "approved",
+      "pending_after": 2
+    },
+    "gate_precheck": {
+      "constitution_rule": "M-CONSTITUTION",
+      "constitution_passed": false,
+      "normal_passed": true,
+      "rate_rule": "M-RATE-LIMIT",
+      "rate_wait_sec": 114
+    },
+    "reflect_injection": {
+      "full_header": true,
+      "full_rule": true,
+      "compact_rule": true,
+      "plain_clean": true,
+      "redline_full": true,
+      "compact_redline": true
+    },
+    "feature_audit": {
+      "total": 43,
+      "consumed": 7,
+      "reuse_ratio": 0.1628,
+      "quarantine_files": 1219,
+      "scorecard_written": true
+    },
+    "orphan_dryrun": {
+      "detected": true,
+      "swept": [
+        "m2_orphan_probe"
+      ],
+      "file_moved": false
+    },
+    "no_source_writes": {
+      "changed": [],
+      "new": []
+    }
+  }
+}
