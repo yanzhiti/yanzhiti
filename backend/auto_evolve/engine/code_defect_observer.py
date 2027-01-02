@@ -619,6 +619,54 @@ def enclosing_function(file_text: str, line: int) -> Optional[tuple[Optional[str
     return hit
 
 
+def extract_code_window(
+    file_text: str,
+    line: int,
+    max_lines: int = 30,
+) -> Optional[tuple[int, int, str]]:
+    """提取覆盖缺陷行的最小编辑窗口（DGM 小补丁通道的精准上下文）。
+
+    返回 (start_line, end_line, window_text)：1-based 闭区间。
+    优先取覆盖缺陷行的最小完整函数体；函数体超过 max_lines 时以缺陷行
+    为中心截取 max_lines 行（替换器靠 py_compile + signature_drift 兜底）。
+    无法解析 AST 时回退 ±10 行。彻底不可用返回 None。
+    """
+    text = file_text or ""
+    ln = int(line or 0)
+    if not text or ln <= 0:
+        return None
+    lines = text.splitlines()
+    if not lines:
+        return None
+
+    def _slice(s: int, e: int) -> tuple[int, int, str]:
+        s = max(1, min(s, len(lines)))
+        e = max(s, min(e, len(lines)))
+        return s, e, "\n".join(lines[s - 1:e])
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return _slice(ln - 10, ln + 10)
+    best: Optional[tuple[int, int]] = None
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        s = int(getattr(node, "lineno", 0))
+        e = int(getattr(node, "end_lineno", s) or s)
+        if s <= ln <= e and (best is None or (e - s) < (best[1] - best[0])):
+            best = (s, e)
+    if best is None:
+        return _slice(ln - 10, ln + 10)
+    start, end = best
+    if end - start + 1 <= max(max_lines, 5):
+        return _slice(start, end)
+    half = max(max_lines, 5) // 2
+    s2 = max(start, min(ln - half, end - max_lines + 1))
+    e2 = min(end, s2 + max_lines - 1)
+    return _slice(s2, e2)
+
+
 def run_behavior_probe(
     backend_root: str | Path,
     file_rel: str,

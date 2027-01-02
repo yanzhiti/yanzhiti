@@ -494,3 +494,180 @@ def test_behavior_probe_flags_new_exception(tmp_path):
     # 原本就异常 → 放行（修复机会，不误杀）
     ok2, why2 = cdo.compare_probes(after, after)
     assert ok2 is True and why2 == "baseline_exception"
+
+
+# ── DGM 小补丁窗口通道（2027-01-02）─────────────────────────────────
+
+
+class _FakeLLM:
+    """窗口通道的 LLM 桩：记录调用并返回固定 reply。"""
+
+    def __init__(self, reply):
+        self.reply = reply
+        self.calls = []
+
+    def is_available(self):
+        return True
+
+    def chat(self, messages, **kw):
+        self.calls.append(list(messages))
+        return self.reply
+
+
+class _FakeAdapter:
+    def __init__(self, llm):
+        self.llm = llm
+
+
+_ORIG_WINDOW_FIXTURE = (
+    "def risky():\n"
+    "    try:\n"
+    "        return 1\n"
+    "    except:\n"
+    "        pass\n"
+)
+_FIXED_REPLY = (
+    "def risky():\n"
+    "    try:\n"
+    "        return 1\n"
+    "    except Exception:\n"
+    "        return 0\n"
+)
+
+
+def _bare_defect_observation(tmp_path):
+    rel = "auto_evolve/engine/a.py"
+    target = tmp_path / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(_ORIG_WINDOW_FIXTURE, encoding="utf-8")
+    defects = cdo.scan_source_defects(tmp_path, [rel])
+    bare = next(d for d in defects if d["kind"] == "bare_except")
+    return rel, target, [dict(bare, source="code_defect")]
+
+
+def test_extract_code_window_prefers_smallest_enclosing_function():
+    text = (
+        "class W:\n"
+        "    def outer(self):\n"
+        "        def inner():\n"
+        "            return 1\n"
+        "        x = inner()\n"
+        "        # defect here\n"
+        "        return x\n"
+    )
+    # line 4 落在最小函数 inner(3-4) 里
+    s, e, w = cdo.extract_code_window(text, 4)
+    assert (s, e) == (3, 4)
+    assert "return 1" in w
+    # line 6 只被 outer(2-7) 覆盖
+    s2, e2, w2 = cdo.extract_code_window(text, 6)
+    assert (s2, e2) == (2, 7)
+    assert "defect here" in w2
+    # 超大函数 → 以缺陷行为中心截断，窗口 ≤30 行且仍覆盖缺陷行
+    big = "def big():\n" + "".join(
+        f"    x{i} = {i}\n" for i in range(200)
+    ) + "    return x199\n"
+    s3, e3, w3 = cdo.extract_code_window(big, 100)
+    assert e3 - s3 + 1 <= 30
+    assert s3 <= 100 <= e3
+    assert "x99" in w3
+    # 语法错误 → ±10 行回退；彻底不可用 → None
+    s4, e4, w4 = cdo.extract_code_window("def broken(:\n    pass\n", 2)
+    assert s4 >= 1 and w4
+    assert cdo.extract_code_window("", 3) is None
+    assert cdo.extract_code_window("x = 1\n", 0) is None
+
+
+def test_windowed_channel_applies_fix_and_completes(tmp_path, monkeypatch):
+    """精准上下文 → 只吐替换文本 → 确定性落盘：修复真落地且计为完成。"""
+    ctrl = _fake_controller(tmp_path, monkeypatch)
+    monkeypatch.setenv("YZT_DGM_K", "1")
+    monkeypatch.setattr(
+        "auto_evolve.engine.llm_rsi._self_modifiable_files_for_prompt",
+        lambda: ["auto_evolve/engine/a.py"],
+    )
+    rel, target, observations = _bare_defect_observation(tmp_path)
+    fake_llm = _FakeLLM(_FIXED_REPLY)
+    ctrl._adapter = _FakeAdapter(fake_llm)
+    result = {}
+    assert ctrl._run_dgm_multi_candidate(observations, 900, result) is True
+    assert result["phase"] == "completed"
+    assert result["dgm"]["channels"] == ["windowed"]
+    assert result["dgm"]["stage_counts"]["stage1_windowed"] == 1
+    assert result["dgm"]["stage_counts"]["stage1_windowed_ok"] == 1
+    assert result["dgm"]["archive"]["best_score"] == 1.0
+    # 修复真的落盘了（不再 trivial_or_no_net_code_diff）
+    assert "except Exception" in target.read_text(encoding="utf-8")
+    assert "except:\n" not in target.read_text(encoding="utf-8")
+    # 提示词携带带行号的精准窗口
+    user_msg = fake_llm.calls[0][-1]["content"]
+    assert "1: def risky():" in user_msg
+    assert "不得改变任何函数签名" in user_msg
+
+
+import pytest
+
+
+@pytest.mark.parametrize("reply,fail_class", [
+    ("   ", "no_output"),
+    (_FIXED_REPLY + "\n".join(["# pad"] * 15), "patch_too_big"),
+    ("def risky(self, a: dict) -> int:\n    return 0\n", "signature_drift"),
+    ("def risky(:\n    pass\n", "compile_fail"),
+])
+def test_windowed_channel_failure_classes_fall_back(
+    tmp_path, monkeypatch, reply, fail_class,
+):
+    """窗口通道确定性失败细分入档，且一律回退机器链，不落坏补丁。"""
+    ctrl = _fake_controller(tmp_path, monkeypatch)
+    monkeypatch.setenv("YZT_DGM_K", "1")
+    monkeypatch.setattr(
+        "auto_evolve.engine.llm_rsi._self_modifiable_files_for_prompt",
+        lambda: ["auto_evolve/engine/a.py"],
+    )
+    rel, target, observations = _bare_defect_observation(tmp_path)
+    ctrl._adapter = _FakeAdapter(_FakeLLM(reply))
+    monkeypatch.setattr(ctrl, "_adopt_and_archive", lambda *a, **kw: ("entry-1", []))
+    result = {}
+    assert ctrl._run_dgm_multi_candidate(observations, 901, result) is True
+    assert result["dgm"]["stage_counts"][f"w_{fail_class}"] == 1
+    assert result["dgm"]["stage_counts"]["stage1_executed"] == 1
+    assert result["dgm"]["channels"] == ["machine_chain"]
+    # 落盘前的失败：文件必须保持原文
+    assert target.read_text(encoding="utf-8") == _ORIG_WINDOW_FIXTURE
+
+
+def test_windowed_channel_verifier_fail_rolls_back_file(tmp_path, monkeypatch):
+    """补丁已落盘但复验不过 → 立即回滚原文并归类 verifier_fail。"""
+    ctrl = _fake_controller(tmp_path, monkeypatch)
+    monkeypatch.setenv("YZT_DGM_K", "1")
+    monkeypatch.setattr(
+        "auto_evolve.engine.llm_rsi._self_modifiable_files_for_prompt",
+        lambda: ["auto_evolve/engine/a.py"],
+    )
+    rel, target, observations = _bare_defect_observation(tmp_path)
+    ctrl._adapter = _FakeAdapter(_FakeLLM(_FIXED_REPLY))
+    # 复验恒报缺陷仍在（模拟验收器口径下的「没修好」）
+    monkeypatch.setattr(rsi_loop, "verify_defect", lambda root, d: (True, "present"))
+    monkeypatch.setattr(ctrl, "_adopt_and_archive", lambda *a, **kw: ("entry-1", []))
+    result = {}
+    assert ctrl._run_dgm_multi_candidate(observations, 902, result) is True
+    assert result["dgm"]["stage_counts"]["w_verifier_fail"] == 1
+    assert result["dgm"]["channels"] == ["machine_chain"]
+    assert target.read_text(encoding="utf-8") == _ORIG_WINDOW_FIXTURE
+
+
+def test_windowed_channel_unavailable_skips_silently(tmp_path, monkeypatch):
+    """adapter 无 llm（如桩环境）→ 通道静默不可用，直接走机器链。"""
+    ctrl = _fake_controller(tmp_path, monkeypatch)
+    monkeypatch.setenv("YZT_DGM_K", "1")
+    monkeypatch.setattr(
+        "auto_evolve.engine.llm_rsi._self_modifiable_files_for_prompt",
+        lambda: ["auto_evolve/engine/a.py"],
+    )
+    rel, target, observations = _bare_defect_observation(tmp_path)
+    monkeypatch.setattr(ctrl, "_adopt_and_archive", lambda *a, **kw: ("entry-1", []))
+    result = {}
+    assert ctrl._run_dgm_multi_candidate(observations, 903, result) is True
+    assert result["dgm"]["stage_counts"].get("stage1_windowed", 0) == 0
+    assert result["dgm"]["stage_counts"]["stage1_executed"] == 1
+    assert result["dgm"]["channels"] == ["machine_chain"]

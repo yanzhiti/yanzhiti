@@ -42,6 +42,7 @@ from .archive import ArchiveEntry, EvolutionArchive
 from .code_defect_observer import (
     collect_code_defects,
     compare_probes,
+    extract_code_window,
     is_simulated_failure,
     run_behavior_probe,
     signature_drift,
@@ -3044,6 +3045,147 @@ class RSILoopController:
         except Exception:  # noqa: BLE001
             return False
 
+    def _dgm_windowed_patch_attempt(
+        self,
+        backend_root: str,
+        defect: dict[str, Any],
+        parent_ctx: str,
+        round_num: int,
+    ) -> Optional[dict[str, Any]]:
+        """DGM 小补丁窗口通道（2027-01-02）：绕开 worktree/动作重链路。
+
+        背景：连续 20 个候选 no_py_target_files + 20 次 trivial_or_no_net_
+        code_diff 全部 score=0.1 —— 根因不是「改得差」而是弱模型在
+        proposal→动作→executor 的长链路上根本没产出 diff。本通道把链路
+        压到最短：精准上下文（≤30 行函数窗口）→ 模型只吐替换文本 →
+        确定性窗口替换落盘 → py_compile → verify_defect。
+
+        返回 dict：
+          {"fail_class": no_output|patch_too_big|signature_drift|
+                         compile_fail|verifier_fail, ...} —— 通道内确定性失败；
+          {"applied": True, "verifier_passed": True, ...} —— 修复已落盘且复验通过；
+          None —— 通道不可用（无 LLM/窗口无法定位），调用方回退机器链。
+        本方法不做级联验收与打分，由调用方统一执行。
+        """
+        adapter = getattr(self, "_adapter", None)
+        llm = getattr(adapter, "llm", None)
+        if llm is None or not callable(getattr(llm, "chat", None)):
+            return None
+        try:
+            if not llm.is_available():
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        file_rel = str(defect.get("file") or "").replace("\\", "/")
+        line = int(defect.get("line") or 0)
+        root = Path(backend_root)
+        try:
+            file_text = (root / file_rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        try:
+            budget = max(1, int(os.environ.get("YZT_DGM_PATCH_BUDGET", "10")))
+        except (TypeError, ValueError):
+            budget = 10
+        window = extract_code_window(file_text, line)
+        if not window:
+            return None  # 窗口无法定位 → 回退机器链
+        w_start, w_end, w_text = window
+        numbered = "\n".join(
+            f"{w_start + i}: {ln}" for i, ln in enumerate(w_text.splitlines())
+        )
+        prompt = (
+            f"文件 {file_rel} 第 {w_start}-{w_end} 行是包含缺陷的代码窗口：\n"
+            f"{numbered}\n"
+            f"缺陷 [{defect.get('kind')}]：{str(defect.get('detail') or '')[:260]}\n"
+            f"确定性验收方式：{defect.get('verifier')}。{parent_ctx}\n"
+            f"请输出第 {w_start}-{w_end} 行的完整替换文本，要求：\n"
+            f"1. 保持原有缩进层级与外部结构一致，净行数变化 ≤ {budget} 行；\n"
+            f"2. 不得改变任何函数签名（参数名/默认值/注解）与返回键集；\n"
+            f"3. 只做最小必要修复，消除上述缺陷；\n"
+            f"4. 只输出替换后的代码文本本身，不要 markdown 围栏、注释说明或空话。"
+        )
+        messages = [
+            {"role": "system", "content": "你是外科手术式代码修复器。只输出替换代码文本。"},
+            {"role": "user", "content": prompt},
+        ]
+        try:
+            reply = llm.chat(messages, temperature=0.2, max_tokens=1024)
+        except Exception as exc:  # noqa: BLE001
+            return {"fail_class": "no_output", "detail": f"llm_error: {str(exc)[:160]}"}
+        new_body = self._dgm_strip_fences(str(reply or ""))
+        if not new_body.strip():
+            return {"fail_class": "no_output", "detail": "empty_reply"}
+        # ── Stage 0.5 确定性预检（零成本，先于落盘）──
+        old_lines = file_text.splitlines()
+        new_lines = new_body.splitlines()
+        net = len(new_lines) - (w_end - w_start + 1)
+        if abs(net) > budget:
+            return {
+                "fail_class": "patch_too_big",
+                "detail": f"net_lines={net} budget={budget}",
+            }
+        spliced = old_lines[:w_start - 1] + new_lines + old_lines[w_end:]
+        new_full = "\n".join(spliced)
+        if file_text.endswith("\n"):
+            new_full += "\n"
+        # 签名 AST 检查前移：不落盘就能拦 897 式签名黑客
+        drift = signature_drift(file_text, new_full)
+        if drift:
+            return {"fail_class": "signature_drift", "detail": str(drift)[:300]}
+        try:
+            compile(new_full, file_rel, "exec")
+        except SyntaxError as exc:
+            return {"fail_class": "compile_fail", "detail": f"line {exc.lineno}: {exc.msg}"}
+        except ValueError as exc:
+            return {"fail_class": "compile_fail", "detail": str(exc)[:160]}
+        # ── 确定性窗口替换落盘 ──
+        try:
+            (root / file_rel).write_text(new_full, encoding="utf-8")
+        except OSError as exc:
+            return {"fail_class": "no_output", "detail": f"write_error: {str(exc)[:160]}"}
+        still, _reason = verify_defect(backend_root, defect)
+        if still:
+            try:
+                (root / file_rel).write_text(file_text, encoding="utf-8")
+            except OSError:
+                pass
+            return {"fail_class": "verifier_fail", "detail": str(_reason)[:200]}
+        return {
+            "applied": True,
+            "verifier_passed": True,
+            "compiled": True,
+            "window": [w_start, w_end],
+            "net_lines": net,
+        }
+
+    @staticmethod
+    def _dgm_strip_fences(reply: str) -> str:
+        """剥掉 LLM 回复里的 markdown 围栏与引导语，取代码主体。"""
+        text = (reply or "").strip()
+        if not text:
+            return ""
+        if "```" in text:
+            # 取第一个围栏内内容；无闭合围栏时取开头之后的所有行
+            parts = text.split("```")
+            body = parts[1] if len(parts) >= 2 else parts[-1]
+            body = body.strip()
+            # 去掉围栏首行的语言标记（python 等）
+            first_nl = body.find("\n")
+            if first_nl > 0 and not body[:first_nl].strip().startswith(
+                ("def ", "class ", "try", "if", "for", "while", "with", "@", "#"),
+            ):
+                body = body[first_nl + 1:]
+            return body.strip()
+        # 无围栏：丢弃明显是解释性散文的首段（以中文/英文句子开头且无代码行）
+        lines = text.splitlines()
+        code_idx = 0
+        for i, ln in enumerate(lines):
+            s = ln.strip()
+            if s and not s.startswith(("好的", "以下", "这是", "Here", "This ", "Sure")):
+                code_idx = i
+                break
+        return "\n".join(lines[code_idx:]).strip()
 
     def _run_dgm_multi_candidate(
         self,
@@ -3124,6 +3266,8 @@ class RSILoopController:
         generation = int(archive.stats().get("generations", 0))
         cand_ids: list[str] = []
         adopted_ids: list[str] = []
+        channels_used: list[str] = []
+        windowed_ok_ids: list[str] = []
         actions_all: list[dict] = []
         stage_counts = Counter()
         emit(RSIEventType.OBSERVATION_MADE, round=round_num, count=len(observations))
@@ -3226,36 +3370,70 @@ class RSILoopController:
                         round_num, file_rel,
                     )
 
-            # ── Stage 1: 优先隔离 worktree；父代 commit 缺引擎源码时回退 live ──
-            stage_counts["stage1_executed"] += 1
+            # ── Stage 1: 双通道 —— 窗口化小补丁（主）→ 机器链（回退）──
+            # 2027-01-02 实测：连续 20 候选 no_py_target_files + 20 次
+            # trivial_or_no_net_code_diff，弱模型在 proposal→动作→executor
+            # 长链路上根本产不出 diff。窗口通道把链路压到最短（精准上下文
+            # →只吐替换文本→确定性落盘→compile→verify），失败细分六类入档。
+            windowed: Optional[dict[str, Any]] = None
             try:
-                try:
-                    _wt_parent = self._sample_parent_entry(round_num)
-                    _wt_commit = str((_wt_parent or {}).get("code_commit") or "")
-                except Exception:  # noqa: BLE001
-                    _wt_commit = ""
-                _can_wt = self._dgm_worktree_can_host(_root, _wt_commit, file_rel)
-                if not _can_wt:
-                    stage_counts["stage1_live_fallback"] += 1
-                ret = self._adopt_and_archive(proposal, round_num, skip_worktree=not _can_wt)
+                windowed = self._dgm_windowed_patch_attempt(
+                    _root, defect, parent_ctx, round_num,
+                )
             except Exception as exc:  # noqa: BLE001
-                logger.warning("[DGM] 候选执行异常 file=%s: %s", file_rel, exc)
-                ret = None
+                logger.warning("[DGM] 窗口通道异常 file=%s: %s", file_rel, exc)
+                windowed = None
             entry_id = ""
-            if ret:
-                entry_id, evo_actions = ret
-                adopted_ids.append(entry_id)
-                actions_all.extend(evo_actions or [])
+            evo_actions: list = []
+            windowed_ok = bool(windowed and windowed.get("applied"))
+            channels_used.append("windowed" if windowed_ok else "machine_chain")
+            if windowed is not None:
+                stage_counts["stage1_windowed"] += 1
+                base_row["strategy"] = "dgm_windowed"
+                fail_class = str(windowed.get("fail_class") or "")
+                if fail_class:
+                    stage_counts[f"w_{fail_class}"] += 1
+                    logger.info(
+                        "[DGM] 窗口通道失败 file=%s class=%s detail=%s",
+                        file_rel, fail_class, str(windowed.get("detail"))[:160],
+                    )
+            if not windowed_ok:
+                # 回退通道：隔离 worktree + 12 门机器链（原路径）
+                stage_counts["stage1_executed"] += 1
+                stage_counts["stage1_windowed_fallback"] += 1
+                try:
+                    try:
+                        _wt_parent = self._sample_parent_entry(round_num)
+                        _wt_commit = str((_wt_parent or {}).get("code_commit") or "")
+                    except Exception:  # noqa: BLE001
+                        _wt_commit = ""
+                    _can_wt = self._dgm_worktree_can_host(_root, _wt_commit, file_rel)
+                    if not _can_wt:
+                        stage_counts["stage1_live_fallback"] += 1
+                    ret = self._adopt_and_archive(proposal, round_num, skip_worktree=not _can_wt)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("[DGM] 候选执行异常 file=%s: %s", file_rel, exc)
+                    ret = None
+                if ret:
+                    entry_id, evo_actions = ret
+                    adopted_ids.append(entry_id)
+                    actions_all.extend(evo_actions or [])
 
             # ── Stage 2: 只读确定性复验 → 奖励分数（RLVR）──
-            still_after, _verify_reason = verify_defect(_root, defect)
-            verifier_passed = not still_after
-            machine_adopted = bool(entry_id)
-            try:
-                compile((Path(_root) / file_rel).read_text(encoding="utf-8", errors="replace"), file_rel, "exec")
+            if windowed_ok:
+                stage_counts["stage1_windowed_ok"] += 1
+                verifier_passed = True
+                machine_adopted = True
                 compiled = True
-            except Exception:  # noqa: BLE001
-                compiled = False
+            else:
+                still_after, _verify_reason = verify_defect(_root, defect)
+                verifier_passed = not still_after
+                machine_adopted = bool(entry_id)
+                try:
+                    compile((Path(_root) / file_rel).read_text(encoding="utf-8", errors="replace"), file_rel, "exec")
+                    compiled = True
+                except Exception:  # noqa: BLE001
+                    compiled = False
             # ── Stage 2.5: 确定性级联验收（cascade evaluation）──
             # 对齐 AlphaEvolve/RLVR 级联评估：机器门+复验器通过后，先跑
             # 导入冒烟与受影响单测再计满分；失败即回滚本次落地，
@@ -3279,6 +3457,8 @@ class RSILoopController:
                         "[DGM] 级联验收失败 file=%s stage=%s detail=%s → 回滚",
                         file_rel, cascade.get("stage"), str(cascade.get("detail"))[:180],
                     )
+                    if windowed_ok:
+                        stage_counts["w_gate_fail"] += 1
                     if original_text is not None:
                         try:
                             (Path(_root) / file_rel).write_text(original_text, encoding="utf-8")
@@ -3312,6 +3492,10 @@ class RSILoopController:
             ))
             if cid:
                 cand_ids.append(cid)
+            # 窗口通道修复已直接落 live 主树，无需 _land_adopted_source；
+            # 仅在级联验收通过（machine_adopted 仍为 True）后计为完成
+            if windowed_ok and machine_adopted and cid:
+                windowed_ok_ids.append(cid)
             logger.info(
                 "[DGM] round=%d gen=%d parent=%s file=%s defect=%s "
                 "machine_adopted=%s verifier_passed=%s score=%.2f",
@@ -3329,19 +3513,32 @@ class RSILoopController:
                 ("improve_own_code" if i % 2 == 0 else "modify_source_diff")
                 for i in range(len(selected))
             ],
-            "adopted": list(adopted_ids),
+            "channels": list(channels_used),
+            "adopted": list(adopted_ids) + list(windowed_ok_ids),
             "stage_counts": dict(stage_counts),
             "archive": archive.stats(),
         }
         if adopted_ids:
             self._land_adopted_source(adopted_ids, round_num, result)
-            result["adopted"] = adopted_ids
+            result["adopted"] = list(adopted_ids) + list(windowed_ok_ids)
             result["evolution_actions"] = actions_all
             result["improvement_score"] = self._calculate_improvement(result)
             result["phase"] = "completed"
             emit(
                 RSIEventType.CYCLE_COMPLETE,
                 round=round_num, adopted=len(adopted_ids),
+                improvement=result["improvement_score"],
+                observations=len(observations), weaknesses=0, proposals=len(selected),
+            )
+        elif windowed_ok_ids:
+            # 窗口通道修复已直接落盘（无 worktree entry），同样计为完成
+            result["adopted"] = list(windowed_ok_ids)
+            result["evolution_actions"] = actions_all
+            result["improvement_score"] = self._calculate_improvement(result)
+            result["phase"] = "completed"
+            emit(
+                RSIEventType.CYCLE_COMPLETE,
+                round=round_num, adopted=len(windowed_ok_ids),
                 improvement=result["improvement_score"],
                 observations=len(observations), weaknesses=0, proposals=len(selected),
             )

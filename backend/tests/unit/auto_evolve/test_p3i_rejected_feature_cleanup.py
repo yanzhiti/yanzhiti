@@ -26,7 +26,7 @@ def _write_rows(path: Path, rows):
                     encoding="utf-8")
 
 
-def test_sweep_quarantines_rejected_only_leftover_and_keeps_registered(tmp_path):
+def test_sweep_quarantines_rejected_only_leftover_and_keeps_registered(tmp_path, monkeypatch):
     fdir = tmp_path / "features"
     tdir = tmp_path / "tests"
     fdir.mkdir()
@@ -44,8 +44,17 @@ def test_sweep_quarantines_rejected_only_leftover_and_keeps_registered(tmp_path)
         {"name": "adopted_p3i", "status": "adopted", "round": 101},
         {"name": "wired_only_p3i", "status": "wiring", "round": 102, "wired": True},
     ])
+    # dry-run 报告写 LEDGER.parent，monkeypatch 到 tmp 防止污染真实 data 目录
+    monkeypatch.setattr(ff, "LEDGER", tmp_path / "data" / "ledger.jsonl")
+    # 新契约（元提案 mp-f575755e42a6）：默认 dry-run，只报清单不动文件
     swept = ff.sweep_orphans(feature_dir=fdir, test_dir=tdir, ledger_path=ledger)
     assert swept == ["rejected_only_p3i"]
+    assert (fdir / "feat_rejected_only_p3i.py").exists()
+    assert not (fdir / "_quarantine").exists() or not any((fdir / "_quarantine").iterdir())
+    assert [r for r in _read_rows(ledger) if r.get("status") == "swept"] == []
+    # 显式 apply=True 才真正隔离并记账
+    swept2 = ff.sweep_orphans(feature_dir=fdir, test_dir=tdir, ledger_path=ledger, apply=True)
+    assert swept2 == ["rejected_only_p3i"]
     assert not (fdir / "feat_rejected_only_p3i.py").exists()
     assert (fdir / "_quarantine" / "feat_rejected_only_p3i.py").exists()
     assert (fdir / "_quarantine" / "test_feat_rejected_only_p3i.py").exists()
@@ -54,8 +63,8 @@ def test_sweep_quarantines_rejected_only_leftover_and_keeps_registered(tmp_path)
     rows = _read_rows(ledger)
     swept_rows = [r for r in rows if r.get("status") == "swept"]
     assert len(swept_rows) == 1 and swept_rows[0]["name"] == "rejected_only_p3i"
-    # 幂等：第二次 sweep 不再动作/不重复写账本
-    assert ff.sweep_orphans(feature_dir=fdir, test_dir=tdir, ledger_path=ledger) == []
+    # 幂等：第二次 apply 不再动作/不重复写账本
+    assert ff.sweep_orphans(feature_dir=fdir, test_dir=tdir, ledger_path=ledger, apply=True) == []
     assert len([r for r in _read_rows(ledger) if r.get("status") == "swept"]) == 1
 
 
